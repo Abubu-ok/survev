@@ -287,7 +287,7 @@ export const RoleDefs: Record<string, RoleDef> = {
     },
     /**
      * Opt-in role ("Paramedic Role" on the home page). Carries downed teammates out of the fight:
-     * next to a downed teammate they can Revive or Carry (the Carry key, G by default).
+     * next to a downed teammate they can Revive or Carry (the Carry key, H by default).
      */
     paramedic: {
         type: "role",

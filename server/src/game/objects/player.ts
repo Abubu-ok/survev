@@ -1625,6 +1625,9 @@ export class Player extends BaseGameObject {
         // Boost logic
         //
         if (!this.downed) {
+            // Leadership: adrenaline builds up steadily instead of draining
+            const leading = this.hasPerk("leadership");
+            if (leading) this.boost += PerkProperties.leadership.boostRegen * dt;
             this.boost = math.clamp(this.boost, this.minBoost, 100);
 
             if (this.boost > 0) {
@@ -1635,7 +1638,7 @@ export class Player extends BaseGameObject {
 
                 this.health += healAmount!.heal * dt;
 
-                if (this.boost > this.minBoost) {
+                if (this.boost > this.minBoost && !leading) {
                     if (this.hasPerk("lifeline")) {
                         this.boost -= GameConfig.player.boostDecay
                             * PerkProperties.lifeline.decayMult
@@ -2691,6 +2694,8 @@ export class Player extends BaseGameObject {
             for (const spectator of this.spectators) {
                 spectator.sendMsg(net.MsgType.GameOver, gameOverMsg);
             }
+            // the stats board for everyone in the match, and the best moment so far
+            this.game.matchRecorder.sendTo(this);
         }
     }
 
@@ -2804,6 +2809,10 @@ export class Player extends BaseGameObject {
         const killCreditSource = params.killCreditSource
             ? params.killCreditSource
             : params.source;
+        this.game.matchRecorder.onKill(
+            killCreditSource?.__type === ObjectType.Player ? killCreditSource : undefined,
+            this,
+        );
         if (killCreditSource?.__type === ObjectType.Player) {
             this.killedBy = killCreditSource;
 

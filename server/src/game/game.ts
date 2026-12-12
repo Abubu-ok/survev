@@ -9,6 +9,7 @@ import { AntiCheat } from "./antiCheat.ts";
 import { BotFiller } from "./botFiller.ts";
 import { ClientBarn } from "./client.ts";
 import { GameModeManager } from "./gameModeManager.ts";
+import { MatchRecorder } from "./matchRecorder.ts";
 import { Grid } from "./grid.ts";
 import { GameMap } from "./map.ts";
 import { AirdropBarn } from "./objects/airdrop.ts";
@@ -98,6 +99,8 @@ export class Game {
 
     clientBarn: ClientBarn;
     playerBarn: PlayerBarn;
+    /** the end-of-match stats board and best-moment replay */
+    matchRecorder: MatchRecorder;
     lootBarn: LootBarn;
     deadBodyBarn: DeadBodyBarn;
     decalBarn: DecalBarn;
@@ -137,6 +140,7 @@ export class Game {
 
         this.clientBarn = new ClientBarn(this);
         this.playerBarn = new PlayerBarn(this);
+        this.matchRecorder = new MatchRecorder(this);
         this.lootBarn = new LootBarn(this);
         this.deadBodyBarn = new DeadBodyBarn(this);
         this.decalBarn = new DecalBarn(this);
@@ -233,6 +237,8 @@ export class Game {
         this.profiler.addSample("players");
         this.playerBarn.update(dt);
         this.profiler.endSample();
+
+        if (this.started) this.matchRecorder.update(dt);
 
         this.profiler.addSample("clients");
         this.clientBarn.update(dt);
@@ -379,6 +385,7 @@ export class Game {
 
         if (didGameEnd) {
             this.over = true;
+            this.matchRecorder.matchEnded();
 
             // send win emoji after 1 second
             this.playerBarn.sendWinEmoteTicker = 1;
@@ -442,6 +449,8 @@ export class Game {
     stop() {
         if (this.stopped) return;
         this.stopped = true;
+        // (a match that ended: make sure everyone got the final stats board before they're disconnected)
+        if (this.over && this.started) this.matchRecorder.sendFinal();
         for (const client of this.clientBarn.clients) {
             client.disconnect();
         }

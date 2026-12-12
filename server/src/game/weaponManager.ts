@@ -419,6 +419,7 @@ export class WeaponManager {
             this.player.cancelAction();
 
             this.player.playAnim(GameConfig.Anim.Melee, attack.cooldownTime);
+            this.player.game.matchRecorder.onSwing(this.player);
             weapon.cooldown = attack.cooldownTime;
             this.meleeAttacks = [...attack.damageTimes];
         }
@@ -761,6 +762,7 @@ export class WeaponManager {
 
         weapon.ammo--;
         this.player.weapsDirty = true;
+        this.player.game.matchRecorder.onShot(this.player);
         this.player.game.antiCheat.onShot(this.player, itemDef);
 
         const collisionLayer = util.toGroundLayer(this.player.layer);

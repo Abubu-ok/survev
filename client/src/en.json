@@ -793,7 +793,7 @@
   "game-select-class": "SELECT A CLASS",
   "game-enter-game": "ENTER GAME",
   "game-leadership": "Leadership",
-  "game-leadership-desc": "Max adrenaline.</br>Increased size.",
+  "game-leadership-desc": "+4 adrenaline per second.</br>Increased size.",
   "game-assume_leadership": "Assume Leadership",
   "game-assume_leadership-desc": "Half-full adrenaline.</br>Slightly increased size.",
   "game-firepower": "Firepower",

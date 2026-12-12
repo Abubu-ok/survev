@@ -48,6 +48,7 @@ import { Renderer } from "./renderer.ts";
 import type { ResourceManager } from "./resources.ts";
 import { SDK } from "./sdk/sdk.ts";
 import type { Localization } from "./ui/localization.ts";
+import { matchSummaryUi } from "./ui/matchSummary.ts";
 import { Touch } from "./ui/touch.ts";
 import { UiManager } from "./ui/ui.ts";
 import { UiManager2 } from "./ui/ui2.ts";
@@ -367,6 +368,7 @@ export class Game {
     }
 
     free() {
+        matchSummaryUi.reset();
         if (this.m_connection) {
             this.m_connection.resetAndClose();
             this.m_connection = null;
@@ -1648,6 +1650,12 @@ export class Game {
                 new net.UpdatePassMsg().deserialize(stream);
                 this.m_updatePass = true;
                 this.m_updatePassDelay = 0;
+                break;
+            }
+            case net.MsgType.MatchSummary: {
+                const msg = new net.MatchSummaryMsg();
+                msg.deserialize(stream);
+                matchSummaryUi.receive(msg, this.m_localId, this.m_map);
                 break;
             }
             case net.MsgType.AliveCounts: {

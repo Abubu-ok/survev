@@ -24,7 +24,7 @@ function mouseWheel(wheel: MouseWheel) {
 }
 
 /** bumped when keys are added, so saved binds pick up the new defaults */
-const BINDS_VERSION = 2;
+const BINDS_VERSION = 3;
 
 const BindDefs = {
     [GameInput.MoveLeft]: def("Move Left", inputKey(Key.A)),
@@ -61,7 +61,8 @@ const BindDefs = {
     [GameInput.Fullscreen]: def("Full Screen", inputKey(Key.L)),
     [GameInput.HideUI]: def("Hide UI", null),
     [GameInput.TeamPingSingle]: def("Team Ping Menu", null),
-    [GameInput.Carry]: def("Carry (Paramedic)", inputKey(Key.G)),
+    // (H: free by default. G was surviv's hidden "open the big map" key whenever G isn't bound, so it clashed)
+    [GameInput.Carry]: def("Carry (Paramedic)", inputKey(Key.H)),
 };
 
 export class InputBinds {
@@ -160,6 +161,14 @@ export class InputBinds {
         const newBinds: GameInput[] = [];
         // version 2 added the paramedic's Carry key
         if (version < 2) newBinds.push(GameInput.Carry);
+        // version 3 moved Carry from G to H: move it along unless the player picked their own key for it
+        if (version < 3) {
+            const cur = this.binds[GameInput.Carry];
+            if (!cur || cur.equals(inputKey(Key.G))) {
+                this.setBind(GameInput.Carry, null);
+                newBinds.push(GameInput.Carry);
+            }
+        }
 
         // Set default inputs for the new binds, as long as those
         // defaults haven't already been used.

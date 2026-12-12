@@ -3,7 +3,9 @@ import type { BaseLootDef } from "./itemTypes.ts";
 
 export const PerkProperties = {
     leadership: {
-        minBoost: 100,
+        // adrenaline gained per second (instead of the normal slow drain). Used to be a fixed 100 floor, which
+        // with Indomitable Spirit (damage soaked up by adrenaline) made a buffed commander unkillable
+        boostRegen: 4,
         scale: 0.25,
     },
     assume_leadership: {
