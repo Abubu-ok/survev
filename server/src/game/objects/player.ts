@@ -333,12 +333,17 @@ export class PlayerBarn {
                 this.scheduledRoles.splice(i, 1);
 
                 const fullAliveContext = this.game.modeManager.getAlivePlayersContext();
-                // opt-in roles (paramedic) only go to players who turned them on
+                // opt-in roles (paramedic) only go to people who turned them on, plus bots, who get
+                // their own on top (see below)
                 const optIn = !!GameObjectDefs.typeToDefSafe(scheduledRole.role)
                     && GameObjectDefs.typeToDef(scheduledRole.role, "role").optIn;
+                // every bot that joined, alive or not
+                const botCount = optIn ? this.players.filter((p) => p.bot).length : 0;
                 for (let i = 0; i < fullAliveContext.length; i++) {
                     const promotablePlayers = fullAliveContext[i].filter(
-                        (p) => !p.disconnected && !p.downed && !p.role && (!optIn || p.wantsRole(scheduledRole.role)),
+                        (p) =>
+                            !p.disconnected && !p.downed && !p.role
+                            && (!optIn || p.wantsRole(scheduledRole.role) || p.bot),
                     );
                     if (promotablePlayers.length == 0) continue;
 
@@ -388,15 +393,26 @@ export class PlayerBarn {
                         ? 2
                         : 1;
 
-                    const candidates = [...finalPlayers];
-                    // possibly AFK players only get a role if there aren't enough active ones
-                    const backups = promotablePlayers.filter((player) => !finalPlayers.includes(player));
-                    for (let j = 0; j < count; j++) {
-                        const pool = candidates.length ? candidates : backups;
-                        if (!pool.length) break;
-                        const randomPlayer = util.randomItem(pool);
-                        util.removeFrom(pool, randomPlayer);
-                        randomPlayer.promoteToRole(scheduledRole.role);
+                    const promote = (n: number, eligible: (p: Player) => boolean) => {
+                        const candidates = finalPlayers.filter(eligible);
+                        // possibly AFK players only get a role if there aren't enough active ones
+                        const backups = promotablePlayers.filter((p) => eligible(p) && !finalPlayers.includes(p));
+                        for (let j = 0; j < n; j++) {
+                            const pool = candidates.length ? candidates : backups;
+                            if (!pool.length) break;
+                            const randomPlayer = util.randomItem(pool);
+                            util.removeFrom(pool, randomPlayer);
+                            randomPlayer.promoteToRole(scheduledRole.role);
+                        }
+                    };
+
+                    if (optIn) {
+                        // people who opted in get theirs as usual, and the team's bots get their own on top:
+                        // one, or two in big bot matches
+                        promote(count, (p) => !p.bot);
+                        promote(botCount >= GameConfig.player.doubleOptInRoleBots ? 2 : 1, (p) => p.bot);
+                    } else {
+                        promote(count, () => true);
                     }
                 }
             }

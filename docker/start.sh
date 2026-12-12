@@ -31,7 +31,12 @@ fi
 # Set DATABASE_HOST/USER/PASSWORD/NAME/PORT to enable accounts & stats with PostgreSQL.
 SURVEV_CONFIG=$(node -e '
 const e = process.env;
+const num = (v) => (v ? Number(v) : undefined);
 const cfg = {
+    // GAME_TPS: server ticks per second (default 100). BOT_FILL_MAX / BOT_FILL_MAX_FACTION: most bots per game
+    gameTps: num(e.GAME_TPS),
+    botFillMax: num(e.BOT_FILL_MAX),
+    botFillMaxFaction: num(e.BOT_FILL_MAX_FACTION),
     apiServer: { host: "127.0.0.1", port: 8000, proxyIPHeader: "X-Real-IP" },
     gameServer: {
         host: "127.0.0.1",

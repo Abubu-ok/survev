@@ -235,6 +235,7 @@ export const GameConfig = {
         perkModeRoleSelectDuration: 20,
         maxPerks: 8, // index.html needs a ui-perk box for each, and net.ts can send 15 at most
         doubleRolesTeamSize: 50, // once a faction team is this big, all teams get 2 of every role besides the leader
+        doubleOptInRoleBots: 200, // opt-in roles (paramedic): each team gets 2 bot ones once the match has this many bots
 
         /* STRIP_FROM_PROD_CLIENT:START */
         defaultItems: {

@@ -177,6 +177,16 @@ export interface ConfigType {
     netSyncTps: number;
 
     /**
+     * Most bots the multiplayer bot filler (a map's `gameMode.botFill`) adds to one game, so a small
+     * server isn't overloaded. Unset means no cap beyond the map's own `fillTo`.
+     */
+    botFillMax?: number;
+    /**
+     * The same cap for faction maps, whose bots cost about twice as much CPU. Defaults to `botFillMax`.
+     */
+    botFillMaxFaction?: number;
+
+    /**
      * Server logger configuration
      */
     logging: {

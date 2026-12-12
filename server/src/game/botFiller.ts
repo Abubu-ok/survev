@@ -1,5 +1,9 @@
 import { balancedBotLevel, OfflineBotManager } from "../../../client/src/offline/offlineBots.ts";
+import { Config } from "../config.ts";
 import type { Game } from "./game.ts";
+
+/** Bots think at most this often; a real client's inputs don't arrive faster than the net sync rate either. */
+const BOT_THINK_HZ = 33;
 
 /**
  * Fills a multiplayer lobby with bots (for maps with `gameMode.botFill`).
@@ -15,6 +19,7 @@ export class BotFiller {
 
     private waited = 0;
     private noHumansFor = 0;
+    private thinkDt = 0;
 
     constructor(
         readonly game: Game,
@@ -34,7 +39,8 @@ export class BotFiller {
             if (this.waited < this.delay || !game.canJoin) return false;
 
             const target = Math.min(this.fillTo ?? Infinity, game.map.mapDef.gameMode.maxPlayers);
-            const free = target - game.aliveCount;
+            const cap = (game.map.factionMode ? Config.botFillMaxFaction : undefined) ?? Config.botFillMax;
+            const free = Math.min(target - game.aliveCount, cap ?? Infinity);
             this.filled = true;
             if (free <= 0) return false;
             const balanced = this.level === "balanced";
@@ -46,7 +52,12 @@ export class BotFiller {
             return false;
         }
 
-        this.bots?.update(dt);
+        // at the server's 100 tps the bot AI would be half the CPU, so it runs at most BOT_THINK_HZ
+        this.thinkDt += dt;
+        if (this.bots && this.thinkDt >= 1 / BOT_THINK_HZ - 1e-6) {
+            this.bots.update(this.thinkDt);
+            this.thinkDt = 0;
+        }
 
         this.noHumansFor = game.clientBarn.humanCount > 0 ? 0 : this.noHumansFor + dt;
         if (this.noHumansFor > 30 && !game.over) {

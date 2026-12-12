@@ -183,3 +183,47 @@ test("Others can't revive a patient someone else is carrying", () => {
     press(other, GameConfig.Input.Revive);
     expect(other.playerBeingRevived).toBeUndefined();
 });
+
+function scheduleParamedic(game: ReturnType<typeof createGame>) {
+    game.playerBarn.scheduledRoles.push({ role: "paramedic", time: 0 });
+    game.playerBarn.update(0.1);
+}
+
+test("Paramedic promotion: opted-in people and one bot per team", () => {
+    const game = createGame(TeamMode.Squad, "test_faction");
+    const team = game.playerBarn.teams[0];
+    const person = game.playerBarn.addTestPlayer({ team });
+    person.paramedicRole = true;
+    const notOptedIn = game.playerBarn.addTestPlayer({ team });
+    const bots = [0, 1, 2].map(() => {
+        const b = game.playerBarn.addTestPlayer({ team });
+        b.bot = true;
+        return b;
+    });
+
+    scheduleParamedic(game);
+
+    expect(person.role).toBe("paramedic");
+    expect(notOptedIn.role).toBe("");
+    expect(bots.filter((b) => b.role === "paramedic")).toHaveLength(1);
+});
+
+test("Paramedic promotion: two bots per team in big bot matches", () => {
+    const game = createGame(TeamMode.Squad, "test_faction");
+    const team = game.playerBarn.teams[0];
+    const bots = [0, 1, 2, 3].map(() => {
+        const b = game.playerBarn.addTestPlayer({ team });
+        b.bot = true;
+        return b;
+    });
+
+    const config = GameConfig.player as { doubleOptInRoleBots: number };
+    const threshold = config.doubleOptInRoleBots;
+    config.doubleOptInRoleBots = bots.length;
+    try {
+        scheduleParamedic(game);
+    } finally {
+        config.doubleOptInRoleBots = threshold;
+    }
+    expect(bots.filter((b) => b.role === "paramedic")).toHaveLength(2);
+});

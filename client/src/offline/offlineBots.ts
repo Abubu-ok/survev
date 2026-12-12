@@ -3407,6 +3407,8 @@ class OfflineBot {
             if (other.groupId !== p.groupId && !faction) continue;
             // someone (or they themselves) is already reviving them
             if (other.revivedBy && other.revivedBy !== p) continue;
+            // in a paramedic's arms: they'll revive them (see carryMove)
+            if (other.carriedBy) continue;
             const d = v2.distance(p.pos, other.pos);
             if (d > range) continue;
             // another bot already on its way: leave it to them unless we're a lot closer
@@ -4793,7 +4795,12 @@ class OfflineBot {
                 move = this.moveTo(this.reviveTarget.pos, dt);
             } else {
                 move = v2.create(0, 0);
-                if (p.actionType === GameConfig.Action.None) this.inputs.push(Input.Revive);
+                if (p.actionType === GameConfig.Action.None) {
+                    // a paramedic carries them out instead of sitting still under fire for the revive
+                    const input = this.shouldCarry(this.reviveTarget) ? Input.Carry : Input.Revive;
+                    // never press Carry twice in a tick: with nobody left to pick up it puts everyone down
+                    if (!this.inputs.includes(input)) this.inputs.push(input);
+                }
             }
         } else if (intent === "rally" && this.rallyPos) {
             move = v2.distance(p.pos, this.rallyPos) > 4 ? this.moveTo(this.rallyPos, dt) : v2.create(0, 0);
@@ -4960,17 +4967,33 @@ class OfflineBot {
             this.stairUsedAt = this.comms.time;
         }
 
+        // paramedic with patients in its arms: hands are full, so no fighting, just getting them out
+        const carrying = p.carryTargets.length > 0;
+        if (carrying) {
+            move = this.carryMove(dt, outsideZone, toZone);
+            aim = undefined;
+            this.shoot = false;
+            this.shootStart = false;
+        } else {
+            this.carryCover = undefined;
+        }
+
         // busy with something more important (the zone, a revive, a pickup) but an enemy is in view: keep shooting
-        if (target && this.targetVisible && intent !== "fight" && intent !== "retreat" && intent !== "crawl") {
+        if (
+            !carrying && target && this.targetVisible && intent !== "fight" && intent !== "retreat"
+            && intent !== "crawl"
+        ) {
             const coverAim = this.coverFire(target, healing || reviving);
             if (coverAim) aim = coverAim;
         }
 
         // reviving: keep moving (a sitting duck is easy to hit) but stay well inside revive range
-        const patient = reviving && !p.downed && p.action.targetId && p.playerBeingRevived?.__id === p.action.targetId
+        // (a paramedic reviving someone it carries brings them along wherever it goes: see carryMove)
+        const patient = reviving && !carrying && !p.downed && p.action.targetId
+                && p.playerBeingRevived?.__id === p.action.targetId
             ? p.playerBeingRevived
             : undefined;
-        if (reviving) move = patient ? this.reviveMove(patient, target) : v2.create(0, 0);
+        if (reviving && !carrying) move = patient ? this.reviveMove(patient, target) : v2.create(0, 0);
         // a dodge mustn't take us out of range of the teammate we're picking up
         const inReach = (dir: Vec2) =>
             !patient
@@ -5008,6 +5031,109 @@ class OfflineBot {
         this.aimDir = rotateTowards(this.aimDir, this.desiredAim, turn);
         this.updateThrow(dt);
         this.updateSpecialShot();
+    }
+
+    /** Enemies seen in the last few seconds within `rad` of `pos` (where they were last seen). */
+    threatsNear(pos: Vec2, rad: number): Vec2[] {
+        const now = this.comms.time;
+        const out: Vec2[] = [];
+        for (const s of this.comms.sightingsFor(this.player.teamId)) {
+            const e = s.enemy;
+            if (e.dead || e.downed || now - s.time > 3) continue;
+            if (v2.distance(s.pos, pos) <= rad) out.push(s.pos);
+        }
+        const t = this.target;
+        if (t && !t.dead && !t.downed && this.targetVisible && v2.distance(t.pos, pos) <= rad) out.push(t.pos);
+        return out;
+    }
+
+    /**
+     * Paramedic at a downed teammate: carry them rather than revive them where they lie when that spot is
+     * dangerous (enemies about, or the gas), or when we're already carrying someone (take them both).
+     */
+    shouldCarry(patient: Player): boolean {
+        const p = this.player;
+        if (p.role !== "paramedic" || !p.getPlayerToCarry()) return false;
+        if (p.carryTargets.length) return true;
+        if (this.zoneUnsafe(patient.pos)) return true;
+        return this.threatsNear(patient.pos, 35).length > 0;
+    }
+
+    carryCover?: Vec2;
+    carryCoverAt = -Infinity;
+    carryReviveAt = -Infinity;
+
+    /**
+     * Paramedic with patients in its arms (it can't shoot, but walks at full speed and they take no damage):
+     * scoop up a second downed teammate if one is close, get away from the enemy and the gas (into cover
+     * when there's some), and revive them once nobody can shoot at us. Reviving is allowed while carrying,
+     * and they come along wherever we walk, so we keep moving during it.
+     */
+    carryMove(dt: number, outsideZone: boolean, toZone: Vec2): Vec2 {
+        const p = this.player;
+        const now = this.comms.time;
+        const A = GameConfig.Action;
+        const reviving = p.actionType === A.Revive;
+        const threats = this.threatsNear(p.pos, 45);
+        const seen = threats.filter((t) => this.lineClear(t, p.pos));
+        const close = seen.some((t) => v2.distance(t, p.pos) < 18);
+
+        // a second patient within reach: take them along too (Carry would put everyone down if there wasn't one)
+        if (p.actionType === A.None && p.getPlayerToCarry() && !this.inputs.includes(Input.Carry)) {
+            this.inputs.push(Input.Carry);
+        }
+
+        if (reviving) {
+            // caught in the open early in a revive: run instead (we start again once it's safe)
+            if (close && now - this.carryReviveAt < GameConfig.player.reviveDuration * 0.5) {
+                this.inputs.push(Input.Cancel);
+            }
+        } else if (p.actionType === A.None && !outsideZone && !close && !seen.length) {
+            this.inputs.push(Input.Revive);
+            this.carryReviveAt = now;
+        }
+
+        // the gas first: straight for the safe zone
+        if (outsideZone) return toZone;
+
+        if (threats.length) {
+            // into cover from whoever can see us, if there's some close; else away from them all, zone-wards
+            if (seen.length && now - this.carryCoverAt > 0.5) {
+                this.carryCoverAt = now;
+                this.carryCover = this.findCover(seen[0], seen.slice(1));
+            }
+            if (this.carryCover && seen.length) {
+                return v2.distance(p.pos, this.carryCover) > 1 ? this.moveTo(this.carryCover, dt) : v2.create(0, 0);
+            }
+            let away = v2.create(0, 0);
+            for (const t of threats) {
+                const d = Math.max(v2.distance(p.pos, t), 1);
+                away = v2.add(away, v2.mul(v2.normalizeSafe(v2.sub(p.pos, t), v2.create(0, 0)), 1 / d));
+            }
+            return v2.normalizeSafe(v2.add(v2.normalizeSafe(away, toZone), v2.mul(toZone, 0.4)), toZone);
+        }
+        this.carryCover = undefined;
+
+        // nobody around: fetch another downed teammate close by if we have room
+        const next = this.reviveTarget;
+        if (
+            next && !next.dead && next.downed && !next.carriedBy && p.carryTargets.length < 2
+            && v2.distance(p.pos, next.pos) < 20
+        ) {
+            return this.moveTo(next.pos, dt);
+        }
+        // otherwise drift back to the nearest standing teammate so the patient wakes up with backup
+        let mate: Player | undefined;
+        let mateDist = 60;
+        for (const o of this.game.playerBarn.livingPlayers) {
+            if (o === p || o.teamId !== p.teamId || o.downed || o.dead) continue;
+            const d = v2.distance(o.pos, p.pos);
+            if (d < mateDist) {
+                mateDist = d;
+                mate = o;
+            }
+        }
+        return mate && mateDist > 8 ? this.moveTo(mate.pos, dt) : v2.create(0, 0);
     }
 
     /**
