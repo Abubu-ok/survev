@@ -5841,24 +5841,28 @@ function createFactionBase(
                 pos: v2.create(0, 5.5),
                 scale: 1,
                 ori: 0,
+                inheritOri: false,
             },
             {
                 type: "crate_04",
                 pos: v2.create(0, -5.5),
                 scale: 1,
                 ori: 0,
+                inheritOri: false,
             },
             {
                 type: "crate_01",
                 pos: v2.create(14, 0),
                 scale: 1,
                 ori: 0,
+                inheritOri: false,
             },
             {
                 type: "crate_01",
                 pos: v2.create(-14, 0),
                 scale: 1,
                 ori: 0,
+                inheritOri: false,
             },
             {
                 type: "sandbags_02",
@@ -5973,6 +5977,7 @@ function createFactionBase(
                 pos: v2.create(-23, -5),
                 scale: 1,
                 ori: 0,
+                inheritOri: false,
             },
             {
                 type: "crate_26",
@@ -14810,7 +14815,10 @@ function createLakeComplexDesert(overrides: DeepPartial<BuildingDef>, params: {
                 ori: 0,
             },
             {
-                type: "crate_02d",
+                type: randomObstacleType({
+                    crate_01: 9,
+                    crate_18: 1,
+                }),
                 pos: v2.create(29, -2),
                 scale: 1,
                 ori: 0,
@@ -14911,12 +14919,6 @@ function createLakeComplexDesert(overrides: DeepPartial<BuildingDef>, params: {
             },
             {
                 type: "crate_01",
-                pos: v2.create(-2, 49),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "crate_01",
                 pos: v2.create(0, 54),
                 scale: 1,
                 ori: 0,
@@ -14979,12 +14981,6 @@ function createLakeComplexDesert(overrides: DeepPartial<BuildingDef>, params: {
                 ori: 0,
             },
             {
-                type: "crate_01",
-                pos: v2.create(20.5, 36),
-                scale: 1,
-                ori: 0,
-            },
-            {
                 type: randomObstacleType({
                     container_01: 1,
                     container_02: 1,
@@ -15039,6 +15035,12 @@ function createLakeComplexDesert(overrides: DeepPartial<BuildingDef>, params: {
             {
                 type: "crate_01",
                 pos: v2.create(28.5, -64),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_02d",
+                pos: v2.create(33.5, -59),
                 scale: 1,
                 ori: 0,
             },

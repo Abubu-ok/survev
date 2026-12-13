@@ -33,7 +33,7 @@ export function getConfig(isProduction: boolean, dir: string) {
         },
         proxies: {},
         modes: [
-            { mapName: "faction", teamMode: TeamMode.Solo, enabled: true },
+            { mapName: "remnant", teamMode: TeamMode.Solo, enabled: true },
             { mapName: "faction_multi_snow", teamMode: TeamMode.Duo, enabled: true },
             { mapName: "faction_multi", teamMode: TeamMode.Squad, enabled: true },
         ],
