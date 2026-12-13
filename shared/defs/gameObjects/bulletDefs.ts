@@ -16,6 +16,7 @@ export interface BulletDef {
     flareColor?: number;
     addFlare?: boolean;
     maxFlareScale?: number;
+    airdropType?: string;
     skipCollision?: boolean;
     onHit?: string;
     noDistAdj?: boolean;
@@ -806,6 +807,24 @@ export const BaseDefs: Record<string, BulletDef> = {
         tracerLength: 1.2,
         flareColor: 16733184,
         addFlare: true,
+        maxFlareScale: 2,
+        skipCollision: true,
+    },
+    bullet_flare_test: {
+        type: "bullet",
+        damage: 0,
+        obstacleDamage: 1,
+        falloff: 10,
+        distance: 16,
+        speed: 4,
+        variance: 0,
+        shrapnel: false,
+        tracerColor: "flare",
+        tracerWidth: 0.3,
+        tracerLength: 1.2,
+        flareColor: 16733184,
+        addFlare: true,
+        airdropType: "airdrop_crate_01",
         maxFlareScale: 2,
         skipCollision: true,
     },
