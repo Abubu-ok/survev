@@ -324,7 +324,8 @@ const mapDef: PartialMapDef = {
             { name: "sv98_winter", count: 1, weight: 0.01 },
             { name: "spas12", count: 1, weight: 1 },
             { name: "qbb97", count: 1, weight: 0.01 },
-            { name: "flare_gun", count: 1, weight: 0.1, preload: true },
+            { name: "no2mk5", count: 1, weight: 0.1, preload: true },
+            { name: "no2mk5_dual", count: 1, weight: 0.0025, preload: true },
             { name: "groza", count: 1, weight: 0.8 },
             { name: "scout_elite", count: 1, weight: 0.1 },
             { name: "vss", count: 1, weight: 0.1 }, // ?
@@ -614,7 +615,7 @@ const mapDef: PartialMapDef = {
                     retryOnFailure: true,
                 },
                 {
-                    type: "club_complex_01f",
+                    type: "club_complex_01fx",
                     pos: v2.create(0.75, 0.25),
                     rad: 40,
                     retryOnFailure: true,
@@ -730,14 +731,13 @@ const mapDef: PartialMapDef = {
             },
         ],
         importantSpawns: [
-            "faction_fortress_01",
-            "faction_fortress_02",
+            "lake_complex_01x",
             "police_01",
             "bank_01",
             "mansion_structure_01",
             "warehouse_complex_01",
             "logging_complex_01f",
-            "club_complex_01f",
+            "club_complex_01fx",
         ],
     },
     /* STRIP_FROM_PROD_CLIENT:END */

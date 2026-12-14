@@ -2265,6 +2265,7 @@ function createClub(
     params: {
         backroom_crate?: BuildingChildObjType;
         backroom_vault?: BuildingChildObjType;
+        groundTintDk?: number;
     },
 ): BuildingDef {
     const baseDef: BuildingDef = {
@@ -2393,7 +2394,7 @@ function createClub(
                     v2.create(15, 5),
                     v2.create(20, 30),
                 ),
-                color: 0x733818,
+                color: params.groundTintDk || 0x733818,
                 roughness: 0.05,
                 offsetDist: 0.5,
             },
@@ -10395,6 +10396,11 @@ export const BaseBuildingDefs: Record<string, BuildingDef> = {
         backroom_crate: "crate_22",
         backroom_vault: "club_vault_factions",
     }),
+    club_01fx: createClub({}, {
+        backroom_crate: "crate_22",
+        backroom_vault: "club_vault_factions",
+        groundTintDk: 0x4D4D4D,
+    }),
     club_vault: {
         type: "building",
         map: { display: false, color: 0x665a4e, scale: 1 },
@@ -10492,6 +10498,9 @@ export const BaseBuildingDefs: Record<string, BuildingDef> = {
     club_complex_01: createClubComplex({}, {}),
     club_complex_01f: createClubComplex({ teamId: 2 }, {
         club_structure: "club_structure_01f",
+    }),
+    club_complex_01fx: createClubComplex({ teamId: 2 }, {
+        club_structure: "club_structure_01fx",
     }),
     container_01: createContainer({
         open: false,

@@ -1,4 +1,5 @@
 import type { GameConfig } from "../../gameConfig.ts";
+import { assert, util } from "../../../shared/utils/util.ts";
 
 export interface BulletDef {
     type: "bullet";
@@ -810,7 +811,7 @@ export const BaseDefs: Record<string, BulletDef> = {
         maxFlareScale: 2,
         skipCollision: true,
     },
-    bullet_flare_test: {
+    bullet_flare_no2mk5: {
         type: "bullet",
         damage: 0,
         obstacleDamage: 1,
