@@ -70,6 +70,16 @@ export interface HighlightExplosion {
     type: number;
 }
 
+/** Something in the air or hanging about at one moment: a thrown grenade, or a puff of smoke. */
+export interface HighlightProp {
+    /** index into Highlight.strings: the throwable type, or -1 for smoke */
+    type: number;
+    x: number;
+    y: number;
+    /** a grenade's height off the ground, or a smoke puff's radius */
+    z: number;
+}
+
 /** An obstacle (tree, wall, crate, door...) around where the replay happens. */
 export interface HighlightObstacle {
     /** index into Highlight.strings */
@@ -105,6 +115,8 @@ export interface Highlight {
     /** index into strings: each player's outfit, in the same order as ids */
     outfits: number[];
     frames: HighlightEntry[][];
+    /** grenades and smoke in each frame (same frames as `frames`) */
+    props: HighlightProp[][];
     events: HighlightEvent[];
     bullets: HighlightBullet[];
     explosions: HighlightExplosion[];
@@ -169,6 +181,14 @@ export class MatchSummaryMsg implements AbstractMsg {
                 idx8(e.weapon);
                 idx8(e.helmet);
                 s.writeUint8(Math.min(Math.max(Math.round(e.health), 0), 255));
+            });
+        });
+        s.writeArray(h.props, 10, (frame) => {
+            s.writeArray(frame, 8, (p) => {
+                s.writeUint16(p.type < 0 ? 65535 : p.type);
+                pos(p.x);
+                pos(p.y);
+                s.writeFloat(Math.min(Math.max(p.z, 0), 16), 0, 16, 8);
             });
         });
         s.writeArray(h.events, 6, (e) => {
@@ -267,6 +287,12 @@ export class MatchSummaryMsg implements AbstractMsg {
                     health,
                 };
             }));
+        const props = s.readArray(10, () =>
+            s.readArray(8, () => {
+                const type = s.readUint16();
+                return { type: type === 65535 ? -1 : type, x: pos(), y: pos(), z: s.readFloat(0, 16, 8) };
+            })
+        );
         const events = s.readArray(6, () => {
             const frame = s.readUint16();
             const killer = s.readUint8();
@@ -309,6 +335,7 @@ export class MatchSummaryMsg implements AbstractMsg {
             strings,
             outfits,
             frames,
+            props,
             events,
             bullets,
             explosions,

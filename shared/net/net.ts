@@ -334,6 +334,7 @@ export type {
     HighlightEvent,
     HighlightExplosion,
     HighlightObstacle,
+    HighlightProp,
     SummaryPlayer,
 } from "./matchSummaryMsg.ts";
 export { PerkModeRoleSelectMsg } from "./perkModeRoleSelectMsg.ts";

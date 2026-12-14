@@ -49,6 +49,8 @@ test("The best moment is recorded with enough to draw it like the game, and surv
         });
         run(0.2);
     }
+    // a smoke grenade goes off next to them
+    game.smokeBarn.addEmitter(v2.add(star.pos, v2.create(-6, 0)), 0);
     for (const v of victims) {
         v.kill({ amount: 999, damageType: GameConfig.DamageType.Player, source: star, dir: v2.create(1, 0) });
         run(1);
@@ -78,6 +80,11 @@ test("The best moment is recorded with enough to draw it like the game, and surv
     expect(h.obstacles.length + h.buildings.length).toBeGreaterThan(0);
     expect(h.gas.rad).toBeGreaterThan(0);
 
+    // the smoke is in it, as puffs that grow
+    const smokeFrames = h.props.filter((f) => f.some((p) => p.type === -1));
+    expect(smokeFrames.length).toBeGreaterThan(10);
+    expect(h.props).toHaveLength(h.frames.length);
+
     const msg = roundTrip(game.matchRecorder.makeMsg(true));
     const back = msg.highlight!;
     expect(back.ids).toEqual(h.ids);
@@ -90,6 +97,10 @@ test("The best moment is recorded with enough to draw it like the game, and surv
     expect(e2.bag).toBe(2);
     expect(e2.x).toBeCloseTo(entry.x, 1);
     expect(back.bullets.length).toBe(h.bullets.length);
+    expect(back.props.map((f) => f.length)).toEqual(h.props.map((f) => f.length));
+    const puffs = back.props.flat();
+    expect(puffs.every((p) => p.type === -1)).toBeTruthy();
+    expect(Math.max(...puffs.map((p) => p.z))).toBeGreaterThan(3);
     expect(back.bullets[0].x0).toBeCloseTo(h.bullets[0].x0, 1);
     expect(back.bullets[0].dur).toBeCloseTo(h.bullets[0].dur, 1);
     expect(back.obstacles.length).toBe(h.obstacles.length);

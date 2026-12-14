@@ -4,6 +4,7 @@ import type { HelmetDef } from "../../../shared/defs/gameObjects/gearDefs.ts";
 import type { GunDef } from "../../../shared/defs/gameObjects/gunDefs.ts";
 import type { MeleeDef } from "../../../shared/defs/gameObjects/meleeDefs.ts";
 import type { OutfitDef } from "../../../shared/defs/gameObjects/outfitDefs.ts";
+import type { ThrowableDef } from "../../../shared/defs/gameObjects/throwableDefs.ts";
 import type { BuildingDef, FloorImage } from "../../../shared/defs/mapObjects/buildings/buildingDefs.ts";
 import type { ObstacleDef } from "../../../shared/defs/mapObjects/obstacles/obstacleDefs.ts";
 import { GameObjectDefs, MapObjectDefs } from "../../../shared/defs/register.ts";
@@ -15,8 +16,12 @@ import { math } from "../../../shared/utils/math.ts";
 import { util } from "../../../shared/utils/util.ts";
 import { v2, type Vec2 } from "../../../shared/utils/v2.ts";
 import { Animations, Bones, IdlePoses, Pose } from "../animData.ts";
+import type { AudioManager } from "../audioManager.ts";
+import { CreateJS } from "../lib/createJS.ts";
 import type { Map } from "../map.ts";
+import { ExplosionEffectDefs } from "../objects/explosion.ts";
 import { Gun } from "../objects/player.ts";
+import soundDefs from "../soundDefs.ts";
 
 /**
  * Plays the end-of-match best moment back the way the game looks: the real map (ground, buildings, trees, walls)
@@ -74,6 +79,73 @@ function idlePoseName(weapon: string, downed: boolean): string {
     }
     if (def.type === "throwable") return "throwable";
     return "fists";
+}
+
+/**
+ * The replay's own sound: plays the game's loaded sounds through a separate output (so it can be recorded into a
+ * saved clip without the live match underneath), at the game's volume settings.
+ */
+class ReplayAudio {
+    ctx = CreateJS.Sound.ctx;
+    out: GainNode;
+    recording?: MediaStreamAudioDestinationNode;
+    /** slow motion plays sounds slower and deeper, like a film */
+    rate = 1;
+
+    constructor(readonly manager: AudioManager) {
+        this.out = this.ctx.createGain();
+        this.out.connect(this.ctx.destination);
+    }
+
+    get volume() {
+        const engine = CreateJS.Sound;
+        if (this.manager.mute || engine.muted) return 0;
+        return this.manager.baseVolume * this.manager.getTypeVolume("sound") * engine.volume;
+    }
+
+    find(name: string) {
+        for (const channel of ["otherPlayers", "activePlayer", "sfx", "hits", "ui"]) {
+            const snd = CreateJS.Sound.sounds[name + channel];
+            if (snd?.file.buffer) return snd;
+        }
+        return undefined;
+    }
+
+    play(name: string | undefined, volume: number, pan: number) {
+        if (!name || name === "none" || volume < 0.02) return;
+        const master = this.volume;
+        const snd = this.find(name);
+        if (!snd || master <= 0 || this.ctx.state !== "running") return;
+        const src = this.ctx.createBufferSource();
+        src.buffer = snd.file.buffer;
+        src.playbackRate.value = this.rate;
+        const gain = this.ctx.createGain();
+        gain.gain.value = volume * snd.volume * master;
+        const panner = this.ctx.createStereoPanner();
+        panner.pan.value = math.clamp(pan, -1, 1);
+        src.connect(gain).connect(panner).connect(this.out);
+        src.start();
+    }
+
+    playGroup(group: string, volume: number, pan: number) {
+        const sounds = soundDefs.Groups[group]?.sounds;
+        if (sounds?.length) this.play(sounds[Math.floor(Math.random() * sounds.length)], volume, pan);
+    }
+
+    /** a stream of everything the replay plays, for a saved clip */
+    capture(): MediaStream {
+        this.recording ??= this.ctx.createMediaStreamDestination();
+        this.out.connect(this.recording);
+        return this.recording.stream;
+    }
+
+    stopCapture() {
+        if (this.recording) this.out.disconnect(this.recording);
+    }
+
+    destroy() {
+        this.out.disconnect();
+    }
 }
 
 /** One player, put together like the game's: body, hands, feet, gear and the weapon in hand. */
@@ -309,6 +381,13 @@ export class ReplayView {
     starHud = new PIXI.Container();
     starHealth = new PIXI.Graphics();
     starText = new PIXI.Text("", { fontFamily: "Arial", fontSize: 15, fontWeight: "bold", fill: 0xffffff });
+    /** health bars over whoever just got hurt */
+    bars = new PIXI.Graphics();
+    /** grenades in the air and smoke (pooled sprites) */
+    grenades: PIXI.Sprite[] = [];
+    smokes: PIXI.Sprite[] = [];
+    audio?: ReplayAudio;
+    soundOn = true;
     cam?: Vec2;
     lastT = 0;
     viewWidth = VIEW_CLOSE;
@@ -327,6 +406,7 @@ export class ReplayView {
         readonly map: Map | undefined,
         readonly localId: number,
         readonly teamColor: (p: SummaryPlayer) => string,
+        audioManager?: AudioManager,
     ) {
         this.renderer = PIXI.autoDetectRenderer({
             view: canvas,
@@ -334,7 +414,14 @@ export class ReplayView {
             height: canvas.height,
             antialias: true,
             backgroundColor: 0x000000,
+            // so the canvas can be recorded into a video file
+            preserveDrawingBuffer: true,
         });
+        try {
+            if (audioManager) this.audio = new ReplayAudio(audioManager);
+        } catch {
+            this.audio = undefined;
+        }
         this.stage.addChild(this.world, this.hud);
         this.world.sortableChildren = true;
         this.starIdx = h.ids.indexOf(h.killerId);
@@ -348,6 +435,7 @@ export class ReplayView {
     }
 
     destroy() {
+        this.audio?.destroy();
         // the textures are the game's: leave them alone
         this.stage.destroy({ children: true, texture: false, baseTexture: false });
         this.renderer.destroy(false);
@@ -519,6 +607,7 @@ export class ReplayView {
         (this.starText.style as PIXI.TextStyle).strokeThickness = 3;
         this.starHud.addChild(this.starHealth, this.starText);
         this.hud.addChild(this.starHud);
+        this.hud.addChildAt(this.bars, 0);
     }
 
     /** The two frames around replay time `t`, and how far between them. */
@@ -604,6 +693,10 @@ export class ReplayView {
         this.world.scale.set(k, k);
         this.world.position.set(W / 2 - this.cam.x * k, H / 2 + this.cam.y * k);
 
+        // what happened since the last time we drew: shots, swings, hits and blasts are heard
+        if (!jumped && t > this.soundT) this.playSounds(this.soundT, t);
+        this.soundT = t;
+
         // what was destroyed by now
         for (const s of this.scene) {
             if (s.deadAt === undefined || !Number.isFinite(s.deadAt)) continue;
@@ -622,6 +715,8 @@ export class ReplayView {
 
         this.drawBullets(t);
         this.drawExplosions(t);
+        this.drawMuzzleFlashes(t);
+        this.drawProps(t);
         for (let i = 0; i < this.skulls.length; i++) this.skulls[i].visible = h.events[i].frame <= fi;
 
         // names over heads
@@ -635,8 +730,153 @@ export class ReplayView {
             const p = this.world.toGlobal(rp.root.position);
             name.position.set(p.x, p.y - k * 1.6);
         }
+        this.drawHealthBars(t, k);
         this.drawHud(t, fi);
         this.renderer.render(this.stage);
+    }
+
+    soundT = 0;
+
+    /** Plays everything that happened between replay times `from` and `to`, louder the closer to the camera. */
+    playSounds(from: number, to: number) {
+        const audio = this.audio;
+        const h = this.h;
+        const cam = this.cam;
+        if (!audio || !this.soundOn || !cam) return;
+        const near = (x: number, y: number) => {
+            const d = v2.distance(cam, v2.create(x, y));
+            return { vol: Math.pow(1 - math.clamp(d / 70, 0, 1), 2), pan: (x - cam.x) / 45 };
+        };
+        const f0 = Math.floor(from / h.frameDt) + 1;
+        const f1 = Math.floor(to / h.frameDt);
+        for (let f = Math.max(f0, 0); f <= f1 && f < h.frames.length; f++) {
+            for (const e of h.frames[f]) {
+                if (e.layer !== h.layer) continue;
+                const { vol, pan } = near(e.x, e.y);
+                const weapon = defOf<GunDef | MeleeDef>(h.strings[e.weapon]);
+                if (e.fired && weapon?.type === "gun") audio.play(weapon.sound.shoot, vol, pan);
+                if (e.swung && weapon?.type === "melee") audio.play(weapon.sound.swing, vol * 0.8, pan);
+                const before = h.frames[f - 1]?.find((o) => o.idx === e.idx);
+                if (before && e.health < before.health - 0.5) audio.playGroup("player_bullet_hit", vol, pan);
+            }
+            for (const ev of h.events) {
+                if (ev.frame !== f) continue;
+                const { vol, pan } = near(ev.x, ev.y);
+                audio.play("player_bullet_hit_01", vol, pan);
+            }
+        }
+        for (const ex of h.explosions) {
+            if (ex.t <= from || ex.t > to) continue;
+            const def = defOf<ExplosionDef>(h.strings[ex.type]);
+            const effect = def?.type === "explosion" ? ExplosionEffectDefs[def.explosionEffectType] : undefined;
+            const { vol, pan } = near(ex.x, ex.y);
+            audio.play(effect?.burst.sound.grass, Math.min(1, vol * 1.5 + 0.1), pan);
+        }
+    }
+
+    /** a quick flash at the end of the barrel for each shot */
+    drawMuzzleFlashes(t: number) {
+        const g = this.blasts;
+        for (let idx = 0; idx < this.players.length; idx++) {
+            const rp = this.players[idx];
+            const since = t - rp.recoilAt;
+            if (!rp.root.visible || since < 0 || since > 0.06) continue;
+            const def = defOf<GunDef>(rp.weapon);
+            const at = this.entryAt(t, idx);
+            if (def?.type !== "gun" || !at || at.e.downed) continue;
+            const dir = v2.create(Math.cos(at.dir), Math.sin(at.dir));
+            const tip = v2.add(at.pos, v2.mul(dir, def.barrelLength + 0.6));
+            const p = ReplayView.at(tip.x, tip.y);
+            const fade = 1 - since / 0.06;
+            g.beginFill(0xffd27a, 0.85 * fade);
+            g.drawCircle(p.x, p.y, 0.7);
+            g.endFill();
+            g.beginFill(0xffffff, 0.9 * fade);
+            g.drawCircle(p.x, p.y, 0.32);
+            g.endFill();
+        }
+    }
+
+    /** grenades flying (bigger the higher they are, spinning) and smoke clouds */
+    drawProps(t: number) {
+        const h = this.h;
+        const { i, k } = this.frameAt(t);
+        const cur = h.props[i] ?? [];
+        const nextProps = h.props[i + 1] ?? cur;
+        let g = 0;
+        let sm = 0;
+        for (const p of cur) {
+            // the same thing a moment later: the closest of its kind in the next frame
+            let n = p;
+            let best = 4;
+            for (const o of nextProps) {
+                if (o.type !== p.type) continue;
+                const d = Math.hypot(o.x - p.x, o.y - p.y);
+                if (d < best) {
+                    best = d;
+                    n = o;
+                }
+            }
+            const x = math.lerp(k, p.x, n.x);
+            const y = math.lerp(k, p.y, n.y);
+            const z = math.lerp(k, p.z, n.z);
+            if (p.type < 0) {
+                let s = this.smokes[sm];
+                if (!s) {
+                    s = sprite(sm % 2 ? "part-smoke-03.img" : "part-smoke-02.img");
+                    s.tint = 0xebebeb;
+                    s.zIndex = 1000 * 1000 + sm;
+                    this.world.addChild(s);
+                    this.smokes.push(s);
+                }
+                sm++;
+                s.visible = true;
+                s.alpha = 0.9;
+                s.position.copyFrom(ReplayView.at(x, y));
+                s.scale.set(z / 128, z / 128);
+                s.rotation = (sm * 1.7) % (Math.PI * 2);
+                continue;
+            }
+            const def = defOf<ThrowableDef>(h.strings[p.type]);
+            if (def?.type !== "throwable") continue;
+            let s = this.grenades[g];
+            if (!s) {
+                s = sprite();
+                this.world.addChild(s);
+                this.grenades.push(s);
+            }
+            g++;
+            s.visible = true;
+            s.texture = tex(def.worldImg.sprite);
+            s.tint = def.worldImg.tint ?? 0xffffff;
+            const scale = (def.worldImg.scale ?? 1)
+                * math.remap(z, 0, GameConfig.projectile.maxHeight, 1, 4.75) / PPU;
+            s.scale.set(scale, scale);
+            s.position.copyFrom(ReplayView.at(x, y));
+            s.rotation = t * (z > 0.05 ? 9 : 0);
+            s.zIndex = (z < 0.25 ? 14 : 25) * 1000;
+        }
+        for (let j = g; j < this.grenades.length; j++) this.grenades[j].visible = false;
+        for (let j = sm; j < this.smokes.length; j++) this.smokes[j].visible = false;
+    }
+
+    /** a small health bar under the name of anyone hit in the last couple of seconds */
+    drawHealthBars(t: number, k: number) {
+        const g = this.bars;
+        g.clear();
+        for (let idx = 0; idx < this.players.length; idx++) {
+            const rp = this.players[idx];
+            if (!rp.root.visible || t - rp.hurtAt > 2.5 || t < rp.hurtAt) continue;
+            const at = this.entryAt(t, idx);
+            if (!at) continue;
+            const p = this.world.toGlobal(rp.root.position);
+            const w = Math.max(28, k * 2.4);
+            const x = p.x - w / 2;
+            const y = p.y + k * 1.35;
+            const hp = math.clamp(at.e.health / 100, 0, 1);
+            g.beginFill(0x000000, 0.55).drawRect(x - 1, y - 1, w + 2, 6).endFill();
+            g.beginFill(at.e.downed ? 0xff3b3b : hp > 0.3 ? 0x6cd96c : 0xff5a3b).drawRect(x, y, w * hp, 4).endFill();
+        }
     }
 
     overviewCenter(): Vec2 {

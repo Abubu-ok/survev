@@ -1681,7 +1681,7 @@ export class Game {
             case net.MsgType.MatchSummary: {
                 const msg = new net.MatchSummaryMsg();
                 msg.deserialize(stream);
-                matchSummaryUi.receive(msg, this.m_localId, this.m_map);
+                matchSummaryUi.receive(msg, this.m_localId, this.m_map, this.m_audioManager);
                 break;
             }
             case net.MsgType.AliveCounts: {

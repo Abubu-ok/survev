@@ -352,7 +352,7 @@ export interface ExplotionDef {
     lifetime: number;
 }
 
-const ExplosionEffectDefs: Record<string, ExplotionDef> = {
+export const ExplosionEffectDefs: Record<string, ExplotionDef> = {
     frag: {
         burst: {
             particle: "explosionBurst",

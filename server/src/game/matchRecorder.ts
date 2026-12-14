@@ -39,6 +39,8 @@ interface Frame {
     weapons: string[];
     helmets: string[];
     health: number[];
+    /** grenades in the air and smoke: type ("" for smoke), position, height or radius, layer */
+    props: Array<{ type: string; x: number; y: number; z: number; layer: number }>;
 }
 
 interface BulletRecord {
@@ -131,7 +133,16 @@ export class MatchRecorder {
             weapons: [],
             helmets: [],
             health: [],
+            props: [],
         };
+        for (const p of this.game.projectileBarn.projectiles) {
+            if (p.destroyed || p.dead) continue;
+            f.props.push({ type: p.type, x: p.pos.x, y: p.pos.y, z: p.posZ, layer: p.layer });
+        }
+        for (const s of this.game.smokeBarn.smokes) {
+            if (s.destroyed) continue;
+            f.props.push({ type: "", x: s.pos.x, y: s.pos.y, z: s.rad, layer: s.layer });
+        }
         for (const p of this.game.playerBarn.livingPlayers) {
             const bag = Math.min(Number(/\d+$/.exec(p.backpack)?.[0] ?? 0) || 0, 3);
             f.ids.push(p.__id);
@@ -310,6 +321,13 @@ export class MatchRecorder {
         const inScene = (x: number, y: number) => x >= min.x && x <= max.x && y >= min.y && y <= max.y;
         const t0 = frames[0].t;
 
+        const props: net.HighlightProp[][] = frames.map((f) =>
+            f.props
+                .filter((p) => (p.layer & 1) === layer && inScene(p.x, p.y))
+                .slice(0, 255)
+                .map((p) => ({ type: p.type ? str(p.type) : -1, x: p.x, y: p.y, z: p.z }))
+        );
+
         const bullets: net.HighlightBullet[] = [];
         for (const b of this.bullets) {
             if (bullets.length >= MAX_BULLETS) break;
@@ -361,6 +379,7 @@ export class MatchRecorder {
             strings,
             outfits,
             frames: out,
+            props,
             events,
             bullets,
             explosions,

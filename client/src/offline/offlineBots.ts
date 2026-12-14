@@ -158,11 +158,11 @@ const SCOPES = ["1xscope", "2xscope", "4xscope", "8xscope", "15xscope"];
 const LEVEL_TABLE = {
     // --- reflexes & aim ------------------------------------------------------
     /** seconds before reacting to a newly spotted enemy */
-    reaction: [2.6, 2, 1.5, 1.2, 0.94, 0.73, 0.62, 0.5, 0.38, 0.18],
+    reaction: [3, 1.85, 1.4, 1.2, 0.94, 0.73, 0.62, 0.5, 0.38, 0.18],
     /** seconds between decisions */
     thinkInterval: [1.2, 0.89, 0.7, 0.58, 0.47, 0.37, 0.33, 0.26, 0.21, 0.11],
     /** aim error radius (world units) at 10 units of distance */
-    aimError: [17, 12, 8.8, 6.8, 5.1, 3.8, 3.12, 2.36, 1.76, 0.72],
+    aimError: [22, 11.5, 8, 6.8, 5.1, 3.8, 3.12, 2.36, 1.76, 0.72],
     /** 0..1, how well the bot leads moving targets */
     lead: [0, 0.012, 0.066, 0.14, 0.23, 0.32, 0.387, 0.496, 0.618, 0.83],
     /** max aim rotation speed (radians/sec) */
@@ -183,7 +183,7 @@ const LEVEL_TABLE = {
     /** seconds after the shot before the quickswitch: the later it comes, the less of the pump it skips */
     quickSwitchDelay: [0, 0, 0, 0, 0.34, 0.28, 0.228, 0.168, 0.117, 0.043],
     /** 0..1 chance per decision of freezing up in a fight and not shooting until the next decision */
-    hesitation: [0.35, 0.32, 0.23, 0.17, 0.11, 0.059, 0.034, 0.012, 0.009, 0],
+    hesitation: [0.42, 0.32, 0.23, 0.17, 0.11, 0.059, 0.034, 0.012, 0.009, 0],
     /**
      * 0..1, how much the bot adapts its priorities to how things are going: its gear, how far into the game
      * it is, and whether it's been winning or losing its fights
@@ -249,9 +249,9 @@ const LEVEL_TABLE = {
     /** boost level the bot tops up to with soda/pills (0 = never uses boosts) */
     boostTarget: [0, 0, 0, 19, 31, 39, 44, 53, 59, 69],
     /** backs off below this health when outnumbered by one (0 = never) */
-    outnumberedAt: [0, 0, 0, 0, 18, 32, 35, 38, 42, 48],
+    outnumberedAt: [0, 0, 0, 10, 18, 32, 35, 38, 42, 48],
     /** backs off below this health when outnumbered by two or more (0 = never) */
-    swarmedAt: [0, 0, 0, 0, 26, 47, 50, 53, 57, 63],
+    swarmedAt: [0, 0, 0, 16, 26, 47, 50, 53, 57, 63],
     /**
      * 0..1 chance of reacting to a hit from someone it can't see (a sniper out of view, a shooter in a bush):
      * gets out of their line of fire first instead of carrying on in the open
@@ -390,7 +390,7 @@ type BotSkill = LevelStats & Unlocks & { level: number };
  * Overall difficulty trim: every level plays this fraction of the way towards the level below it (level 1, already
  * the floor, is left alone). Keeps the levels in order while making all of them a little easier.
  */
-const SKILL_NERF = 0.2;
+const SKILL_NERF = 0.3;
 
 function makeSkill(level: number): BotSkill {
     const lvl = math.clamp(Math.round(level), MIN_BOT_LEVEL, MAX_BOT_LEVEL);

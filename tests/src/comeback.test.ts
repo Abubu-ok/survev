@@ -61,7 +61,7 @@ test("Comeback airdrop lands by the losing faction's main group, in the zone, aw
     }
 });
 
-test("Comeback airdrops: once per gas stage, twice per match, golden for a big gap", () => {
+test("Comeback airdrops: once per gas stage, twice per match, golden for a big gap (only once a match)", () => {
     const { game, red } = setup();
     game.planeBarn.checkComeback();
     expect(airdropPlanes(game)).toHaveLength(1);
@@ -74,6 +74,8 @@ test("Comeback airdrops: once per gas stage, twice per match, golden for a big g
     game.gas.circleIdx = 2;
     game.planeBarn.checkComeback();
     expect(airdropPlanes(game)).toHaveLength(2);
+    // still a big gap, but the golden crate already went out: the map's regular crate this time
+    expect(airdropPlanes(game)[1].airDrop.type).not.toBe("airdrop_crate_04");
 
     game.gas.circleIdx = 3;
     game.planeBarn.checkComeback();

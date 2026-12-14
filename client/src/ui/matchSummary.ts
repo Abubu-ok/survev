@@ -1,4 +1,5 @@
 import type { Highlight, MatchSummaryMsg, SummaryPlayer } from "../../../shared/net/net.ts";
+import type { AudioManager } from "../audioManager.ts";
 import type { Map } from "../map.ts";
 import { ReplayView, VIEW_CLOSE } from "./replayView.ts";
 
@@ -33,10 +34,11 @@ const STYLE = `
 .ms-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
 #ms-replay{display:flex;flex-direction:column;align-items:stretch;gap:6px}
 #ms-canvas{width:100%;max-height:calc(94vh - 170px);object-fit:contain;aspect-ratio:16/9;border-radius:6px;background:#000;display:block}
-#ms-ctrl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-#ms-ctrl .ms-b{cursor:pointer;background:#2a2f36;border-radius:5px;padding:4px 10px;font-weight:bold;user-select:none;min-width:18px;text-align:center}
+#ms-ctrl{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#ms-ctrl .ms-b{cursor:pointer;background:#2a2f36;border-radius:5px;padding:4px 8px;font-weight:bold;user-select:none;min-width:18px;text-align:center;white-space:nowrap}
 #ms-ctrl .ms-b:hover{background:#363c45}
 #ms-ctrl .ms-b.on{background:#2e7d32}
+#ms-cam{width:112px}#ms-zoom{width:76px}#ms-save{width:118px}
 #ms-time{font:bold 13px monospace;opacity:.85;min-width:104px;text-align:center}
 #ms-seek{position:relative;height:16px;cursor:pointer;margin:2px 0}
 #ms-seek .ms-track{position:absolute;left:0;right:0;top:6px;height:4px;background:#3a4048;border-radius:2px}
@@ -77,15 +79,26 @@ export class MatchSummaryUi {
     speed = 1;
     follow = true;
     wide = false;
+    /** play the replay's sounds */
+    sound = true;
+    /** slow down for a moment around each of the star's kills */
+    slowmo = true;
     view?: ReplayView;
+    audioManager?: AudioManager;
+    /** a clip being saved to a video file */
+    saveStarting = false;
+    saving?: { rec: MediaRecorder; cancelled: boolean; copy: HTMLCanvasElement; track?: CanvasCaptureMediaStreamTrack };
 
-    receive(msg: MatchSummaryMsg, localId: number, map: Map) {
+    receive(msg: MatchSummaryMsg, localId: number, map: Map, audioManager?: AudioManager) {
         // keep the final board if a late non-final one turns up
         if (this.msg?.final && !msg.final) return;
-        const newReplay = !!msg.highlight && msg.highlight.killerId !== this.msg?.highlight?.killerId;
+        const key = (m?: MatchSummaryMsg) =>
+            m?.highlight ? `${m.highlight.killerId}/${m.highlight.kills}/${m.highlight.frames.length}` : "";
+        const newReplay = !!msg.highlight && key(msg) !== key(this.msg);
         this.msg = msg;
         this.localId = localId;
         this.map = map;
+        this.audioManager = audioManager;
         this.build();
         if (newReplay) {
             this.dropView();
@@ -171,6 +184,10 @@ export class MatchSummaryUi {
 
     /** frees the replay's renderer (it holds a GL context) */
     dropView() {
+        if (this.saving) {
+            this.saving.cancelled = true;
+            this.saving.rec.stop();
+        }
         cancelAnimationFrame(this.raf);
         this.raf = 0;
         this.view?.destroy();
@@ -195,9 +212,7 @@ export class MatchSummaryUi {
         const msg = this.msg!;
         const faction = !!this.map?.getMapDef().gameMode.factionMode;
         const key = this.sortKey;
-        const rows = [...msg.players].sort((a, b) =>
-            b[key] - a[key] || b.kills - a.kills || b.damage - a.damage
-        );
+        const rows = [...msg.players].sort((a, b) => b[key] - a[key] || b.kills - a.kills || b.damage - a.damage);
         const head = (k: typeof key, label: string) =>
             `<th class="ms-num" data-sort="${k}">${label}${key === k ? " ▾" : ""}</th>`;
         let html = `<table id="ms-table"><thead><tr><th>#</th><th>Player</th>${head("kills", "Kills")}${
@@ -207,7 +222,9 @@ export class MatchSummaryUi {
             const cls = `${p.id === this.localId ? "ms-me" : ""} ${p.dead ? "ms-dead" : ""}`;
             html += `<tr class="${cls}"><td>${i + 1}</td><td class="ms-name"><span class="ms-dot" style="background:${
                 teamColor(p, faction)
-            }"></span>${esc(p.name)}</td><td class="ms-num">${p.kills}</td><td class="ms-num">${p.damage}</td><td class="ms-num">${
+            }"></span>${
+                esc(p.name)
+            }</td><td class="ms-num">${p.kills}</td><td class="ms-num">${p.damage}</td><td class="ms-num">${
                 humanTime(p.timeAlive)
             }</td><td>${p.dead ? "☠" : "Alive"}</td></tr>`;
         });
@@ -252,12 +269,23 @@ export class MatchSummaryUi {
                 <span class="ms-b" data-speed="2">2×</span>
                 <span class="ms-b" id="ms-cam" title="Camera (C)"></span>
                 <span class="ms-b" id="ms-zoom" title="Zoom (Z)"></span>
+                <span class="ms-b" id="ms-slowmo" title="Slow motion on each kill (S)">🎬 Slow-mo kills</span>
+                <span class="ms-b" id="ms-sound" title="Sound (M)"></span>
+                <span class="ms-b" id="ms-save" title="Save the clip as a video file">⬇ Save clip</span>
             </div>
-            <div id="ms-keys">Space play/pause · ←/→ 1 s · , . one frame · C camera · Z zoom · click the bar to jump</div>
+            <div id="ms-keys">Space play/pause · ←/→ 1 s · , . one frame · C camera · Z zoom · S slow-mo · M sound · click the bar to jump</div>
         </div>`;
         const canvas = document.getElementById("ms-canvas") as HTMLCanvasElement;
         try {
-            this.view = new ReplayView(canvas, h, byId, this.map, this.localId, (p) => teamColor(p, faction));
+            this.view = new ReplayView(
+                canvas,
+                h,
+                byId,
+                this.map,
+                this.localId,
+                (p) => teamColor(p, faction),
+                this.audioManager,
+            );
         } catch (err) {
             console.error("replay", err);
             canvas.replaceWith(Object.assign(document.createElement("div"), {
@@ -303,24 +331,121 @@ export class MatchSummaryUi {
             this.wide = !this.wide;
             this.applyCamera();
         });
+        document.getElementById("ms-slowmo")!.addEventListener("click", () => {
+            this.slowmo = !this.slowmo;
+        });
+        document.getElementById("ms-sound")!.addEventListener("click", () => {
+            this.sound = !this.sound;
+        });
+        document.getElementById("ms-save")!.addEventListener("click", () => this.saveClip());
+
+        // the star's kills, for slow motion
+        const starIdx = h.ids.indexOf(h.killerId);
+        const killTimes = h.events.filter((e) => e.killer === starIdx).map((e) => e.frame * h.frameDt);
 
         this.lastTs = performance.now();
         const loop = (ts: number) => {
             const dt = Math.min((ts - this.lastTs) / 1000, 0.1);
             this.lastTs = ts;
+            const slow = this.slowmo && killTimes.some((k) => this.playTime > k - 0.35 && this.playTime < k + 0.5);
+            const speed = this.speed * (slow ? 0.3 : 1);
             if (!this.paused) {
-                this.playTime += dt * this.speed;
+                this.playTime += dt * speed;
                 // like a video: stops at the end
                 if (this.playTime >= total) {
                     this.playTime = total;
                     this.paused = true;
+                    this.saving?.rec.stop();
                 }
             }
+            if (this.view) {
+                this.view.soundOn = this.sound;
+                if (this.view.audio) this.view.audio.rate = speed < 1 ? Math.max(0.6, speed + 0.35) : 1;
+            }
             this.view?.render(this.playTime);
+            // saving: each frame goes onto the 2D canvas being recorded (recording a WebGL canvas directly
+            // comes out empty in some browsers); frames are pushed one by one so none go missing
+            if (this.saving) {
+                this.saving.copy.getContext("2d")?.drawImage(canvas, 0, 0);
+                this.saving.track?.requestFrame();
+            }
             this.updateControls(total);
             this.raf = requestAnimationFrame(loop);
         };
         this.raf = requestAnimationFrame(loop);
+    }
+
+    /**
+     * Records the replay from the start into a video file (with its sound) and downloads it. It plays through once
+     * as you see it (camera, zoom, slow motion), so the file looks like what's on screen.
+     */
+    async saveClip() {
+        const canvas = document.getElementById("ms-canvas") as HTMLCanvasElement | null;
+        const btn = document.getElementById("ms-save");
+        if (this.saving || this.saveStarting || !canvas || !this.view) return;
+        if (typeof MediaRecorder === "undefined" || !canvas.captureStream) {
+            if (btn) btn.textContent = "Can't save here";
+            return;
+        }
+        // a sound track that isn't running (audio not unlocked yet) stalls the recorder and the file comes out
+        // empty, so wake it up first and leave the sound out if it won't start
+        const replayAudio = this.view.audio;
+        if (replayAudio && replayAudio.ctx.state !== "running") {
+            this.saveStarting = true;
+            await Promise.race([replayAudio.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 500))]);
+            this.saveStarting = false;
+            if (this.saving || !this.view || this.view.audio !== replayAudio) return;
+        }
+        const withAudio = replayAudio?.ctx.state === "running";
+        const copy = document.createElement("canvas");
+        copy.width = canvas.width;
+        copy.height = canvas.height;
+        copy.style.cssText = "position:fixed;left:-100000px;top:0;pointer-events:none";
+        document.body.appendChild(copy);
+        copy.getContext("2d")!.drawImage(canvas, 0, 0);
+        const video = copy.captureStream(0);
+        const track = video.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined;
+        // the sound track is kept even with sound off (it's silent then): some browsers record nothing from a
+        // video-only stream
+        const audio = withAudio ? replayAudio.capture() : undefined;
+        const stream = new MediaStream([...video.getVideoTracks(), ...(audio?.getAudioTracks() ?? [])]);
+        // VP8 first: VP9's encoder sometimes gives an empty file the first time it starts up
+        const mimeType = (withAudio
+            ? ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"]
+            : ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm", "video/mp4"])
+            .find((t) => MediaRecorder.isTypeSupported(t));
+        const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
+        const chunks: Blob[] = [];
+        const saving = { rec, cancelled: false, copy, track };
+        const view = this.view;
+        rec.ondataavailable = (e) => {
+            if (e.data.size) chunks.push(e.data);
+        };
+        rec.onstop = () => {
+            view.audio?.stopCapture();
+            for (const t of video.getTracks()) t.stop();
+            copy.remove();
+            if (this.saving === saving) this.saving = undefined;
+            if (saving.cancelled) return;
+            if (!chunks.length) {
+                if (btn) btn.textContent = "Couldn't save";
+                return;
+            }
+            const type = rec.mimeType || "video/webm";
+            const blob = new Blob(chunks, { type });
+            const star = this.msg?.players.find((p) => p.id === this.msg?.highlight?.killerId)?.name ?? "best";
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `${star.replace(/[^\w-]+/g, "_")}-best-moment.${type.includes("mp4") ? "mp4" : "webm"}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        };
+        this.saving = saving;
+        this.playTime = 0;
+        this.paused = false;
+        rec.start(250);
     }
 
     applyCamera() {
@@ -332,11 +457,27 @@ export class MatchSummaryUi {
         const zoom = document.getElementById("ms-zoom");
         if (zoom) {
             zoom.textContent = this.wide ? "🔍 Wide" : "🔍 Close";
-            zoom.style.display = this.follow ? "" : "none";
+            // hidden but keeping its space, so the buttons don't jump around when the camera changes
+            zoom.style.visibility = this.follow ? "" : "hidden";
         }
     }
 
     updateControls(total: number) {
+        const slowmo = document.getElementById("ms-slowmo");
+        slowmo?.classList.toggle("on", this.slowmo);
+        const sound = document.getElementById("ms-sound");
+        const soundLabel = this.sound ? "🔊" : "🔇";
+        if (sound && sound.textContent !== soundLabel) sound.textContent = soundLabel;
+        const save = document.getElementById("ms-save");
+        if (save) {
+            const label = this.saving
+                ? `⏺ Saving… ${Math.round((this.playTime / Math.max(total, 0.01)) * 100)}%`
+                : /^(Can't|Couldn't)/.test(save.textContent ?? "")
+                ? save.textContent
+                : "⬇ Save clip";
+            if (save.textContent !== label) save.textContent = label;
+            save.classList.toggle("on", !!this.saving);
+        }
         const frac = total > 0 ? this.playTime / total : 0;
         const fill = document.querySelector<HTMLElement>("#ms-seek .ms-fill");
         const knob = document.querySelector<HTMLElement>("#ms-seek .ms-knob");
@@ -401,6 +542,12 @@ export class MatchSummaryUi {
             case "c":
                 this.follow = !this.follow;
                 this.applyCamera();
+                break;
+            case "s":
+                this.slowmo = !this.slowmo;
+                break;
+            case "m":
+                this.sound = !this.sound;
                 break;
             case "z":
                 this.wide = !this.wide;

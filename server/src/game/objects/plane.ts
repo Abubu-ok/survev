@@ -68,6 +68,8 @@ export class PlaneBarn {
 
     /** the once-a-match comeback airstrike has gone out */
     sentHelp = false;
+    /** the golden comeback crate has gone out: only one a match, later comebacks get the map's regular crate */
+    sentGolden = false;
     /** comeback airdrops per faction: how many so far, and the gas stage of the last one */
     comebackSent = new Map<number, { count: number; circle: number }>();
 
@@ -282,7 +284,7 @@ export class PlaneBarn {
         const avg = others.reduce((sum, t) => sum + alive(t), 0) / Math.max(others.length, 1);
         const mine = alive(team);
         // a big gap gets the golden crate, a smaller one the map's regular crate
-        const big = mine <= avg * COMEBACK_GOLDEN_RATIO || avg - mine >= COMEBACK_GOLDEN_GAP;
+        const big = !this.sentGolden && (mine <= avg * COMEBACK_GOLDEN_RATIO || avg - mine >= COMEBACK_GOLDEN_GAP);
         let type: string;
         if (!big) {
             type = util.weightedRandom(this.game.map.mapDef.gameConfig.planes.crates).name;
@@ -296,6 +298,7 @@ export class PlaneBarn {
 
         const landing = this.addAirdrop(pos, type);
         if (!landing) return;
+        if (big) this.sentGolden = true;
         // the plane takes ~15 s to get there: only the faction it's for sees where it's going until it lands
         this.game.playerBarn.addMapPing("ping_airdrop", landing, 0, team.id);
 
