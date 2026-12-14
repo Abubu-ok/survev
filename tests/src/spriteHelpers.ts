@@ -149,3 +149,44 @@ export function getAllMapSprites(map: MapDefKey) {
 
     return sprites;
 }
+
+/**
+ * Every map object `map` can spawn (with its spawn replacements applied), following buildings, structures and
+ * what obstacles turn into when destroyed.
+ */
+export function getAllMapObjectTypes(map: MapDefKey) {
+    const def = MapDefs[map];
+    const mapGen = def.mapGen;
+    const replace = mapGen.spawnReplacements[0] as Record<string, string>;
+    const found = new Set<string>();
+
+    const visit = (type: string) => {
+        type = replace[type] ?? type;
+        if (!type || found.has(type)) return;
+        const obj = MapObjectDefs.typeToDefSafe(type);
+        if (!obj) return;
+        found.add(type);
+        if (obj.type === "building") {
+            for (const o of obj.mapObjects) {
+                if (typeof o.type === "string") visit(o.type);
+                else if (o.type) Object.keys(o.type).forEach(visit);
+            }
+        } else if (obj.type === "structure") {
+            for (const layer of obj.layers) visit(layer.type);
+        } else if (obj.type === "obstacle" && obj.destroyType) {
+            visit(obj.destroyType);
+        }
+    };
+
+    def.gameConfig.planes.crates.forEach((c) => visit(c.name));
+    def.gameConfig.unlocks?.timings.forEach((u) => visit(u.type));
+    const { medium, large, xlarge } = mapGen.bridgeTypes;
+    [medium, large, xlarge].forEach((t) => t && visit(t));
+    mapGen.customSpawnRules.placeSpawns.forEach(visit);
+    mapGen.customSpawnRules.locationSpawns.forEach((s) => visit(s.type));
+    Object.keys(mapGen.densitySpawns[0]).forEach(visit);
+    Object.keys(mapGen.fixedSpawns[0]).forEach(visit);
+    mapGen.randomSpawns.forEach((s) => s.spawns.forEach(visit));
+    mapGen.map.rivers.lakes.forEach((l) => l.centerObj && visit(l.centerObj));
+    return found;
+}

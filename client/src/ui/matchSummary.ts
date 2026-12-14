@@ -1,12 +1,11 @@
 import type { Highlight, MatchSummaryMsg, SummaryPlayer } from "../../../shared/net/net.ts";
-import { collider } from "../../../shared/utils/collider.ts";
-import { math } from "../../../shared/utils/math.ts";
-import { v2 } from "../../../shared/utils/v2.ts";
 import type { Map } from "../map.ts";
+import { ReplayView, VIEW_CLOSE } from "./replayView.ts";
 
 /**
- * End-of-match stats board (every player's kills, damage and time alive) and a short top-down replay of the
- * match's best moment. A button on the end screen opens it; it fills in further when the final results arrive.
+ * End-of-match stats board (every player's kills, damage and time alive) and a replay of the match's best moment,
+ * drawn like the game and played like a video (see ReplayView). A button on the end screen opens it; it fills in
+ * further when the final results arrive.
  */
 
 const FACTION_COLORS: Record<number, string> = { 1: "#d33b3b", 2: "#3b6fd3", 3: "#3bb34a", 4: "#e08a2c" };
@@ -17,8 +16,8 @@ const STYLE = `
  box-shadow:0 2px 6px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);user-select:none}
 #ms-btn:hover{background:#388e3c}
 #ms-overlay{position:fixed;inset:0;z-index:1001;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center}
-#ms-panel{background:#1d2127;color:#eee;border-radius:10px;width:min(620px,94vw);max-height:90vh;display:flex;flex-direction:column;
- font:14px Roboto Condensed,Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.6);overflow:hidden}
+#ms-panel{background:#1d2127;color:#eee;border-radius:10px;width:min(940px,96vw);max-height:94vh;display:flex;flex-direction:column;
+ font:14px Roboto Condensed,Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.6);overflow:hidden;outline:none}
 #ms-head{display:flex;align-items:center;gap:6px;padding:10px 12px;background:#14171b}
 #ms-head .ms-tab{padding:6px 12px;border-radius:5px;cursor:pointer;background:#2a2f36;font-weight:bold}
 #ms-head .ms-tab.on{background:#2e7d32}
@@ -32,11 +31,20 @@ const STYLE = `
 #ms-table tr.ms-me td{background:#2b3a2c}
 #ms-table tr.ms-dead td.ms-name{opacity:.6}
 .ms-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
-#ms-replay{display:flex;flex-direction:column;align-items:center;gap:8px}
-#ms-canvas{width:min(560px,86vw,60vh);height:auto;aspect-ratio:1;border-radius:6px;background:#000}
-#ms-ctrl{display:flex;gap:8px;align-items:center}
-#ms-ctrl span{cursor:pointer;background:#2a2f36;border-radius:5px;padding:4px 10px;font-weight:bold}
-#ms-title{font-weight:bold;font-size:16px}
+#ms-replay{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+#ms-canvas{width:100%;max-height:calc(94vh - 170px);object-fit:contain;aspect-ratio:16/9;border-radius:6px;background:#000;display:block}
+#ms-ctrl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#ms-ctrl .ms-b{cursor:pointer;background:#2a2f36;border-radius:5px;padding:4px 10px;font-weight:bold;user-select:none;min-width:18px;text-align:center}
+#ms-ctrl .ms-b:hover{background:#363c45}
+#ms-ctrl .ms-b.on{background:#2e7d32}
+#ms-time{font:bold 13px monospace;opacity:.85;min-width:104px;text-align:center}
+#ms-seek{position:relative;height:16px;cursor:pointer;margin:2px 0}
+#ms-seek .ms-track{position:absolute;left:0;right:0;top:6px;height:4px;background:#3a4048;border-radius:2px}
+#ms-seek .ms-fill{position:absolute;left:0;top:6px;height:4px;background:#ffd400;border-radius:2px}
+#ms-seek .ms-knob{position:absolute;top:2px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.6)}
+#ms-seek .ms-kill{position:absolute;top:3px;width:3px;height:10px;margin-left:-1px;background:#e53935;border-radius:1px}
+#ms-title{font-weight:bold;font-size:16px;text-align:center}
+#ms-keys{font-size:11px;opacity:.55;text-align:center}
 `;
 
 function teamColor(p: SummaryPlayer, faction: boolean): string {
@@ -67,7 +75,9 @@ export class MatchSummaryUi {
     lastTs = 0;
     paused = false;
     speed = 1;
-    backdrop?: HTMLCanvasElement;
+    follow = true;
+    wide = false;
+    view?: ReplayView;
 
     receive(msg: MatchSummaryMsg, localId: number, map: Map) {
         // keep the final board if a late non-final one turns up
@@ -78,8 +88,9 @@ export class MatchSummaryUi {
         this.map = map;
         this.build();
         if (newReplay) {
-            this.backdrop = undefined;
+            this.dropView();
             this.playTime = 0;
+            this.paused = false;
         }
         const btn = document.getElementById("ms-btn")!;
         btn.style.display = "block";
@@ -89,7 +100,6 @@ export class MatchSummaryUi {
 
     reset() {
         this.msg = undefined;
-        this.backdrop = undefined;
         this.close();
         const btn = document.getElementById("ms-btn");
         if (btn) btn.style.display = "none";
@@ -125,8 +135,12 @@ export class MatchSummaryUi {
         overlay.addEventListener("click", (e) => {
             if (e.target === overlay) this.close();
         });
-        // keep keys (and clicks) from reaching the game underneath
-        overlay.addEventListener("keydown", (e) => e.stopPropagation());
+        // keys drive the replay, and don't reach the game underneath
+        overlay.addEventListener("keydown", (e) => {
+            e.stopPropagation();
+            this.onKey(e);
+        });
+        overlay.addEventListener("keyup", (e) => e.stopPropagation());
         overlay.addEventListener("mousedown", (e) => e.stopPropagation());
         document.body.appendChild(overlay);
         overlay.querySelector("#ms-close")!.addEventListener("click", () => this.close());
@@ -141,6 +155,9 @@ export class MatchSummaryUi {
     open() {
         const overlay = document.getElementById("ms-overlay")!;
         overlay.style.display = "flex";
+        const panel = document.getElementById("ms-panel")!;
+        panel.tabIndex = 0;
+        panel.focus();
         this.render();
     }
 
@@ -149,6 +166,15 @@ export class MatchSummaryUi {
         if (overlay) overlay.style.display = "none";
         cancelAnimationFrame(this.raf);
         this.raf = 0;
+        this.dropView();
+    }
+
+    /** frees the replay's renderer (it holds a GL context) */
+    dropView() {
+        cancelAnimationFrame(this.raf);
+        this.raf = 0;
+        this.view?.destroy();
+        this.view = undefined;
     }
 
     render() {
@@ -160,8 +186,7 @@ export class MatchSummaryUi {
         }
         if (this.tab === "replay" && !msg.highlight) this.tab = "board";
         document.getElementById("ms-note")!.textContent = msg.final ? "Final results" : "Match still going: so far";
-        cancelAnimationFrame(this.raf);
-        this.raf = 0;
+        this.dropView();
         if (this.tab === "board") this.renderBoard();
         else this.renderReplay();
     }
@@ -197,47 +222,194 @@ export class MatchSummaryUi {
         }
     }
 
+    duration(h: Highlight) {
+        return Math.max(h.frames.length - 1, 1) * h.frameDt;
+    }
+
     renderReplay() {
         const h = this.msg!.highlight!;
         const byId = new globalThis.Map(this.msg!.players.map((p) => [p.id, p]));
         const star = byId.get(h.killerId);
+        const total = this.duration(h);
+        const faction = !!this.map?.getMapDef().gameMode.factionMode;
+        const kills = h.events
+            .map((ev) => `<div class="ms-kill" style="left:${((ev.frame * h.frameDt) / total) * 100}%"></div>`)
+            .join("");
         const body = document.getElementById("ms-body")!;
         body.innerHTML = `<div id="ms-replay">
             <div id="ms-title">${esc(star?.name ?? "Someone")}: ${this.titleOf(h)}</div>
-            <canvas id="ms-canvas" width="560" height="560"></canvas>
-            <div id="ms-ctrl"><span id="ms-play">❚❚</span><span id="ms-restart">↺</span><span id="ms-speed">1×</span></div>
+            <canvas id="ms-canvas" width="960" height="540"></canvas>
+            <div id="ms-seek"><div class="ms-track"></div><div class="ms-fill"></div>${kills}<div class="ms-knob"></div></div>
+            <div id="ms-ctrl">
+                <span class="ms-b" id="ms-play" title="Play / pause (Space)"></span>
+                <span class="ms-b" id="ms-restart" title="From the start (Home)">⏮</span>
+                <span class="ms-b" id="ms-back" title="Back a frame (,)">◀|</span>
+                <span class="ms-b" id="ms-fwd" title="Forward a frame (.)">|▶</span>
+                <span id="ms-time"></span>
+                <span class="ms-b" data-speed="0.25">¼×</span>
+                <span class="ms-b" data-speed="0.5">½×</span>
+                <span class="ms-b" data-speed="1">1×</span>
+                <span class="ms-b" data-speed="2">2×</span>
+                <span class="ms-b" id="ms-cam" title="Camera (C)"></span>
+                <span class="ms-b" id="ms-zoom" title="Zoom (Z)"></span>
+            </div>
+            <div id="ms-keys">Space play/pause · ←/→ 1 s · , . one frame · C camera · Z zoom · click the bar to jump</div>
         </div>`;
-        const play = document.getElementById("ms-play")!;
-        play.textContent = this.paused ? "▶" : "❚❚";
-        play.addEventListener("click", () => {
-            this.paused = !this.paused;
-            play.textContent = this.paused ? "▶" : "❚❚";
+        const canvas = document.getElementById("ms-canvas") as HTMLCanvasElement;
+        try {
+            this.view = new ReplayView(canvas, h, byId, this.map, this.localId, (p) => teamColor(p, faction));
+        } catch (err) {
+            console.error("replay", err);
+            canvas.replaceWith(Object.assign(document.createElement("div"), {
+                textContent: "This browser can't draw the replay.",
+            }));
+            return;
+        }
+        this.applyCamera();
+
+        const seek = document.getElementById("ms-seek")!;
+        const seekTo = (clientX: number) => {
+            const r = seek.getBoundingClientRect();
+            this.playTime = Math.min(Math.max((clientX - r.left) / r.width, 0), 1) * total;
+        };
+        seek.addEventListener("pointerdown", (e) => {
+            seekTo(e.clientX);
+            seek.setPointerCapture(e.pointerId);
+            const move = (ev: PointerEvent) => seekTo(ev.clientX);
+            const up = () => {
+                seek.removeEventListener("pointermove", move);
+                seek.removeEventListener("pointerup", up);
+            };
+            seek.addEventListener("pointermove", move);
+            seek.addEventListener("pointerup", up);
         });
+        document.getElementById("ms-play")!.addEventListener("click", () => this.togglePlay());
         document.getElementById("ms-restart")!.addEventListener("click", () => {
             this.playTime = 0;
+            this.paused = false;
         });
-        const speedBtn = document.getElementById("ms-speed")!;
-        speedBtn.textContent = `${this.speed}×`;
-        speedBtn.addEventListener("click", () => {
-            this.speed = this.speed === 1 ? 0.5 : this.speed === 0.5 ? 2 : 1;
-            speedBtn.textContent = `${this.speed}×`;
+        document.getElementById("ms-back")!.addEventListener("click", () => this.step(-1));
+        document.getElementById("ms-fwd")!.addEventListener("click", () => this.step(1));
+        for (const b of document.querySelectorAll<HTMLElement>("#ms-ctrl [data-speed]")) {
+            b.addEventListener("click", () => {
+                this.speed = Number(b.dataset.speed);
+            });
+        }
+        document.getElementById("ms-cam")!.addEventListener("click", () => {
+            this.follow = !this.follow;
+            this.applyCamera();
         });
-        const canvas = document.getElementById("ms-canvas") as HTMLCanvasElement;
-        const view = this.viewOf(h);
+        document.getElementById("ms-zoom")!.addEventListener("click", () => {
+            this.wide = !this.wide;
+            this.applyCamera();
+        });
+
         this.lastTs = performance.now();
         const loop = (ts: number) => {
             const dt = Math.min((ts - this.lastTs) / 1000, 0.1);
             this.lastTs = ts;
-            const total = h.frames.length * h.frameDt;
             if (!this.paused) {
                 this.playTime += dt * this.speed;
-                // a short pause on the last frame, then round again
-                if (this.playTime > total + 1.5) this.playTime = 0;
+                // like a video: stops at the end
+                if (this.playTime >= total) {
+                    this.playTime = total;
+                    this.paused = true;
+                }
             }
-            this.drawFrame(canvas, h, view, Math.min(this.playTime, total - h.frameDt), byId);
+            this.view?.render(this.playTime);
+            this.updateControls(total);
             this.raf = requestAnimationFrame(loop);
         };
         this.raf = requestAnimationFrame(loop);
+    }
+
+    applyCamera() {
+        if (!this.view) return;
+        this.view.follow = this.follow;
+        this.view.viewWidth = this.wide ? VIEW_CLOSE * 1.7 : VIEW_CLOSE;
+        const cam = document.getElementById("ms-cam");
+        if (cam) cam.textContent = this.follow ? "🎥 Follow" : "🗺 Whole fight";
+        const zoom = document.getElementById("ms-zoom");
+        if (zoom) {
+            zoom.textContent = this.wide ? "🔍 Wide" : "🔍 Close";
+            zoom.style.display = this.follow ? "" : "none";
+        }
+    }
+
+    updateControls(total: number) {
+        const frac = total > 0 ? this.playTime / total : 0;
+        const fill = document.querySelector<HTMLElement>("#ms-seek .ms-fill");
+        const knob = document.querySelector<HTMLElement>("#ms-seek .ms-knob");
+        if (fill) fill.style.width = `${frac * 100}%`;
+        if (knob) knob.style.left = `${frac * 100}%`;
+        const play = document.getElementById("ms-play");
+        const label = this.paused ? (this.playTime >= total ? "↺" : "▶") : "❚❚";
+        if (play && play.textContent !== label) play.textContent = label;
+        const time = document.getElementById("ms-time");
+        const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+        if (time) time.textContent = `${fmt(this.playTime)} / ${fmt(total)}`;
+        for (const b of document.querySelectorAll<HTMLElement>("#ms-ctrl [data-speed]")) {
+            b.classList.toggle("on", Number(b.dataset.speed) === this.speed);
+        }
+    }
+
+    togglePlay() {
+        const h = this.msg?.highlight;
+        if (!h) return;
+        // at the end: play again from the start
+        if (this.paused && this.playTime >= this.duration(h)) this.playTime = 0;
+        this.paused = !this.paused;
+    }
+
+    /** one frame back or forward (pauses, like stepping through a video) */
+    step(frames: number) {
+        const h = this.msg?.highlight;
+        if (!h) return;
+        this.paused = true;
+        const f = Math.round(this.playTime / h.frameDt) + frames;
+        this.playTime = Math.min(Math.max(f, 0), h.frames.length - 1) * h.frameDt;
+    }
+
+    onKey(e: KeyboardEvent) {
+        if (e.key === "Escape") {
+            this.close();
+            return;
+        }
+        const h = this.msg?.highlight;
+        if (this.tab !== "replay" || !h) return;
+        const total = this.duration(h);
+        switch (e.key) {
+            case " ":
+            case "k":
+                this.togglePlay();
+                break;
+            case "ArrowLeft":
+                this.playTime = Math.max(this.playTime - 1, 0);
+                break;
+            case "ArrowRight":
+                this.playTime = Math.min(this.playTime + 1, total);
+                break;
+            case ",":
+                this.step(-1);
+                break;
+            case ".":
+                this.step(1);
+                break;
+            case "Home":
+                this.playTime = 0;
+                break;
+            case "c":
+                this.follow = !this.follow;
+                this.applyCamera();
+                break;
+            case "z":
+                this.wide = !this.wide;
+                this.applyCamera();
+                break;
+            default:
+                return;
+        }
+        e.preventDefault();
     }
 
     titleOf(h: Highlight): string {
@@ -246,187 +418,6 @@ export class MatchSummaryUi {
         if (h.kills <= 1 || theirs.length < 2) return "the best kill of the match";
         const secs = Math.max(1, Math.round((theirs[theirs.length - 1].frame - theirs[0].frame) * h.frameDt));
         return `${h.kills} kills in ${secs} second${secs === 1 ? "" : "s"}`;
-    }
-
-    /** The square of the map the replay shows: around everywhere the star went, with some room. */
-    viewOf(h: Highlight) {
-        const starIdx = h.ids.indexOf(h.killerId);
-        let min = v2.create(Infinity, Infinity);
-        let max = v2.create(-Infinity, -Infinity);
-        for (const f of h.frames) {
-            for (const e of f) {
-                if (e.idx !== starIdx) continue;
-                min = v2.minElems(min, v2.create(e.x, e.y));
-                max = v2.maxElems(max, v2.create(e.x, e.y));
-            }
-        }
-        for (const ev of h.events) {
-            min = v2.minElems(min, v2.create(ev.x, ev.y));
-            max = v2.maxElems(max, v2.create(ev.x, ev.y));
-        }
-        if (!Number.isFinite(min.x)) {
-            min = v2.create(0, 0);
-            max = v2.create(50, 50);
-        }
-        const center = v2.mul(v2.add(min, max), 0.5);
-        const size = Math.max(max.x - min.x, max.y - min.y, 30) + 30;
-        return { x: center.x - size / 2, y: center.y - size / 2, size };
-    }
-
-    /** The map under the replay (ground, buildings, trees, rocks), drawn once like the minimap draws it. */
-    drawBackdrop(view: { x: number; y: number; size: number }, px: number) {
-        const c = document.createElement("canvas");
-        c.width = c.height = px;
-        const ctx = c.getContext("2d")!;
-        const map = this.map;
-        const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
-        ctx.fillStyle = map ? hex(map.getMapDef().biome.colors.grass) : "#80af49";
-        ctx.fillRect(0, 0, px, px);
-        if (!map) return c;
-        const k = px / view.size;
-        const sx = (x: number) => (x - view.x) * k;
-        const sy = (y: number) => px - (y - view.y) * k;
-        const pad = 30;
-        const near = map.mapData.objects.filter((o) =>
-            o.pos.x > view.x - pad && o.pos.x < view.x + view.size + pad && o.pos.y > view.y - pad
-            && o.pos.y < view.y + view.size + pad
-        );
-        const renders = near.map((o) => map.getMinimapRender(o)).sort((a, b) => a.zIdx - b.zIdx);
-        for (const r of renders) {
-            for (const shape of r.shapes) {
-                const col = collider.transform(shape.collider, r.obj.pos, math.oriToRad(r.obj.ori), r.obj.scale);
-                const scale = shape.scale ?? 1;
-                ctx.fillStyle = hex(shape.color);
-                if (col.type === collider.Type.Circle) {
-                    ctx.beginPath();
-                    ctx.arc(sx(col.pos.x), sy(col.pos.y), Math.max(col.rad * scale * k, 1), 0, Math.PI * 2);
-                    ctx.fill();
-                } else if (col.type === collider.Type.Aabb) {
-                    const half = v2.mul(v2.sub(col.max, col.min), 0.5 * scale);
-                    const mid = v2.mul(v2.add(col.min, col.max), 0.5);
-                    ctx.fillRect(sx(mid.x - half.x), sy(mid.y + half.y), half.x * 2 * k, half.y * 2 * k);
-                }
-            }
-        }
-        return c;
-    }
-
-    drawFrame(
-        canvas: HTMLCanvasElement,
-        h: Highlight,
-        view: { x: number; y: number; size: number },
-        time: number,
-        byId: globalThis.Map<number, SummaryPlayer>,
-    ) {
-        const ctx = canvas.getContext("2d")!;
-        const px = canvas.width;
-        const k = px / view.size;
-        const sx = (x: number) => (x - view.x) * k;
-        const sy = (y: number) => px - (y - view.y) * k;
-        this.backdrop ??= this.drawBackdrop(view, px);
-        ctx.drawImage(this.backdrop, 0, 0);
-
-        const faction = !!this.map?.getMapDef().gameMode.factionMode;
-        const fi = Math.max(0, Math.floor(time / h.frameDt));
-        const t = time / h.frameDt - fi;
-        const cur = h.frames[fi] ?? [];
-        const next = h.frames[fi + 1] ?? cur;
-        const starIdx = h.ids.indexOf(h.killerId);
-
-        // kills so far: a cross where each one fell
-        for (const ev of h.events) {
-            if (ev.frame > fi) continue;
-            const age = (fi - ev.frame) * h.frameDt;
-            ctx.strokeStyle = `rgba(230,40,40,${Math.max(0.35, 1 - age / 3)})`;
-            ctx.lineWidth = 3;
-            const x = sx(ev.x);
-            const y = sy(ev.y);
-            const r = 7;
-            ctx.beginPath();
-            ctx.moveTo(x - r, y - r);
-            ctx.lineTo(x + r, y + r);
-            ctx.moveTo(x + r, y - r);
-            ctx.lineTo(x - r, y + r);
-            ctx.stroke();
-        }
-
-        const rad = Math.max(1 * k, 5);
-        for (const e of cur) {
-            const n = next.find((o) => o.idx === e.idx) ?? e;
-            const x = sx(math.lerp(t, e.x, n.x));
-            const y = sy(math.lerp(t, e.y, n.y));
-            const p = byId.get(h.ids[e.idx]);
-            const color = p ? teamColor(p, faction) : "#ccc";
-            // a shot: a short tracer the way they're facing
-            if (e.fired) {
-                ctx.strokeStyle = "rgba(255,230,120,0.9)";
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(x, y);
-                ctx.lineTo(x + Math.cos(e.dir) * 14 * k, y - Math.sin(e.dir) * 14 * k);
-                ctx.stroke();
-            }
-            // a melee swing: a short white arc in front
-            if (e.swung) {
-                ctx.strokeStyle = "rgba(255,255,255,0.9)";
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.arc(x, y, rad + 2.2 * k, -e.dir - 0.8, -e.dir + 0.8);
-                ctx.stroke();
-            }
-            ctx.beginPath();
-            ctx.arc(x, y, rad, 0, Math.PI * 2);
-            if (e.downed) {
-                ctx.strokeStyle = color;
-                ctx.lineWidth = 2;
-                ctx.stroke();
-            } else {
-                ctx.fillStyle = color;
-                ctx.fill();
-                ctx.strokeStyle = "#000";
-                ctx.lineWidth = 1;
-                ctx.stroke();
-            }
-            if (e.idx === starIdx) {
-                ctx.strokeStyle = "#ffd400";
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.arc(x, y, rad + 4, 0, Math.PI * 2);
-                ctx.stroke();
-            }
-            if (p && (e.idx === starIdx || p.id === this.localId || h.ids.length <= 8)) {
-                ctx.font = e.idx === starIdx ? "bold 13px Arial" : "11px Arial";
-                ctx.textAlign = "center";
-                ctx.lineWidth = 3;
-                ctx.strokeStyle = "rgba(0,0,0,0.8)";
-                ctx.strokeText(p.name, x, y - rad - 7);
-                ctx.fillStyle = e.idx === starIdx ? "#ffd400" : "#fff";
-                ctx.fillText(p.name, x, y - rad - 7);
-            }
-        }
-
-        // a little kill feed in the corner
-        ctx.textAlign = "left";
-        ctx.font = "bold 13px Arial";
-        let line = 0;
-        for (const ev of h.events) {
-            if (ev.frame > fi || (fi - ev.frame) * h.frameDt > 4) continue;
-            const killer = ev.killer >= 0 ? byId.get(h.ids[ev.killer])?.name ?? "?" : "";
-            const victim = byId.get(h.ids[ev.victim])?.name ?? "?";
-            const text = killer ? `${killer} killed ${victim}` : `${victim} died`;
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = "rgba(0,0,0,0.85)";
-            ctx.strokeText(text, 10, 22 + line * 18);
-            ctx.fillStyle = "#fff";
-            ctx.fillText(text, 10, 22 + line * 18);
-            line++;
-        }
-        // progress bar
-        const total = h.frames.length * h.frameDt;
-        ctx.fillStyle = "rgba(0,0,0,0.5)";
-        ctx.fillRect(0, px - 5, px, 5);
-        ctx.fillStyle = "#ffd400";
-        ctx.fillRect(0, px - 5, (px * time) / total, 5);
     }
 }
 

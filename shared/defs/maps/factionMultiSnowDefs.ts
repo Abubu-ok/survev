@@ -85,7 +85,7 @@ const mapDef: PartialMapDef = {
             { name: "snowball_02", channel: "sfx" },
             { name: "snowball_pickup_01", channel: "ui" },
         ],
-        atlases: ["loadout", "shared", "multifaction", "snow"],
+        atlases: ["loadout", "shared", "multifaction", "snow_no_multifaction"],
     },
     biome: {
         colors: {
@@ -744,7 +744,6 @@ const mapDef: PartialMapDef = {
         ],
         importantSpawns: [
             "faction_fortress_01",
-            "faction_fortress_02",
             "police_01",
             "bank_01",
             "mansion_structure_01",

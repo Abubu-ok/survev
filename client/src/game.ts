@@ -185,6 +185,9 @@ export class Game {
             this.m_connection.onError = () => {
                 this.m_connection?.close();
             };
+            if (this.m_connection instanceof WorkerConnection) {
+                this.m_connection.onTakeOver = (playerId) => this.onTakeOver(playerId);
+            }
             this.m_connection.onOpen = () => {
                 this.connecting = false;
                 this.connected = true;
@@ -234,6 +237,19 @@ export class Game {
             this.connected = false;
             onConnectFail();
         }
+    }
+
+    /** Offline, after dying: ask to play on as the teammate bot being spectated. */
+    requestTakeOver() {
+        if (this.m_connection instanceof WorkerConnection) this.m_connection.takeOver(this.m_activeId);
+    }
+
+    /** Offline: the worker handed us a bot; we're its player from now on. */
+    onTakeOver(playerId: number) {
+        this.m_localId = playerId;
+        this.m_spectating = false;
+        this.m_uiManager.endSpectating();
+        this.m_touch.display = true;
     }
 
     init() {
@@ -1224,6 +1240,15 @@ export class Game {
             );
             this.m_touch.hideAll();
         }
+        if (this.offline) {
+            // a living, standing teammate (every other player is a bot offline) can be taken over
+            const watched = this.m_activePlayer.m_netData;
+            const sameSide = this.m_playerBarn.getPlayerInfo(this.m_activeId)?.teamId
+                === this.m_playerBarn.getPlayerInfo(this.m_localId)?.teamId;
+            this.m_uiManager.setTakeOverVisible(
+                this.m_spectating && !this.m_gameOver && sameSide && !watched.m_dead && !watched.m_downed,
+            );
+        }
         this.m_activePlayer.layer = this.m_activePlayer.m_netData.m_layer;
         this.m_renderer.setActiveLayer(this.m_activePlayer.layer);
         this.m_audioManager.activeLayer = this.m_activePlayer.layer;
@@ -1535,6 +1560,7 @@ export class Game {
                             playerInfo.teamId,
                         );
                         this.m_uiManager.displayAnnouncement(assignText.toUpperCase());
+                        this.m_uiManager.showRoleTip(msg.role);
                     }
                 } else if (msg.killed) {
                     if (roleDef.killFeed?.dead) {

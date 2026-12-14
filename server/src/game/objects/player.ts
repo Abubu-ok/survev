@@ -66,6 +66,8 @@ interface Emote {
      * "m870", "mosin", "1xscope", "762mm", etc
      */
     itemType: string;
+    /** only this faction sees it (e.g. where their comeback airdrop is headed) */
+    teamId?: number;
 }
 
 type FabricateThrowable = keyof typeof PerkProperties["fabricate"]["weights"];
@@ -333,8 +335,8 @@ export class PlayerBarn {
                 this.scheduledRoles.splice(i, 1);
 
                 const fullAliveContext = this.game.modeManager.getAlivePlayersContext();
-                // opt-in roles (paramedic) only go to people who turned them on, plus bots, who get
-                // their own on top (see below)
+                // opt-in roles (paramedic) only go to people who turned them on and to bots, picked at random
+                // from all of them (see below)
                 const optIn = !!GameObjectDefs.typeToDefSafe(scheduledRole.role)
                     && GameObjectDefs.typeToDef(scheduledRole.role, "role").optIn;
                 // every bot that joined, alive or not
@@ -407,10 +409,10 @@ export class PlayerBarn {
                     };
 
                     if (optIn) {
-                        // people who opted in get theirs as usual, and the team's bots get their own on top:
-                        // one, or two in big bot matches
-                        promote(count, (p) => !p.bot);
-                        promote(botCount >= GameConfig.player.doubleOptInRoleBots ? 2 : 1, (p) => p.bot);
+                        // opting in only puts you in the draw: it's picked at random from everyone who opted in
+                        // plus the team's bots. One per team, or two in big teams or big bot matches.
+                        const bigBotMatch = botCount >= GameConfig.player.doubleOptInRoleBots;
+                        promote(Math.max(count, bigBotMatch ? 2 : 1), () => true);
                     } else {
                         promote(count, () => true);
                     }
@@ -610,13 +612,14 @@ export class PlayerBarn {
         });
     }
 
-    addMapPing(type: string, pos: Vec2, playerId = 0) {
+    addMapPing(type: string, pos: Vec2, playerId = 0, teamId?: number) {
         this.emotes.push({
             isPing: true,
             type,
             pos,
             playerId,
             itemType: "",
+            teamId,
         });
     }
 }
@@ -2964,10 +2967,8 @@ export class Player extends BaseGameObject {
             this.team!.checkAndApplyLastMan();
             this.team!.checkAndApplyCaptain();
 
-            // golden airdrops depend on alive counts, so we only do this logic on kill
-            if (this.game.planeBarn.isOneTeamWinning()) {
-                this.game.planeBarn.helpLosingTeam();
-            }
+            // comeback airdrops depend on alive counts, so we only do this logic on kill
+            this.game.planeBarn.checkComeback();
             // if (this.game.planeBarn.isOneTeamWinning() && (this.game.map.factionMode && !this.game.map.multiFactionMode)) {
             //     this.game.planeBarn.helpLosingTeam();
             // } else if (this.game.planeBarn.isOneTeamWinningMF() && (this.game.map.multiFactionMode && !this.game.map.factionMode)) {

@@ -505,6 +505,7 @@ export class Obstacle extends BaseGameObject {
         this.health = this.healthT = 0;
         this.dead = true;
         this.setDirty();
+        this.game.matchRecorder.onObstacleKill(this);
 
         if (params.source?.__type === ObjectType.Player) {
             params.source.questManager.trackEvent("destruction", {

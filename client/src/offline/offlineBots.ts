@@ -252,6 +252,11 @@ const LEVEL_TABLE = {
     outnumberedAt: [0, 0, 0, 0, 18, 32, 35, 38, 42, 48],
     /** backs off below this health when outnumbered by two or more (0 = never) */
     swarmedAt: [0, 0, 0, 0, 26, 47, 50, 53, 57, 63],
+    /**
+     * 0..1 chance of reacting to a hit from someone it can't see (a sniper out of view, a shooter in a bush):
+     * gets out of their line of fire first instead of carrying on in the open
+     */
+    instinct: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
 
     // --- looting (the same at every level: the level only sets how well a bot fights) --------
     /** how far the bot looks for loot */
@@ -444,6 +449,8 @@ const PROMOTED_SQUAD_ROLE: Record<string, SquadRole> = {
     captain: "support",
     medic: "support",
     bugler: "support",
+    // hangs back behind the squad, ready to pick people up (a P30L isn't for leading the push)
+    paramedic: "support",
     lieutenant: "overwatch",
     marksman: "overwatch",
     recon: "flank",
@@ -2219,6 +2226,9 @@ class OfflineBot {
     /** game time we last saw an enemy or got hurt */
     lastThreatAt = -Infinity;
     lastHealth = 100;
+    /** whoever last shot us from out of view, and when (see pickTarget) */
+    shotBy?: Player;
+    shotAt = -Infinity;
     /** found nothing left to open anywhere: no need to search the whole map again before this */
     pickedCleanUntil = 0;
     /** time spent pressing pickup on the loot target while in reach */
@@ -2543,6 +2553,22 @@ class OfflineBot {
         const knockers = new Set<Player>();
         for (const mate of this.groupmates()) if (mate.downed && mate.downedBy) knockers.add(mate.downedBy);
         const marksman = p.hasPerk("targeting");
+        // hit by someone we can't see while on our own: we know roughly where that came from, so they count as a
+        // hidden enemy for a few seconds even beyond our sight (gas damage doesn't name a shooter, and lastDamagedBy
+        // may be stale then). Not with teammates close: tested worse in 4v4 squads, chasing or ducking a shooter out
+        // of view pulled bots out of the squad's fight
+        const now = this.comms.time;
+        const shooter = p.lastDamagedBy;
+        if (
+            p.health < this.lastHealth - 0.5 && shooter && !shooter.dead && this.isHostile(shooter)
+            && !this.game.gas.isInGas(p.pos) && Math.random() < sk.instinct
+            && (v2.distance(p.pos, shooter.pos) > sight || !this.hasLineOfSight(shooter.pos))
+        ) {
+            this.shotBy = shooter;
+            this.shotAt = now;
+        }
+        const company = this.groupmates().some((m) => !m.downed && v2.distance(m.pos, p.pos) < 20);
+        const ambusher = this.shotBy && !this.shotBy.dead && now - this.shotAt < 3 && !company ? this.shotBy : undefined;
         // lieutenants back up the whole team: how many teammates are on each enemy
         const teamFocus = p.role === "lieutenant" || p.role === "captain" ? new Map<Player, number>() : undefined;
         if (teamFocus) {
@@ -2556,8 +2582,8 @@ class OfflineBot {
             if (!this.isHostile(other)) continue;
             if (!util.sameLayer(other.layer, p.layer) && !(other.layer & 2) && !(p.layer & 2)) continue;
             const d = v2.distance(p.pos, other.pos);
-            if (d > sight) continue;
-            const visible = this.hasLineOfSight(other.pos);
+            if (d > sight && other !== ambusher) continue;
+            const visible = d <= sight && this.hasLineOfSight(other.pos);
             if (visible) {
                 this.comms.report(p, other);
                 // only enemies actually facing us count as a threat
@@ -2570,7 +2596,7 @@ class OfflineBot {
             const plan = this.plan;
             if (plan?.strategy === "ambush" && plan.target?.groupId === other.groupId && d > 18) continue;
             // hidden enemies are only "felt" when very close
-            if (!visible && d > 12 && other !== this.target) continue;
+            if (!visible && d > 12 && other !== this.target && other !== ambusher) continue;
             let score = d;
             // focus fire: help teammates finish whoever they're already shooting
             score -= this.comms.focusOn(p, other) * sk.focusFire;
@@ -2651,7 +2677,9 @@ class OfflineBot {
         const retreatAt = sk.retreatAt * (1 + sk.adapt * (this.form < 0 ? -0.5 * this.form : -0.2 * this.form));
         // recon is quick and hard to hit: it gets out early, heals and comes back
         const lowHp = p.health < retreatAt + (p.role === "recon" ? 15 : 0);
-        const canHeal = p.invManager.has("healthkit") || p.invManager.has("bandage");
+        // (soda and pills count: adrenaline heals over time, see pickHeal)
+        const inv = p.invManager;
+        const canHeal = inv.has("healthkit") || inv.has("bandage") || inv.has("painkiller") || inv.has("soda");
         const outnumbered = (this.pressure >= 1 && p.health < sk.outnumberedAt)
             || (this.pressure >= 2 && p.health < sk.swarmedAt);
         // no point running from a fight we're clearly winning
@@ -2665,6 +2693,15 @@ class OfflineBot {
         }
         // finishing someone knocked right next to us heals more than hiding would
         if (lone && best?.downed && bestVisible && standing === 0 && v2.distance(best.pos, p.pos) < 10) this.retreating = false;
+        // still being shot at by someone out of view (on our own, see above): get out of the open first (cover from
+        // where it came from, or out of their range), and only then decide what to do about them. Not mid-revive:
+        // finish getting them up
+        if (
+            ambusher && best === ambusher && !bestVisible && !p.downed
+            && p.actionType !== GameConfig.Action.Revive
+        ) {
+            this.retreating = true;
+        }
     }
 
     /**
@@ -3328,6 +3365,12 @@ class OfflineBot {
                 const bandages = count("bandage");
                 if (count("healthkit") && (missing >= 45 || bandages * 15 < missing - 15)) return use("healthkit");
                 if (bandages && missing >= 12) return use("bandage");
+                // out of real heals: adrenaline heals over time, so drink it right up
+                if (!bandages && !count("healthkit") && p.boost < 75) {
+                    if (count("painkiller") && p.boost < 50) return use("painkiller");
+                    if (count("soda")) return use("soda");
+                    if (count("painkiller")) return use("painkiller");
+                }
             }
             // trouble's coming: top boost right up; otherwise keep it at the level's usual mark
             // (recon and the Lone Survivr live off their speed, which half a bar of adrenaline adds to)
@@ -3398,8 +3441,10 @@ class OfflineBot {
         const faction = this.game.map.factionMode;
         // picking people up is the support's job: it goes further for it and takes over from others
         // (and a medic's even more so: everyone around gets picked up at once)
-        const medic = (this.role === "support" && !!this.plan) || p.hasPerk("aoe_heal");
-        const range = (faction ? 32 : 26) + this.skill.level * 3 + (medic ? 12 : 0);
+        // a paramedic most of all: it can carry them out of a fight, so it goes a long way for them, into danger
+        const paramedic = p.role === "paramedic";
+        const medic = (this.role === "support" && !!this.plan) || p.hasPerk("aoe_heal") || paramedic;
+        const range = (faction ? 32 : 26) + this.skill.level * 3 + (medic ? 12 : 0) + (paramedic ? 25 : 0);
         let best: Player | undefined;
         let bestScore = Infinity;
         for (const other of this.game.playerBarn.livingPlayers) {
@@ -3421,6 +3466,8 @@ class OfflineBot {
             }
             // squadmates first in faction games, and whoever is bleeding out fastest
             let score = d - (other.health < 40 ? 8 : 0) - (other.groupId === p.groupId ? 6 : 0);
+            // a paramedic goes first for the ones lying under fire: nobody else can get those out
+            if (paramedic && this.threatsNear(other.pos, 30).length) score -= 12;
             if (other === prev) score -= 4; // don't dither between two
             if (score < bestScore) {
                 bestScore = score;
@@ -4542,7 +4589,9 @@ class OfflineBot {
                 if (recon) ideal = Math.min(ideal, 9);
                 else if (p.role === "marksman" && !isShotgun) ideal = Math.max(ideal, 28);
                 else if (p.role === "lieutenant" && !isShotgun && !this.punish) ideal = Math.max(ideal, 18);
-                else if (p.role === "medic" || p.role === "bugler") ideal = Math.max(ideal, isShotgun ? 8 : 17);
+                else if (p.role === "medic" || p.role === "bugler" || p.role === "paramedic") {
+                    ideal = Math.max(ideal, isShotgun ? 8 : 17);
+                }
                 // a scoped long gun: hang back and fight from as far as the scope lets us see
                 if (!isShotgun && weapDef.fireMode === "single" && this.zoomMul() > 1.2) {
                     ideal = Math.max(ideal, Math.min(range * 0.5, this.viewRange() * 0.45));
@@ -5110,7 +5159,21 @@ class OfflineBot {
                 const d = Math.max(v2.distance(p.pos, t), 1);
                 away = v2.add(away, v2.mul(v2.normalizeSafe(v2.sub(p.pos, t), v2.create(0, 0)), 1 / d));
             }
-            return v2.normalizeSafe(v2.add(v2.normalizeSafe(away, toZone), v2.mul(toZone, 0.4)), toZone);
+            away = v2.normalizeSafe(away, toZone);
+            // back towards our own lines: teammates who aren't the way the enemy is give us cover for the revive
+            let back: Vec2 | undefined;
+            let backDist = 70;
+            for (const o of this.game.playerBarn.livingPlayers) {
+                if (o === p || o.teamId !== p.teamId || o.downed || o.dead || o.carriedBy) continue;
+                const d = v2.distance(o.pos, p.pos);
+                if (d < 6 || d > backDist) continue;
+                const dir = v2.div(v2.sub(o.pos, p.pos), d);
+                if (v2.dot(dir, away) < -0.2) continue;
+                back = dir;
+                backDist = d;
+            }
+            const goal = back ? v2.add(away, v2.mul(back, 0.8)) : away;
+            return v2.normalizeSafe(v2.add(v2.normalizeSafe(goal, away), v2.mul(toZone, 0.4)), toZone);
         }
         this.carryCover = undefined;
 
@@ -5791,6 +5854,10 @@ class OfflineBot {
             case "bugler":
                 // always within earshot of as many people as possible
                 withCrowd(10, 60);
+                break;
+            case "paramedic":
+                // stays with the bulk of the team, a step behind, so whoever goes down is a short run away
+                withCrowd(12, 52);
                 break;
             case "lieutenant": {
                 // backs up the nearest fight from mid range
@@ -7042,7 +7109,10 @@ class OfflineBot {
                 && Math.min(dist, v2.distance(down.pos, target.pos)) < (target.downed ? 0 : 22);
             const close = v2.distance(p.pos, down.pos) < 8;
             // already kneeling next to them / nearly there: finish it unless they're on top of us
-            consider("revive", threat ? (close && dist > 12 ? 78 : 40) : inGas ? 88 : 82);
+            // (a paramedic doesn't wait for the fight to end: it scoops them up and carries them out, see
+            // shouldCarry, unless the enemy is right on it)
+            const paramedic = p.role === "paramedic" && p.carryTargets.length < 2 && dist > 7;
+            consider("revive", threat ? (paramedic ? 80 : close && dist > 12 ? 78 : 40) : inGas ? 88 : 82);
         }
         consider("clear", 65);
         // a teammate asked us for heals or ammo: quick to do and it keeps them alive (beats rallying and plans)
@@ -7194,6 +7264,12 @@ class OfflineBot {
         }
         // being picked up: crawling out of range would cancel it
         if (p.revivedBy && p.revivedBy !== p) return v2.create(0, 0);
+        // someone (a paramedic, say) is on their way for us: meet them halfway
+        const coming = this.comms.revivers.get(p);
+        if (coming && coming !== p && !coming.dead && !coming.downed) {
+            mate = coming;
+            mateDist = v2.distance(coming.pos, p.pos);
+        }
         let dir = mate && mateDist > 2 ? v2.normalize(v2.sub(mate.pos, p.pos)) : v2.create(0, 0);
         if (this.target) {
             const away = v2.normalizeSafe(v2.sub(p.pos, this.target.pos), v2.create(0, 0));
@@ -8173,6 +8249,41 @@ export class OfflineBotManager {
         this.bots.push(
             new OfflineBot(client.player, level, this.claims, this.comms),
         );
+    }
+
+    /**
+     * Offline only: a person whose player died takes control of a living, standing bot on their side
+     * (`playerId` if it's one, otherwise the closest, own squad first). The two players swap clients, so the
+     * person's connection now drives the bot's player and the dead body goes quiet. Returns the new player.
+     */
+    takeOver(client: Client, playerId?: number): Player | undefined {
+        const me = client.player;
+        if (!me || !me.dead || this.game.over || !this.game.isTeamMode && !this.game.map.factionMode) return undefined;
+        const usable = (b: OfflineBot) => {
+            const p = b.player;
+            return !p.dead && !p.downed && !p.disconnected && p.teamId === me.teamId;
+        };
+        const score = (b: OfflineBot) =>
+            v2.distance(b.player.pos, me.pos) + (b.player.groupId === me.groupId ? 0 : 1000);
+        const bot = this.bots.find((b) => b.player.__id === playerId && usable(b))
+            ?? this.bots.filter(usable).sort((a, b) => score(a) - score(b))[0];
+        if (!bot) return undefined;
+
+        util.removeFrom(this.bots, bot);
+        const p = bot.player;
+        const botClient = p.client;
+        botClient.player = me;
+        me.client = botClient;
+        client.player = p;
+        p.client = client;
+        // bots now follow and protect it like any other person
+        p.bot = false;
+        p.isMobile = me.isMobile;
+        p.loadout.emotes = [...me.loadout.emotes];
+        // the next update sends the whole state of the new player, like starting to spectate does
+        client.spectating = undefined;
+        client.startedSpectating = true;
+        return p;
     }
 
     update(dt: number, updateShared = true) {

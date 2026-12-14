@@ -600,8 +600,12 @@ a:active {
     }
 }
 
-#start-help span.help-control {
+#start-help span.help-control, #start-help .help-role span.help-action {
     font-weight: 700;
+}
+
+#start-help .help-role span.help-action {
+    color: #ffd700;
 }
 
 @media (max-width: 850px),

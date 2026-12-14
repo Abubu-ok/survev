@@ -773,6 +773,8 @@ export interface Emote {
     itemType: string;
     isPing: boolean;
     pos?: Vec2;
+    /** server only, not sent: only this faction gets it */
+    teamId?: number;
 }
 
 export interface Airstrike {

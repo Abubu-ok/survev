@@ -20,6 +20,8 @@ const AMMO_OFFSET_Y = -0.075;
 
 type LootTierItem = MapDef["lootTable"][string][number];
 
+const ZERO = v2.create(0, 0);
+
 export class LootBarn {
     loots: Loot[] = [];
     newLoots: Loot[] = [];
@@ -27,39 +29,51 @@ export class LootBarn {
     private _cachedTiers: Record<string, () => LootTierItem> = {};
 
     grid: HashGrid;
+    /** loot that moved in the last update: it may have ended up touching other loot */
+    private _moved: Loot[] = [];
 
     constructor(public game: Game) {
         this.grid = new HashGrid(this.game.map.width, this.game.map.height, 16);
     }
 
     update(dt: number) {
-        // check for loot to loot collision on the hashgrid
-        this.grid.check(
-            this.loots,
-            (a, b) => {
-                return (
-                    (util.sameLayer(a.layer, b.layer) as boolean)
-                    && coldet.testCircleCircle(a.pos, a.lootRad, b.pos, b.lootRad)
-                );
-            },
-            (a, b) => {
-                const res = coldet.intersectCircleCircle(
-                    a.pos,
-                    a.lootRad,
-                    b.pos,
-                    b.lootRad,
-                );
-                if (!res) return;
+        // check for loot to loot collision on the hashgrid.
+        // loot only starts touching other loot by moving, so only the cells around loot that's awake or
+        // just moved need checking; most ticks that's none (big maps have 1000+ sleeping loot items)
+        const active = new Set(this._moved);
+        for (const loot of this.loots) {
+            if (!loot.destroyed && loot.awake) active.add(loot);
+        }
+        if (active.size) {
+            this.grid.check(
+                this.loots,
+                (a, b) => {
+                    return (
+                        (util.sameLayer(a.layer, b.layer) as boolean)
+                        && coldet.testCircleCircle(a.pos, a.lootRad, b.pos, b.lootRad)
+                    );
+                },
+                (a, b) => {
+                    const res = coldet.intersectCircleCircle(
+                        a.pos,
+                        a.lootRad,
+                        b.pos,
+                        b.lootRad,
+                    );
+                    if (!res) return;
 
-                const forceFactor = 2.5;
-                const minForce = 0.125;
-                const forceA = math.max(res.pen / a.lootRad, minForce) * forceFactor;
-                const forceB = math.max(res.pen / b.lootRad, minForce) * forceFactor;
-                v2.set(a.pos, v2.sub(a.pos, v2.mul(res.dir, forceA * dt)));
-                v2.set(b.pos, v2.add(b.pos, v2.mul(res.dir, forceB * dt)));
-            },
-        );
+                    const forceFactor = 2.5;
+                    const minForce = 0.125;
+                    const forceA = math.max(res.pen / a.lootRad, minForce) * forceFactor;
+                    const forceB = math.max(res.pen / b.lootRad, minForce) * forceFactor;
+                    v2.set(a.pos, v2.sub(a.pos, v2.mul(res.dir, forceA * dt)));
+                    v2.set(b.pos, v2.add(b.pos, v2.mul(res.dir, forceB * dt)));
+                },
+                [...active],
+            );
+        }
 
+        this._moved = [];
         for (let i = 0; i < this.loots.length; i++) {
             const loot = this.loots[i];
             if (loot.destroyed) {
@@ -67,7 +81,7 @@ export class LootBarn {
                 i--;
                 continue;
             }
-            loot.update(dt);
+            if (loot.update(dt)) this._moved.push(loot);
         }
     }
 
@@ -321,7 +335,15 @@ export class Loot extends BaseGameObject {
         this.game.grid.updateObject(this);
     }
 
-    update(dt: number): void {
+    /** Moving, pushed, new, or nudged by an obstacle changing: asleep otherwise (see update). */
+    get awake(): boolean {
+        return this.forceUpdate
+            || !v2.eq(this.vel, ZERO, 0.01)
+            || !v2.eq(this.lastClientPos, this.pos, 0.01);
+    }
+
+    /** Returns true if the loot was awake and moved this tick. */
+    update(dt: number): boolean {
         if (this.hasOwner) {
             const owner = this.game.objectRegister.getById(this.ownerId);
             this.removeOwnerTicker += dt;
@@ -337,12 +359,8 @@ export class Loot extends BaseGameObject {
 
         // make loots "sleep" if they are not moving
         // `forceUpdate` is set when obstacles around the loot change their colliders
-        const shouldUpdate = this.forceUpdate
-            || !v2.eq(this.vel, v2.create(0, 0), 0.01)
-            || !v2.eq(this.lastClientPos, this.pos, 0.01);
-
-        if (!shouldUpdate) {
-            return;
+        if (!this.awake) {
+            return false;
         }
         this.forceUpdate = false;
 
@@ -484,6 +502,7 @@ export class Loot extends BaseGameObject {
         }
 
         this.game.map.clampToMapBounds(this.pos, this.rad);
+        return true;
     }
 
     pushLoot(dir: Vec2, velocity: number): void {

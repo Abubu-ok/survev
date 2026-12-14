@@ -585,6 +585,9 @@ export class Client {
         }
 
         const shouldSendEmote = (emote: Emote) => {
+            // meant for one faction only
+            if (emote.teamId !== undefined) return emote.teamId === player.teamId;
+
             const emotePlayer = game.objectRegister.getById(emote.playerId) as
                 | Player
                 | undefined;

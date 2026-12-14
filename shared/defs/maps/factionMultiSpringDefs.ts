@@ -82,7 +82,7 @@ const mapDef: PartialMapDef = {
             { name: "club_music_02", channel: "ambient" },
             { name: "ambient_steam_01", channel: "ambient" },
         ],
-        atlases: ["loadout", "shared", "main", "multifaction"],
+        atlases: ["loadout", "shared", "main", "multifaction_no_main"],
     },
     biome: {
         colors: {
@@ -713,7 +713,6 @@ const mapDef: PartialMapDef = {
         ],
         importantSpawns: [
             "faction_fortress_01",
-            "faction_fortress_02",
             "police_01",
             "bank_01",
             "mansion_structure_01",

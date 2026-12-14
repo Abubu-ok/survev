@@ -92,7 +92,8 @@ function createSprite() {
 const desktopZoomRads = Object.values(GameConfig.scopeZoomRadius.desktop);
 const mobileZoomRads = Object.values(GameConfig.scopeZoomRadius.mobile);
 
-class Gun {
+/** the sprites of a gun held in one hand (also used by the end-of-match replay) */
+export class Gun {
     gunBarrel = createSprite();
     gunMag = createSprite();
 

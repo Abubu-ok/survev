@@ -36,6 +36,8 @@ export type Atlas =
     | "desert"
     | "faction"
     | "multifaction"
+    | "multifaction_no_main"
+    | "snow_no_multifaction"
     | "halloween"
     | "potato"
     | "snow"

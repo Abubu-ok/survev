@@ -349,7 +349,7 @@ const mapDef: PartialMapDef = {
                 stone_03: "stone_03b",
             },
         ],
-        importantSpawns: ["desert_town_01", "desert_town_02", "faction_fortress_02d"],
+        importantSpawns: ["desert_town_01", "desert_town_02", "lake_complex_01d"],
     },
     /* STRIP_FROM_PROD_CLIENT:END */
 };

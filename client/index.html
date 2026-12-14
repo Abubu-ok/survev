@@ -578,6 +578,7 @@
                 </div>
                 <div id="ui-upper-center" class="click-through">
                     <div id="ui-announcement"></div>
+                    <div id="ui-role-tip"></div>
                 </div>
                 <div id="ui-lower-center" class="js-ui-map-hidden js-ui-hud-show click-through">
                     <div id="ui-interaction">
@@ -771,6 +772,12 @@
                                 id="btn-spectate-prev-player"
                                 data-l10n="game-previous-teammate"
                             >Previous Teammate</a>
+                            <a
+                                class="menu-option btn-darken btn-green"
+                                id="btn-spectate-take-over"
+                                data-l10n="game-take-over"
+                                style="display: none"
+                            >Take Over This Bot</a>
                             <a
                                 class="menu-option btn-darken"
                                 id="btn-spectate-view-stats"
@@ -1214,7 +1221,7 @@
                                     </label>
                                     <label
                                         id="paramedic-role-option"
-                                        title="Opt in to be your team's Paramedic in 50v50 and 25v25v25v25. Carry downed teammates to safety with H (they take no damage except bleeding and gas), and revived teammates get up with 50 health and 25 adrenaline. Your second slot is a P30L that can't be dropped; you have Windwalk."
+                                        title="Opt in to the draw for your team's Paramedic in 50v50 and 25v25v25v25: it goes to someone picked at random from everyone who ticked this, plus the bots. Carry downed teammates to safety with H (they take no damage except bleeding and gas), and revived teammates get up with 50 health and 25 adrenaline. Your second slot is a P30L that can't be dropped; you have Windwalk."
                                     >
                                         <input type="checkbox" id="paramedic-role-checkbox" />
                                         <span>Paramedic Role</span>
@@ -1392,6 +1399,25 @@
                                         Players aren't the only thing that can hurt you. The deadly red zone will move
                                         in from the sides of the map and deal increasingly greater damage if you stand
                                         in it. Keep an eye on the map and stay safe.
+                                    </p>
+                                    <h1 id="help-roles">Roles (50v50 and 25v25v25v25)</h1>
+                                    <p>
+                                        About a minute into a faction match, players on each side are promoted to a role: new gear, perks
+                                        and a kill feed announcement. Sides of 50 or more get two of each.
+                                    </p>
+                                    <p class="help-role"><span class="help-action">Commander</span>: Leadership (+4 adrenaline per second, bigger body), a strong faction gun, a flare gun that fires by itself after 15 seconds, and a faction melee. Shown as a star on the map. Lead the push and stay alive.</p>
+                                    <p class="help-role"><span class="help-action">Lieutenant</span>: Firepower (high-capacity magazines), a faction assault rifle and a spade. Becomes Captain if the Commander dies.</p>
+                                    <p class="help-role"><span class="help-action">Captain</span>: Assume Leadership (adrenaline never drops below half) and Firepower. The side's new leader.</p>
+                                    <p class="help-role"><span class="help-action">Marksman</span>: High-Value Targets (extra damage to players with perks) and a marksman rifle. Pick off enemy roles from range.</p>
+                                    <p class="help-role"><span class="help-action">Recon</span>: Small Arms (move faster with weapons out, smaller body), dual pistols and a crowbar. Scout ahead and flank.</p>
+                                    <p class="help-role"><span class="help-action">Grenadier</span>: Flak Jacket (much less damage from explosions, carry more grenades), MIRV grenades, a Saiga and a katana.</p>
+                                    <p class="help-role"><span class="help-action">Medic</span>: Mass Medicate (your healing items and revives also heal everyone nearby), Revivify (revive yourself when downed), smoke grenades and a bonesaw.</p>
+                                    <p class="help-role"><span class="help-action">Bugler</span>: Inspiration (your bugle call gives nearby allies a burst of speed) and Last Breath (allies near you get bloodlust when you die).</p>
+                                    <p class="help-role"><span class="help-action">Paramedic</span>: Opt-in: tick <b>Paramedic Role</b> on the home page to be in the draw. Each team's paramedic is picked at random from everyone who ticked it, plus the bots. Press H to carry up to two downed teammates; while carried they only take bleed and gas damage. You can revive while carrying. Trauma Care: teammates you revive get up with 50 health and 25 adrenaline. Windwalk, and a P30L that can't be dropped.</p>
+                                    <p class="help-role"><span class="help-action">Lone Survivr</span>: When only two players on a side are left standing, both get full health and adrenaline, Steelskin, Takedown and two more random perks.</p>
+                                    <p>
+                                        <b>Buffed Roles</b> (home page) gives every role a stronger kit; hover over it to see what changes. In bot
+                                        matches it applies to the bots too.
                                     </p>
                                 </div>
                             </div>

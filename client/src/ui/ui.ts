@@ -6,7 +6,7 @@ import type { RoleDef } from "../../../shared/defs/gameObjects/roleDefs.ts";
 import type { MapDef } from "../../../shared/defs/mapDefs.ts";
 import { FactionMulti } from "../../../shared/defs/maps/factionMultiDefs.ts";
 import { GameObjectDefs } from "../../../shared/defs/register.ts";
-import { Action, GameConfig, GasMode, TeamMode } from "../../../shared/gameConfig.ts";
+import { Action, GameConfig, GasMode, Input, TeamMode } from "../../../shared/gameConfig.ts";
 import type { PlayerStatsMsg } from "../../../shared/net/playerStatsMsg.ts";
 import { SpectateAction } from "../../../shared/net/spectateMsg.ts";
 import type { MapIndicator } from "../../../shared/net/updateMsg.ts";
@@ -31,6 +31,7 @@ import type { ClientPlayerStatus, Player, PlayerBarn } from "../objects/player.t
 import { SDK } from "../sdk/sdk.ts";
 import type { Localization } from "./localization.ts";
 import { PieTimer } from "./pieTimer.ts";
+import { ROLE_TIPS } from "./roleTips.ts";
 import type { Touch } from "./touch.ts";
 import type { UiManager2 } from "./ui2.ts";
 
@@ -132,6 +133,8 @@ export class UiManager {
     playersAliveOrangeCounter = 0;
     playerKills = $(".js-ui-player-kills");
     announcement = $("#ui-announcement");
+    roleTip = $("#ui-role-tip");
+    private roleTipTimer?: ReturnType<typeof setTimeout>;
     killLeaderName = $("#ui-kill-leader-name");
     killLeaderCount = $("#ui-kill-leader-count");
     mapContainer = $("#ui-map-container");
@@ -172,6 +175,9 @@ export class UiManager {
     resumeButton = $("#btn-game-resume");
 
     specStatsButton = $("#btn-spectate-view-stats");
+    /** offline: play on as the living bot teammate being watched */
+    specTakeOverButton = $("#btn-spectate-take-over");
+    private takeOverShown = false;
     specAction = SpectateAction.None;
     specNextButton = $("#btn-spectate-next-player");
     specPrevButton = $("#btn-spectate-prev-player");
@@ -373,6 +379,9 @@ export class UiManager {
         }
         $("#btn-spectate-quit").on("click", () => {
             this.quitGame();
+        });
+        this.specTakeOverButton.on("click", () => {
+            this.game.requestTakeOver();
         });
         $("#btn-game-quit").on("mousedown", (e) => {
             e.stopPropagation();
@@ -588,6 +597,7 @@ export class UiManager {
         this.resumeButton.off("mousedown");
         this.resumeButton.off("click");
         $("#btn-spectate-quit").off("click");
+        this.specTakeOverButton.off("click");
         $("#btn-game-quit").off("mousedown");
         $("#btn-game-quit").off("click");
         this.specStatsButton.off("click");
@@ -1927,6 +1937,22 @@ export class UiManager {
         }
     }
 
+    setTakeOverVisible(show: boolean) {
+        if (show === this.takeOverShown) return;
+        this.takeOverShown = show;
+        this.specTakeOverButton.css("display", show ? "block" : "none");
+    }
+
+    /** Back in control of a player after spectating (offline takeover). */
+    endSpectating() {
+        this.hideStats();
+        this.setSpectating(false);
+        this.setTakeOverVisible(false);
+        this.spectatedPlayerId = 0;
+        this.toggleEscMenu(true);
+        this.displayMapLarge(true);
+    }
+
     setSpectating(spectating: boolean, teamMode?: TeamMode) {
         if (this.spectating != spectating) {
             this.spectating = spectating;
@@ -2167,6 +2193,22 @@ export class UiManager {
                 }, 3000);
             });
         }
+    }
+
+    /** What the role the player was just promoted to does, for a few seconds under the announcement. */
+    showRoleTip(role: string) {
+        const tip = ROLE_TIPS[role];
+        if (!tip) return;
+        const carryKey = this.inputBinds.getBind(Input.Carry)?.toString() || "H";
+        const name = this.localization.translate(`game-${role}`) || role;
+        this.roleTip.html(
+            `<span class="ui-role-tip-name">${helpers.htmlEscape(name)}</span>${
+                helpers.htmlEscape(tip).replace("{carry}", `<b>${helpers.htmlEscape(carryKey)}</b>`)
+            }`,
+        );
+        clearTimeout(this.roleTipTimer);
+        this.roleTip.stop(true).fadeIn(400);
+        this.roleTipTimer = setTimeout(() => this.roleTip.fadeOut(800), 10000);
     }
 
     displayGasAnnouncement(type: GasMode, timeLeft: number) {

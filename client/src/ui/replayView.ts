@@ -1,0 +1,773 @@
+import * as PIXI from "pixi.js-legacy";
+import type { ExplosionDef } from "../../../shared/defs/gameObjects/explosionsDefs.ts";
+import type { HelmetDef } from "../../../shared/defs/gameObjects/gearDefs.ts";
+import type { GunDef } from "../../../shared/defs/gameObjects/gunDefs.ts";
+import type { MeleeDef } from "../../../shared/defs/gameObjects/meleeDefs.ts";
+import type { OutfitDef } from "../../../shared/defs/gameObjects/outfitDefs.ts";
+import type { BuildingDef, FloorImage } from "../../../shared/defs/mapObjects/buildings/buildingDefs.ts";
+import type { ObstacleDef } from "../../../shared/defs/mapObjects/obstacles/obstacleDefs.ts";
+import { GameObjectDefs, MapObjectDefs } from "../../../shared/defs/register.ts";
+import { FactionTeam, GameConfig } from "../../../shared/gameConfig.ts";
+import type { Highlight, HighlightEntry, SummaryPlayer } from "../../../shared/net/net.ts";
+import { type AABB, coldet } from "../../../shared/utils/coldet.ts";
+import { collider } from "../../../shared/utils/collider.ts";
+import { math } from "../../../shared/utils/math.ts";
+import { util } from "../../../shared/utils/util.ts";
+import { v2, type Vec2 } from "../../../shared/utils/v2.ts";
+import { Animations, Bones, IdlePoses, Pose } from "../animData.ts";
+import type { Map } from "../map.ts";
+import { Gun } from "../objects/player.ts";
+
+/**
+ * Plays the end-of-match best moment back the way the game looks: the real map (ground, buildings, trees, walls)
+ * and players drawn with their outfits, helmets, backpacks and the weapon in hand, bullets flying, explosions,
+ * things breaking, and a camera that follows the star. Time is set from outside (see MatchSummaryUi), so it can
+ * be paused, scrubbed and slowed like a video.
+ */
+
+/** sprite pixels per world unit, as in the game */
+const PPU = 16;
+/** world units across the view, close (like the game at 1x) and wide */
+export const VIEW_CLOSE = 70;
+export const VIEW_WIDE = 130;
+
+const tex = (name?: string) =>
+    name && name !== "none" && PIXI.utils.TextureCache[name] ? PIXI.Texture.from(name) : PIXI.Texture.EMPTY;
+
+function sprite(name?: string, anchor = 0.5) {
+    const s = new PIXI.Sprite(tex(name));
+    s.anchor.set(anchor, anchor);
+    return s;
+}
+
+/** a type name's definition, or undefined if this build doesn't know it */
+function defOf<T>(type: string | undefined): T | undefined {
+    if (!type) return undefined;
+    return (GameObjectDefs.typeToDefSafe(type) ?? MapObjectDefs.typeToDefSafe(type)) as T | undefined;
+}
+
+/** Where the bones are for an idle pose (bones it doesn't place stay at rest). */
+function posesFor(name: string): Pose[] {
+    const idle = IdlePoses[name] ?? IdlePoses.fists;
+    const out: Pose[] = [];
+    for (let b = 0; b < Object.keys(Bones).length / 2; b++) {
+        const pose = new Pose();
+        const src = idle[b as Bones];
+        if (src) pose.copy(src);
+        out.push(pose);
+    }
+    return out;
+}
+
+function idlePoseName(weapon: string, downed: boolean): string {
+    if (downed) return "downed";
+    const def = defOf<GunDef | MeleeDef | { type: string; anim?: { idlePose?: string } }>(weapon);
+    if (!def) return "fists";
+    if ("anim" in def && def.anim?.idlePose) return def.anim.idlePose;
+    if (def.type === "gun") {
+        const g = def as GunDef;
+        if (g.pistol) return g.isDual ? "dualPistol" : "pistol";
+        if (g.isBullpup) return "bullpup";
+        if (g.isLauncher) return "launcher";
+        if (g.isMinigun) return "minigun";
+        return g.isDual ? "dualRifle" : "rifle";
+    }
+    if (def.type === "throwable") return "throwable";
+    return "fists";
+}
+
+/** One player, put together like the game's: body, hands, feet, gear and the weapon in hand. */
+class ReplayPlayer {
+    root = new PIXI.Container();
+    body = new PIXI.Container();
+    bodySprite = sprite();
+    backpack = sprite();
+    helmet = sprite();
+    handL = new PIXI.Container();
+    handR = new PIXI.Container();
+    handLSprite = sprite();
+    handRSprite = sprite();
+    footL = new PIXI.Container();
+    footR = new PIXI.Container();
+    footLSprite = sprite();
+    footRSprite = sprite();
+    gunL = new Gun();
+    gunR = new Gun();
+    melee = sprite();
+    look = "";
+    weapon = "";
+    downed = false;
+    poseName = "fists";
+    /** the swing being played, and when it started (replay time) */
+    swingAnim?: string;
+    swingAt = -Infinity;
+    recoilAt = -Infinity;
+    hurtAt = -Infinity;
+    lastHealth = 100;
+    bodyTint = 0xffffff;
+
+    constructor() {
+        this.footL.addChild(this.footLSprite);
+        this.footR.addChild(this.footRSprite);
+        this.handL.addChild(this.gunL.container, this.handLSprite);
+        this.handR.addChild(this.gunR.container, this.melee, this.handRSprite);
+        this.body.addChild(
+            this.footL,
+            this.footR,
+            this.backpack,
+            this.bodySprite,
+            this.handL,
+            this.handR,
+            this.helmet,
+        );
+        this.root.addChild(this.body);
+        this.root.scale.set(1 / PPU, 1 / PPU);
+    }
+
+    /** Dress them: only redone when something about how they look changed. */
+    setLook(outfit: string, weapon: string, helmet: string, bag: number, downed: boolean, teamId: number, map?: Map) {
+        const key = `${outfit}|${weapon}|${helmet}|${bag}|${downed}|${teamId}`;
+        if (key === this.look) return;
+        this.look = key;
+        this.weapon = weapon;
+        this.downed = downed;
+        this.poseName = idlePoseName(weapon, downed);
+
+        const outfitDef = defOf<OutfitDef>(outfit) ?? defOf<OutfitDef>("outfitBase")!;
+        const img = outfitDef.skinImg;
+        const ghillie = outfitDef.ghillie && map ? map.getMapDef().biome.colors.playerGhillie : undefined;
+        this.bodySprite.texture = tex(img.baseSprite);
+        this.bodyTint = ghillie ?? img.baseTint;
+        this.bodySprite.tint = this.bodyTint;
+        this.bodySprite.scale.set(0.25, 0.25);
+        const hands = typeof img.handSprite === "string"
+            ? { left: img.handSprite, right: img.handSprite }
+            : img.handSprite;
+        for (const [s, name] of [[this.handLSprite, hands.left], [this.handRSprite, hands.right]] as const) {
+            s.texture = tex(name);
+            s.tint = ghillie ?? img.handTint;
+            s.scale.set(0.175, 0.175);
+        }
+        for (const s of [this.footLSprite, this.footRSprite]) {
+            s.texture = tex(img.footSprite);
+            s.tint = ghillie ?? img.footTint;
+            s.scale.set(0.45, 0.45);
+            s.rotation = Math.PI * 0.5;
+        }
+        this.footL.visible = this.footR.visible = downed;
+
+        const helmetDef = defOf<HelmetDef>(helmet);
+        this.helmet.visible = !!helmetDef && !outfitDef.ghillie;
+        if (helmetDef) {
+            const skin = helmetDef.skinImg;
+            this.helmet.texture = tex(skin.baseSprite);
+            this.helmet.position.set((downed ? 1 : -1) * 3.33, 0);
+            this.helmet.scale.set(skin.spriteScale ?? 0.15, skin.spriteScale ?? 0.15);
+            const tints: Record<number, number | undefined> = {
+                [FactionTeam.Red]: skin.baseTintRed,
+                [FactionTeam.Blue]: skin.baseTintBlue,
+                [FactionTeam.Green]: skin.baseTintGreen,
+                [FactionTeam.Orange]: skin.baseTintOrange,
+            };
+            this.helmet.tint = (map?.getMapDef().gameMode.factionMode ? tints[teamId] : undefined) ?? skin.baseTint;
+        }
+
+        this.backpack.visible = bag > 0 && !downed && !outfitDef.ghillie;
+        if (this.backpack.visible) {
+            const offsets = [10.25, 11.5, 12.75];
+            const scale = (0.4 + bag * 0.03) * 0.5;
+            this.backpack.texture = tex(img.backpackSprite);
+            this.backpack.tint = img.backpackTint;
+            this.backpack.position.set(-offsets[Math.min(bag - 1, 2)], 0);
+            this.backpack.scale.set(scale, scale);
+        }
+
+        // the weapon in hand, and which hand goes over which (as the game stacks them)
+        const def = defOf<GunDef | MeleeDef>(weapon);
+        this.gunL.setVisible(false);
+        this.gunR.setVisible(false);
+        this.melee.visible = false;
+        let leftOnTop = false;
+        this.handR.removeChildren();
+        let handRParts: PIXI.DisplayObject[] = [this.gunR.container, this.melee, this.handRSprite];
+        if (def?.type === "gun" && !downed) {
+            this.gunR.setType(weapon, 1);
+            this.gunR.setVisible(true);
+            if (def.isDual) {
+                this.gunL.setType(weapon, 1);
+                this.gunL.setVisible(true);
+            }
+            leftOnTop = !(this.gunR.magTop || def.worldImg.handsBelow);
+            if (def.worldImg.handsBelow) handRParts = [this.melee, this.handRSprite, this.gunR.container];
+        } else if (def?.type === "melee" && weapon !== "fists" && def.worldImg && !downed) {
+            const w = def.worldImg;
+            this.melee.texture = tex(w.sprite);
+            this.melee.tint = w.tint;
+            this.melee.scale.set(w.scale.x, w.scale.y);
+            this.melee.visible = true;
+            leftOnTop = !!w.leftHandOntop;
+            handRParts = w.renderOnHand
+                ? [this.gunR.container, this.handRSprite, this.melee]
+                : [this.gunR.container, this.melee, this.handRSprite];
+        }
+        this.handR.addChild(...handRParts);
+        this.body.removeChild(this.handL, this.handR);
+        const order = leftOnTop ? [this.handR, this.handL] : [this.handL, this.handR];
+        // hands go under everything when down; otherwise just over the body
+        const at = downed ? 0 : this.body.getChildIndex(this.bodySprite) + 1;
+        this.body.addChildAt(order[1], at);
+        this.body.addChildAt(order[0], at);
+    }
+
+    /** Hands where the pose (and any swing or recoil going on) puts them at replay time `t`. */
+    pose(t: number) {
+        const bones = posesFor(this.poseName);
+        const anim = this.swingAnim ? Animations[this.swingAnim] : undefined;
+        if (anim?.keyframes.length && !this.downed) {
+            const at = t - this.swingAt;
+            const frames = anim.keyframes;
+            const last = frames[frames.length - 1];
+            if (at >= 0 && at <= last.time) {
+                let i = 0;
+                while (i < frames.length - 1 && frames[i + 1].time < at) i++;
+                const a = frames[i];
+                const b = frames[Math.min(i + 1, frames.length - 1)];
+                const span = b.time - a.time;
+                let k = span > 0 ? math.clamp((at - a.time) / span, 0, 1) : 1;
+                if (b.easing) k = b.easing(k);
+                for (let bone = 0; bone < bones.length; bone++) {
+                    const pa = a.bones[bone as Bones];
+                    const pb = b.bones[bone as Bones];
+                    if (pa && pb) bones[bone] = Pose.lerp(k, pa, pb);
+                }
+            }
+        }
+        const place = (c: PIXI.Container, p: Pose) => {
+            c.position.set(p.pos.x, p.pos.y);
+            c.pivot.set(-p.pivot.x, -p.pivot.y);
+            c.rotation = p.rot;
+        };
+        place(this.handL, bones[Bones.HandL]);
+        place(this.handR, bones[Bones.HandR]);
+        place(this.footL, bones[Bones.FootL]);
+        place(this.footR, bones[Bones.FootR]);
+
+        const def = defOf<GunDef | MeleeDef>(this.weapon);
+        if (def?.type === "gun" && !this.downed) {
+            const off = def.worldImg.leftHandOffset;
+            if (off) this.handL.position.set(this.handL.x + off.x, this.handL.y + off.y);
+            // kick back for a moment after each shot
+            const since = t - this.recoilAt;
+            const recoil = since >= 0 && since < 0.12 ? (def.worldImg.recoil ?? 1) * (1 - since / 0.12) : 0;
+            this.handR.x -= recoil * 1.125;
+            if (def.isDual) this.handL.x -= recoil * 1.125;
+        }
+        if (def?.type === "melee" && def.worldImg && this.melee.visible) {
+            const bone = bones[Bones.MeleeR];
+            const w = def.worldImg;
+            const p = v2.add(bone.pos, w.pos);
+            this.melee.pivot.set(-p.x, -p.y);
+            this.melee.rotation = w.rot + bone.rot;
+            this.melee.position.set(-bone.pivot.x, -bone.pivot.y);
+        }
+        // a red flash when hit
+        const hurt = t - this.hurtAt;
+        this.bodySprite.tint = hurt >= 0 && hurt < 0.15 ? 0xff6060 : this.bodyTint;
+    }
+}
+
+interface SceneSprite {
+    sprite: PIXI.Sprite;
+    /** obstacles: when it breaks, and what's left after */
+    deadAt?: number;
+    residue?: PIXI.Texture;
+    alive?: PIXI.Texture;
+    aliveAlpha?: number;
+}
+
+interface Ceiling {
+    sprites: PIXI.Sprite[];
+    regions: AABB[];
+    alpha: number;
+}
+
+export class ReplayView {
+    renderer: PIXI.IRenderer;
+    stage = new PIXI.Container();
+    world = new PIXI.Container();
+    hud = new PIXI.Container();
+    players: ReplayPlayer[] = [];
+    names: PIXI.Text[] = [];
+    scene: SceneSprite[] = [];
+    ceilings: Ceiling[] = [];
+    tracers: PIXI.Container[] = [];
+    blasts = new PIXI.Graphics();
+    skulls: PIXI.Sprite[] = [];
+    feed = new PIXI.Text("", { fontFamily: "Arial", fontSize: 15, fontWeight: "bold", fill: 0xffffff, align: "right" });
+    rec = new PIXI.Container();
+    recDot = new PIXI.Graphics();
+    starHud = new PIXI.Container();
+    starHealth = new PIXI.Graphics();
+    starText = new PIXI.Text("", { fontFamily: "Arial", fontSize: 15, fontWeight: "bold", fill: 0xffffff });
+    cam?: Vec2;
+    lastT = 0;
+    viewWidth = VIEW_CLOSE;
+    /** follow the star, or watch the whole area */
+    follow = true;
+    starIdx: number;
+    teams: number[];
+    tracerTints: Record<string, { regular: number }>;
+    bulletStart: Vec2[];
+    bulletDir: Vec2[];
+
+    constructor(
+        readonly canvas: HTMLCanvasElement,
+        readonly h: Highlight,
+        readonly byId: globalThis.Map<number, SummaryPlayer>,
+        readonly map: Map | undefined,
+        readonly localId: number,
+        readonly teamColor: (p: SummaryPlayer) => string,
+    ) {
+        this.renderer = PIXI.autoDetectRenderer({
+            view: canvas,
+            width: canvas.width,
+            height: canvas.height,
+            antialias: true,
+            backgroundColor: 0x000000,
+        });
+        this.stage.addChild(this.world, this.hud);
+        this.world.sortableChildren = true;
+        this.starIdx = h.ids.indexOf(h.killerId);
+        this.teams = h.ids.map((id) => byId.get(id)?.teamId ?? 0);
+        this.tracerTints = util.mergeDeep({}, GameConfig.tracerColors, map?.getMapDef().biome.tracerColors ?? {});
+        this.bulletStart = h.bullets.map((b) => v2.create(b.x0, b.y0));
+        this.bulletDir = h.bullets.map((b) => v2.normalizeSafe(v2.create(b.x1 - b.x0, b.y1 - b.y0), v2.create(1, 0)));
+        this.buildScene();
+        this.buildPlayers();
+        this.buildHud();
+    }
+
+    destroy() {
+        // the textures are the game's: leave them alone
+        this.stage.destroy({ children: true, texture: false, baseTexture: false });
+        this.renderer.destroy(false);
+    }
+
+    /** world position -> where it goes inside `world` (y is up in the game, down on screen) */
+    static at(x: number, y: number) {
+        return new PIXI.Point(x, -y);
+    }
+
+    buildScene() {
+        const h = this.h;
+        const map = this.map;
+        const valueAdjust = map?.getMapDef().biome.valueAdjust ?? 1;
+        const adjust = (tint: number) => (valueAdjust < 1 ? util.adjustValue(tint, valueAdjust) : tint);
+
+        // the ground: the game's own terrain (grass, beach, rivers, grid), or the dark of a bunker
+        const ground = new PIXI.Graphics();
+        if (h.layer === 0 && map) {
+            // (canvas mode draws the grass too; the game leaves it to the background colour)
+            map.renderTerrain(ground, 2 / PPU, true, false);
+            ground.scale.set(1, -1);
+        } else {
+            ground.beginFill(0x1d1d1d);
+            ground.drawRect(
+                -100,
+                -(map?.height ?? 1024) - 100,
+                (map?.width ?? 1024) + 200,
+                (map?.height ?? 1024) + 200,
+            );
+            ground.endFill();
+        }
+        ground.zIndex = -1e9;
+        this.world.addChild(ground);
+
+        // buildings: floors under everything, roofs over everything (see updateCeilings)
+        for (const b of h.buildings) {
+            const def = defOf<BuildingDef>(h.strings[b.type]);
+            if (def?.type !== "building") continue;
+            const rot = math.oriToRad(b.ori);
+            const pos = v2.create(b.x, b.y);
+            const zIdx = def.zIdx ?? 0;
+            const add = (img: FloorImage, z: number) => {
+                const s = sprite(img.sprite);
+                const p = v2.add(pos, v2.rotate(img.pos ?? v2.create(0, 0), rot));
+                s.position.copyFrom(ReplayView.at(p.x, p.y));
+                const scale = (img.scale ?? 1) / PPU;
+                s.scale.set(scale * (img.mirrorX ? -1 : 1), scale * (img.mirrorY ? -1 : 1));
+                s.rotation = -rot + math.oriToRad(img.rot ?? 0);
+                s.tint = adjust(img.tint ?? 0xffffff);
+                s.alpha = img.alpha ?? 1;
+                s.zIndex = z;
+                this.world.addChild(s);
+                return s;
+            };
+            for (const img of def.floor.imgs) add(img, zIdx * 1000);
+            if (b.ceilingDead) continue;
+            const ceiling: Ceiling = { sprites: [], regions: [], alpha: 1 };
+            for (const img of def.ceiling.imgs) ceiling.sprites.push(add(img, (750 - zIdx) * 1000 + 999));
+            for (const r of def.ceiling.zoomRegions) {
+                if (r.zoomIn) ceiling.regions.push(collider.transform(r.zoomIn, pos, rot, 1) as AABB);
+            }
+            this.ceilings.push(ceiling);
+        }
+
+        // obstacles: trees, rocks, walls, crates, doors... as they were when it started
+        for (const o of h.obstacles) {
+            const def = defOf<ObstacleDef>(h.strings[o.type]);
+            if (def?.type !== "obstacle" || !def.img) continue;
+            const img = def.img;
+            const s = sprite(img.sprite);
+            const anchor = def.door?.spriteAnchor;
+            if (anchor) s.anchor.set(anchor.x, anchor.y);
+            s.position.copyFrom(ReplayView.at(o.x, o.y));
+            const scale = (o.scale * (img.scale ?? 1)) / PPU;
+            s.scale.set(scale * (img.mirrorX ? -1 : 1), scale * (img.mirrorY ? -1 : 1));
+            // (the game turns these by object id, which the replay doesn't have: by position, so it's steady)
+            const imgRot = img.randomRotation ? math.deg2rad(Math.floor(o.x * 7 + o.y * 13) % 360) : 0;
+            s.rotation = -math.oriToRad(o.ori) + imgRot;
+            s.tint = adjust(img.tint ?? 0xffffff);
+            s.alpha = img.alpha ?? 1;
+            s.zIndex = (img.zIdx ?? 0) * 1000 + 1;
+            this.world.addChild(s);
+            this.scene.push({
+                sprite: s,
+                deadAt: o.deadAt,
+                alive: s.texture,
+                aliveAlpha: s.alpha,
+                residue: tex(img.residue),
+            });
+        }
+
+        // the gas: red outside the safe zone
+        const gas = new PIXI.Graphics();
+        gas.beginFill(0xff0000, 0.6);
+        gas.drawRect(-2000, -4000, 6000, 6000);
+        gas.beginHole();
+        gas.drawCircle(h.gas.x, -h.gas.y, h.gas.rad);
+        gas.endHole();
+        gas.endFill();
+        gas.zIndex = 1e9;
+        this.world.addChild(gas);
+
+        this.blasts.zIndex = 900 * 1000;
+        this.world.addChild(this.blasts);
+    }
+
+    buildPlayers() {
+        const h = this.h;
+        for (let i = 0; i < h.ids.length; i++) {
+            const p = new ReplayPlayer();
+            p.root.zIndex = 18 * 1000 + 500 + i;
+            p.root.visible = false;
+            this.world.addChild(p.root);
+            this.players.push(p);
+            const info = this.byId.get(h.ids[i]);
+            const star = i === this.starIdx;
+            const name = new PIXI.Text(info?.name ?? "", {
+                fontFamily: "Arial",
+                fontSize: star ? 15 : 13,
+                fontWeight: "bold",
+                fill: star ? 0xffd400 : h.ids[i] === this.localId ? 0x9fe39f : info ? this.teamColor(info) : 0xffffff,
+                stroke: 0x000000,
+                strokeThickness: 3,
+            });
+            name.anchor.set(0.5, 1);
+            name.visible = false;
+            this.hud.addChild(name);
+            this.names.push(name);
+        }
+        // where people fell (only after they did)
+        for (const ev of h.events) {
+            const s = sprite("skull.img");
+            s.scale.set(0.4 / PPU, 0.4 / PPU);
+            s.tint = 0x5a5a5a;
+            s.position.copyFrom(ReplayView.at(ev.x, ev.y));
+            s.zIndex = 17 * 1000;
+            s.visible = false;
+            this.world.addChild(s);
+            this.skulls.push(s);
+        }
+    }
+
+    buildHud() {
+        const w = this.canvas.width;
+        // "● REPLAY" in the corner, like a recording
+        const label = new PIXI.Text("REPLAY", {
+            fontFamily: "Arial",
+            fontSize: 16,
+            fontWeight: "bold",
+            fill: 0xffffff,
+            stroke: 0x000000,
+            strokeThickness: 3,
+        });
+        label.position.set(26, 0);
+        this.recDot.beginFill(0xe53935).drawCircle(10, 10, 7).endFill();
+        this.rec.addChild(this.recDot, label);
+        this.rec.position.set(12, 12);
+        this.hud.addChild(this.rec);
+
+        this.feed.anchor.set(1, 0);
+        this.feed.position.set(w - 12, 12);
+        (this.feed.style as PIXI.TextStyle).stroke = 0x000000;
+        (this.feed.style as PIXI.TextStyle).strokeThickness = 3;
+        this.hud.addChild(this.feed);
+
+        this.starText.anchor.set(0.5, 1);
+        (this.starText.style as PIXI.TextStyle).stroke = 0x000000;
+        (this.starText.style as PIXI.TextStyle).strokeThickness = 3;
+        this.starHud.addChild(this.starHealth, this.starText);
+        this.hud.addChild(this.starHud);
+    }
+
+    /** The two frames around replay time `t`, and how far between them. */
+    frameAt(t: number) {
+        const h = this.h;
+        const f = Math.min(Math.max(t / h.frameDt, 0), h.frames.length - 1);
+        const i = Math.floor(f);
+        return { i, k: f - i, cur: h.frames[i] ?? [], next: h.frames[i + 1] ?? h.frames[i] ?? [] };
+    }
+
+    entryAt(t: number, idx: number): { e: HighlightEntry; pos: Vec2; dir: number } | undefined {
+        const { k, cur, next } = this.frameAt(t);
+        const e = cur.find((o) => o.idx === idx);
+        if (!e) return undefined;
+        const n = next.find((o) => o.idx === idx) ?? e;
+        let d = n.dir - e.dir;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        return { e, pos: v2.create(math.lerp(k, e.x, n.x), math.lerp(k, e.y, n.y)), dir: e.dir + d * k };
+    }
+
+    /** Draws the replay as it was `t` seconds in. */
+    render(t: number) {
+        const h = this.h;
+        const W = this.canvas.width;
+        const H = this.canvas.height;
+        const jumped = Math.abs(t - this.lastT) > 0.5 || t < this.lastT;
+        const realDt = jumped ? 1 : Math.max(t - this.lastT, 0);
+        this.lastT = t;
+        const { i: fi } = this.frameAt(t);
+
+        // players
+        let starPos: Vec2 | undefined;
+        for (let idx = 0; idx < this.players.length; idx++) {
+            const rp = this.players[idx];
+            const at = this.entryAt(t, idx);
+            const name = this.names[idx];
+            if (!at || at.e.layer !== h.layer) {
+                rp.root.visible = false;
+                name.visible = false;
+                continue;
+            }
+            const e = at.e;
+            if (idx === this.starIdx) starPos = at.pos;
+            rp.root.visible = true;
+            rp.setLook(
+                h.strings[h.outfits[idx]] ?? "outfitBase",
+                h.strings[e.weapon] ?? "fists",
+                h.strings[e.helmet] ?? "",
+                e.bag,
+                e.downed,
+                this.teams[idx],
+                this.map,
+            );
+            // what they did since the last frame: shots kick, swings play, hits flash
+            if (jumped) {
+                rp.swingAt = rp.recoilAt = rp.hurtAt = -Infinity;
+                rp.lastHealth = e.health;
+            }
+            const frame = h.frames[fi]?.find((o) => o.idx === idx);
+            const frameStart = fi * h.frameDt;
+            if (frame?.fired && rp.recoilAt < frameStart) rp.recoilAt = frameStart;
+            if (frame?.swung && rp.swingAt < frameStart - 0.2) {
+                const def = defOf<MeleeDef>(h.strings[frame.weapon] ?? "fists");
+                const anims = def?.type === "melee" ? def.anim.attackAnims : ["fists"];
+                rp.swingAnim = anims[Math.floor(frameStart * 10) % anims.length];
+                rp.swingAt = frameStart;
+            }
+            if (e.health < rp.lastHealth - 0.5) rp.hurtAt = t;
+            rp.lastHealth = e.health;
+            rp.pose(t);
+            rp.root.position.copyFrom(ReplayView.at(at.pos.x, at.pos.y));
+            rp.body.rotation = -at.dir;
+            rp.root.zIndex = 18 * 1000 + (e.downed ? 100 : 500) + idx;
+        }
+
+        // camera: follows the star (or takes in everything), smoothly
+        const target = this.follow ? starPos ?? this.cam ?? v2.create(h.gas.x, h.gas.y) : this.overviewCenter();
+        if (!this.cam || jumped) this.cam = v2.copy(target);
+        else this.cam = v2.lerp(Math.min(1, realDt * 5), this.cam, target);
+        const viewWidth = this.follow ? this.viewWidth : this.overviewWidth();
+        const k = W / viewWidth;
+        this.world.scale.set(k, k);
+        this.world.position.set(W / 2 - this.cam.x * k, H / 2 + this.cam.y * k);
+
+        // what was destroyed by now
+        for (const s of this.scene) {
+            if (s.deadAt === undefined || !Number.isFinite(s.deadAt)) continue;
+            const dead = t >= s.deadAt;
+            s.sprite.texture = dead ? s.residue! : s.alive!;
+            s.sprite.alpha = dead ? 0.75 : s.aliveAlpha!;
+        }
+        // roofs: see-through over the star, like the game does for you
+        for (const c of this.ceilings) {
+            const inside = !!starPos
+                && c.regions.some((r) => coldet.testCircleAabb(starPos!, 1, r.min, r.max));
+            const goal = inside ? 0 : 1;
+            c.alpha = jumped ? goal : c.alpha + (goal - c.alpha) * Math.min(1, realDt * 8);
+            for (const s of c.sprites) s.alpha = c.alpha;
+        }
+
+        this.drawBullets(t);
+        this.drawExplosions(t);
+        for (let i = 0; i < this.skulls.length; i++) this.skulls[i].visible = h.events[i].frame <= fi;
+
+        // names over heads
+        for (let idx = 0; idx < this.players.length; idx++) {
+            const rp = this.players[idx];
+            const name = this.names[idx];
+            const show = rp.root.visible
+                && (idx === this.starIdx || h.ids[idx] === this.localId || h.ids.length <= 10 || this.follow);
+            name.visible = show;
+            if (!show) continue;
+            const p = this.world.toGlobal(rp.root.position);
+            name.position.set(p.x, p.y - k * 1.6);
+        }
+        this.drawHud(t, fi);
+        this.renderer.render(this.stage);
+    }
+
+    overviewCenter(): Vec2 {
+        const b = this.bounds();
+        return v2.mul(v2.add(b.min, b.max), 0.5);
+    }
+
+    overviewWidth(): number {
+        const b = this.bounds();
+        const aspect = this.canvas.width / this.canvas.height;
+        return Math.max(b.max.x - b.min.x, (b.max.y - b.min.y) * aspect, VIEW_CLOSE) + 20;
+    }
+
+    _bounds?: { min: Vec2; max: Vec2 };
+    /** everywhere the star went and people fell */
+    bounds() {
+        if (this._bounds) return this._bounds;
+        let min = v2.create(Infinity, Infinity);
+        let max = v2.create(-Infinity, -Infinity);
+        for (const f of this.h.frames) {
+            for (const e of f) {
+                if (e.idx !== this.starIdx) continue;
+                min = v2.minElems(min, v2.create(e.x, e.y));
+                max = v2.maxElems(max, v2.create(e.x, e.y));
+            }
+        }
+        for (const ev of this.h.events) {
+            min = v2.minElems(min, v2.create(ev.x, ev.y));
+            max = v2.maxElems(max, v2.create(ev.x, ev.y));
+        }
+        if (!Number.isFinite(min.x)) min = max = v2.create(this.h.gas.x, this.h.gas.y);
+        this._bounds = { min, max };
+        return this._bounds;
+    }
+
+    drawBullets(t: number) {
+        const h = this.h;
+        let used = 0;
+        for (let i = 0; i < h.bullets.length; i++) {
+            const b = h.bullets[i];
+            const since = t - b.t;
+            // a moment after it lands the trail has caught up and it's gone
+            if (since < 0 || since > b.dur + 0.06) continue;
+            const def = defOf<{ type: string; tracerWidth: number; tracerLength: number; tracerColor: string }>(
+                h.strings[b.type],
+            );
+            if (def?.type !== "bullet") continue;
+            const start = this.bulletStart[i];
+            const end = v2.create(b.x1, b.y1);
+            const total = v2.distance(start, end);
+            const frac = b.dur > 0 ? math.clamp(since / b.dur, 0, 1) : 1;
+            const pos = v2.lerp(frac, start, end);
+            let tr = this.tracers[used];
+            if (!tr) {
+                tr = new PIXI.Container();
+                tr.pivot.set(14.5, 0);
+                const trail = sprite("player-bullet-trail-02.img");
+                tr.addChild(trail);
+                tr.zIndex = 900 * 1000 - 1;
+                this.world.addChild(tr);
+                this.tracers.push(tr);
+            }
+            used++;
+            const trail = tr.children[0] as PIXI.Sprite;
+            trail.scale.set(0.8, def.tracerWidth);
+            trail.tint = this.tracerTints[def.tracerColor]?.regular ?? 0xffffff;
+            // after it stops, the trail shrinks into where it hit
+            const travelled = frac * total;
+            const fade = since > b.dur ? 1 - (since - b.dur) / 0.06 : 1;
+            const len = Math.min(def.tracerLength * 15, travelled / 2) * Math.max(fade, 0);
+            const dir = this.bulletDir[i];
+            tr.visible = len > 0.01;
+            tr.position.copyFrom(ReplayView.at(pos.x, pos.y));
+            tr.rotation = Math.atan2(dir.x, dir.y) - Math.PI / 2;
+            tr.scale.set(len / PPU, 1 / PPU);
+        }
+        for (let i = used; i < this.tracers.length; i++) this.tracers[i].visible = false;
+    }
+
+    drawExplosions(t: number) {
+        const g = this.blasts;
+        g.clear();
+        for (const e of this.h.explosions) {
+            const since = t - e.t;
+            if (since < 0 || since > 0.6) continue;
+            const def = defOf<ExplosionDef>(this.h.strings[e.type]);
+            const rad = def?.type === "explosion" ? def.rad.max : 5;
+            const k = since / 0.6;
+            const p = ReplayView.at(e.x, e.y);
+            g.beginFill(0xff7a1a, 0.55 * (1 - k));
+            g.drawCircle(p.x, p.y, rad * (0.45 + 0.55 * Math.sqrt(k)));
+            g.endFill();
+            g.beginFill(0xfff2a8, 0.8 * (1 - k) * (1 - k));
+            g.drawCircle(p.x, p.y, rad * 0.45 * (1 - k * 0.5));
+            g.endFill();
+        }
+    }
+
+    drawHud(t: number, fi: number) {
+        const h = this.h;
+        const W = this.canvas.width;
+        const H = this.canvas.height;
+        // recording light: blinks
+        this.recDot.alpha = Math.floor(performance.now() / 600) % 2 ? 0.35 : 1;
+
+        // kill feed
+        const lines: string[] = [];
+        for (const ev of h.events) {
+            if (ev.frame > fi || (fi - ev.frame) * h.frameDt > 4) continue;
+            const killer = ev.killer >= 0 ? this.byId.get(h.ids[ev.killer])?.name ?? "?" : "";
+            const victim = this.byId.get(h.ids[ev.victim])?.name ?? "?";
+            lines.push(killer ? `${killer} killed ${victim}` : `${victim} died`);
+        }
+        this.feed.text = lines.slice(-5).join("\n");
+
+        // the star's health and weapon, bottom centre like the game's
+        const star = this.entryAt(t, this.starIdx)?.e;
+        this.starHud.visible = !!star;
+        if (!star) return;
+        const barW = Math.min(300, W * 0.4);
+        const x = (W - barW) / 2;
+        const y = H - 30;
+        const hp = math.clamp(star.health / 100, 0, 1);
+        const g = this.starHealth;
+        g.clear();
+        g.beginFill(0x000000, 0.45).drawRoundedRect(x - 3, y - 3, barW + 6, 18, 4).endFill();
+        const color = star.downed ? 0xff3b3b : hp > 0.25 ? 0xffffff : hp > 0.15 ? 0xff8a8a : 0xff3b3b;
+        g.beginFill(color).drawRect(x, y, barW * hp, 12).endFill();
+        const name = this.byId.get(h.killerId)?.name ?? "";
+        const weapon = defOf<{ name?: string }>(h.strings[star.weapon])?.name ?? "";
+        this.starText.text = weapon ? `${name}  ·  ${weapon}` : name;
+        this.starText.position.set(W / 2, y - 6);
+    }
+}

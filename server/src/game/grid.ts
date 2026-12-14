@@ -285,11 +285,13 @@ export class HashGrid<T extends Loot = Loot> {
      * @param loots thie list of particles to check collisions.
      * @param comparator the function that, given two objects, return if they are colliding or not.
      * @param resolver the collision resolver which will receive each collision pair occurrence.
+     * @param only if given, just the cells these particles are in get checked (against all of `loots`).
      */
     check(
         loots: T[],
         comparator: (a: T, b: T) => boolean,
         resolver: (a: T, b: T) => void,
+        only?: T[],
     ) {
         const length = loots.length;
 
@@ -314,6 +316,27 @@ export class HashGrid<T extends Loot = Loot> {
                     col.push(loot);
                 }
             }
+        }
+
+        if (only) {
+            const done = new Set<number>();
+            for (const loot of only) {
+                if (loot.destroyed) continue;
+                const xMin = ((loot.pos.x - loot.lootRad) / this.cellSize) << 0;
+                const xMax = ((loot.pos.x + loot.lootRad) / this.cellSize) << 0;
+                const yMin = ((loot.pos.y - loot.lootRad) / this.cellSize) << 0;
+                const yMax = ((loot.pos.y + loot.lootRad) / this.cellSize) << 0;
+                for (let y = yMin; y <= yMax; y++) {
+                    for (let x = xMin; x <= xMax; x++) {
+                        const key = y * (this.cols + 1) + x;
+                        if (done.has(key)) continue;
+                        done.add(key);
+                        const col = this.grid[y]?.[x];
+                        if (col) this.bruteForceCheck(col, comparator, resolver);
+                    }
+                }
+            }
+            return;
         }
 
         for (let y = 0; y < this.rows; y++) {

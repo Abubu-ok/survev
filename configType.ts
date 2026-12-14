@@ -182,7 +182,7 @@ export interface ConfigType {
      */
     botFillMax?: number;
     /**
-     * The same cap for faction maps, whose bots cost about twice as much CPU. Defaults to `botFillMax`.
+     * The same cap for faction maps (bigger, with more loot: each bot costs a bit more CPU). Defaults to `botFillMax`.
      */
     botFillMaxFaction?: number;
 

@@ -326,7 +326,16 @@ export { JoinMsg } from "./joinMsg.ts";
 export { KillMsg } from "./killMsg.ts";
 export { MapMsg } from "./mapMsg.ts";
 export { MatchSummaryMsg } from "./matchSummaryMsg.ts";
-export type { Highlight, HighlightEntry, HighlightEvent, SummaryPlayer } from "./matchSummaryMsg.ts";
+export type {
+    Highlight,
+    HighlightBuilding,
+    HighlightBullet,
+    HighlightEntry,
+    HighlightEvent,
+    HighlightExplosion,
+    HighlightObstacle,
+    SummaryPlayer,
+} from "./matchSummaryMsg.ts";
 export { PerkModeRoleSelectMsg } from "./perkModeRoleSelectMsg.ts";
 export { PickupMsg } from "./pickupMsg.ts";
 export { PlayerStatsMsg } from "./playerStatsMsg.ts";

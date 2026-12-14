@@ -189,23 +189,42 @@ function scheduleParamedic(game: ReturnType<typeof createGame>) {
     game.playerBarn.update(0.1);
 }
 
-test("Paramedic promotion: opted-in people and one bot per team", () => {
+test("Paramedic promotion: one per team, drawn at random from opted-in people and bots", () => {
+    let personPicked = 0;
+    const runs = 200;
+    for (let run = 0; run < runs; run++) {
+        const game = createGame(TeamMode.Squad, "test_faction");
+        const team = game.playerBarn.teams[0];
+        const person = game.playerBarn.addTestPlayer({ team });
+        person.paramedicRole = true;
+        const notOptedIn = game.playerBarn.addTestPlayer({ team });
+        const bots = [0, 1, 2].map(() => {
+            const b = game.playerBarn.addTestPlayer({ team });
+            b.bot = true;
+            return b;
+        });
+
+        scheduleParamedic(game);
+
+        expect(notOptedIn.role).toBe("");
+        const medics = [person, ...bots].filter((p) => p.role === "paramedic");
+        expect(medics).toHaveLength(1);
+        if (person.role === "paramedic") personPicked++;
+    }
+    // 1 in 4 (the person and 3 bots): not always the person, not never
+    expect(personPicked).toBeGreaterThan(runs * 0.1);
+    expect(personPicked).toBeLessThan(runs * 0.45);
+});
+
+test("Paramedic promotion: nobody who didn't opt in, even with no bots", () => {
     const game = createGame(TeamMode.Squad, "test_faction");
     const team = game.playerBarn.teams[0];
-    const person = game.playerBarn.addTestPlayer({ team });
-    person.paramedicRole = true;
-    const notOptedIn = game.playerBarn.addTestPlayer({ team });
-    const bots = [0, 1, 2].map(() => {
-        const b = game.playerBarn.addTestPlayer({ team });
-        b.bot = true;
-        return b;
-    });
-
+    const a = game.playerBarn.addTestPlayer({ team });
+    const b = game.playerBarn.addTestPlayer({ team });
+    b.paramedicRole = true;
     scheduleParamedic(game);
-
-    expect(person.role).toBe("paramedic");
-    expect(notOptedIn.role).toBe("");
-    expect(bots.filter((b) => b.role === "paramedic")).toHaveLength(1);
+    expect(a.role).toBe("");
+    expect(b.role).toBe("paramedic");
 });
 
 test("Paramedic promotion: two bots per team in big bot matches", () => {

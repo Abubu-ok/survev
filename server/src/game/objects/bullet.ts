@@ -411,6 +411,7 @@ export class Bullet {
         // currently updating
         if (!this.alive) {
             this.active = false;
+            this.bulletManager.game.matchRecorder.onBulletEnd(this);
         }
     }
 

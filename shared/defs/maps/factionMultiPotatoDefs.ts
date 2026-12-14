@@ -808,7 +808,6 @@ const mapDef: PartialMapDef = {
         ],
         importantSpawns: [
             "faction_fortress_01",
-            "faction_fortress_02",
             "police_01",
             "bank_01",
             "mansion_structure_01",

@@ -17,11 +17,15 @@ export type OfflineToWorker =
         joinToken: string;
     }
     | { type: "data"; data: ArrayBuffer }
+    /** the player died: take over a living bot on their side (this one if possible) */
+    | { type: "takeover"; playerId: number }
     | { type: "close" };
 
 export type OfflineFromWorker =
     | { type: "open" }
     | { type: "data"; data: ArrayBuffer }
+    /** the player now controls this player (see takeover above) */
+    | { type: "takeover"; playerId: number }
     | { type: "close"; reason: string };
 
 export const OFFLINE_URL_PREFIX = "offline://";
@@ -133,6 +137,8 @@ export function isOfflineUrl(url: string) {
 export class WorkerConnection extends Connection {
     private worker: Worker;
     private _state = ConnectionState.Connecting;
+    /** called with the new player's id after a takeOver worked */
+    onTakeOver?: (playerId: number) => void;
 
     get state(): ConnectionState {
         return this._state;
@@ -182,6 +188,9 @@ export class WorkerConnection extends Connection {
                 case "data":
                     this.onMessage(msg.data);
                     break;
+                case "takeover":
+                    this.onTakeOver?.(msg.playerId);
+                    break;
                 case "close":
                     this.finish(1000, msg.reason);
                     break;
@@ -216,6 +225,11 @@ export class WorkerConnection extends Connection {
             buf = (data as ArrayBuffer).slice(0);
         }
         this.post({ type: "data", data: buf }, [buf]);
+    }
+
+    /** After dying: play on as a living bot teammate (`playerId` if it's one, otherwise the closest). */
+    takeOver(playerId: number) {
+        if (this._state === ConnectionState.Open) this.post({ type: "takeover", playerId });
     }
 
     close(_reason?: string): void {

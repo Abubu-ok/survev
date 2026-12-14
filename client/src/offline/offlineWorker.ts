@@ -151,6 +151,13 @@ self.onmessage = (e: MessageEvent<OfflineToWorker>) => {
             }
             break;
         }
+        case "takeover": {
+            const client = socket.getUserData();
+            if (!game || !bots || !client) return;
+            const player = bots.takeOver(client, msg.playerId);
+            if (player) post({ type: "takeover", playerId: player.__id });
+            break;
+        }
         case "close": {
             if (game && !socket._closed) {
                 socket._closed = true;

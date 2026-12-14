@@ -17,10 +17,10 @@ services:
         value: "4"
       # Sized for the free plan (0.1 CPU). The server can't keep up at 100 ticks/s there even without bots.
       # 33 matches the rate updates are sent to players. On a bigger plan raise these
-      # (starter, 0.5 CPU: about 100 / 30 / 25; standard, 1 CPU: about 100 / 30 / 60).
+      # (starter, 0.5 CPU: about 100 / 30 / 40; standard, 1 CPU: about 100 / 30 / 80).
       - key: GAME_TPS
         value: "33"
       - key: BOT_FILL_MAX
-        value: "12"
+        value: "15"
       - key: BOT_FILL_MAX_FACTION
-        value: "5"
+        value: "12"

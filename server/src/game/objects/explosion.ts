@@ -276,6 +276,7 @@ export class ExplosionBarn {
         };
         this.explosions.push(explosion);
         this.newExplosions.push(explosion);
+        this.game.matchRecorder.onExplosion(type, pos, layer);
     }
 }
 

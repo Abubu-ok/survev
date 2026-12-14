@@ -4,8 +4,9 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { Atlases } from "../../client/atlas-builder/atlasDefs.ts";
 import { type MapDef, type MapDefKey, MapDefs } from "../../shared/defs/mapDefs.ts";
+import { MapObjectDefs } from "../../shared/defs/register.ts";
 import { Constants } from "../../shared/net/net.ts";
-import { getAllAtlasSprites, getAllMapSprites } from "./spriteHelpers.ts";
+import { getAllAtlasSprites, getAllMapObjectTypes, getAllMapSprites } from "./spriteHelpers.ts";
 
 const maps = Object.keys(MapDefs);
 
@@ -21,7 +22,7 @@ describe.for(maps)("Map %s", (map) => {
             for (const item of table) {
                 itemsSet.add(item.name);
                 if (item.name.startsWith("tier_")) {
-                    expect(item.name).toBeValidLootTier();
+                    expect(item.name).toBeValidLootTier(mapDef.lootTable);
                 } else if (item.name !== "") {
                     expect(item.name).toBeValidLoot();
                 }
@@ -31,6 +32,21 @@ describe.for(maps)("Map %s", (map) => {
             );
 
             expect(tableId).toBeValidLootTier();
+        });
+
+        // the server looks tiers up in the map's own table only, and crashes on one it doesn't have
+        test("Every object the map spawns only drops tiers from its loot table", () => {
+            const missing: string[] = [];
+            for (const type of getAllMapObjectTypes(map as MapDefKey)) {
+                const def = MapObjectDefs.typeToDef(type);
+                if (def.type !== "obstacle" && def.type !== "loot_spawner") continue;
+                for (const loot of def.loot) {
+                    if ("tier" in loot && loot.tier && !(loot.tier in mapDef.lootTable)) {
+                        missing.push(`${type}: ${loot.tier}`);
+                    }
+                }
+            }
+            expect(missing, `missing loot tiers on ${map}`).toEqual([]);
         });
     });
 
