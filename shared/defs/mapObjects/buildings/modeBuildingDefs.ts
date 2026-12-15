@@ -6900,6 +6900,7 @@ function createPillbox_02(
         skin?: BuildingChildObjType;
         tableLoot?: BuildingChildObjType;
         perk?: BuildingChildObjType;
+        shotgunCrate?: BuildingChildObjType;
     },
 ): BuildingDef {
     const baseDef: BuildingDef = {
@@ -7270,7 +7271,7 @@ function createPillbox_02(
                 ori: 1,
             },
             {
-                type: "mil_crate_06",
+                type: params.shotgunCrate || "mil_crate_06",
                 pos: v2.create(-32.75, -22.5),
                 scale: 1,
                 ori: 1,
@@ -20229,6 +20230,7 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
     }),
     pillbox_02sv: createPillbox_02({},{
         perk: "loot_tier_perks",
+        shotgunCrate: "mil_crate_05",
     }),
     pillbox_complex_02sv: createPillboxComplex_02 ({}, {
         groundTintLt: 0xC1BD2B,
