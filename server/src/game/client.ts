@@ -618,7 +618,8 @@ export class Client {
                 if (
                     (emotePlayer.role === "leader"
                         || emotePlayer.role === "captain"
-                        || emotePlayer.role === "last_man")
+                        || emotePlayer.role === "last_man"
+                        || emotePlayer.role === "lone_nukr")
                     && emotePlayer.teamId === player.teamId
                 ) {
                     return true;

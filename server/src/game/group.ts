@@ -150,10 +150,20 @@ export class Team extends BasePlayerGroup {
 
         if (playersToPromote.length > 2 || this.game.canJoin) return;
 
-        const last1 = playersToPromote[0];
-        const last2 = playersToPromote[1];
-        if (last1 && last1.role != "last_man") last1.promoteToRole("last_man");
-        if (last2 && last2.role != "last_man") last2.promoteToRole("last_man");
+        // everyone left becomes the Lone Survivr, except that one of two can be the Lone Nukr instead. That's opt-in
+        // (the "Paramedic + Nukr" box on the home page): only people who ticked it, and bots if anyone in the match did.
+        // A grenadier already lives off explosives, so they go first; otherwise it's picked at random
+        let nukr: Player | undefined;
+        if (playersToPromote.length === 2) {
+            const anyoneWants = this.game.playerBarn.players.some((p) => !p.bot && p.wantsRole("lone_nukr"));
+            const willing = playersToPromote.filter((p) => p.bot ? anyoneWants : p.wantsRole("lone_nukr"));
+            const grenadiers = willing.filter((p) => p.role === "grenadier");
+            const pool = grenadiers.length ? grenadiers : willing;
+            if (pool.length) nukr = util.randomItem(pool);
+        }
+        for (const player of playersToPromote) {
+            player.promoteToRole(player === nukr ? "lone_nukr" : "last_man");
+        }
         this.isLastManApplied = true;
     }
 

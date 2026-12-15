@@ -1281,7 +1281,7 @@ export class Game {
         // Create explosions
         for (let i = 0; i < msg.explosions.length; i++) {
             const e = msg.explosions[i];
-            this.m_explosionBarn.addExplosion(e.type, e.pos, e.layer);
+            this.m_explosionBarn.addExplosion(e.type, e.pos, e.layer, e.quake);
         }
 
         // Create emotes and pings

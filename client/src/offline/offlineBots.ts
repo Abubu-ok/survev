@@ -16,8 +16,10 @@ import type { Player } from "../../../server/src/game/objects/player.ts";
 import type { Structure } from "../../../server/src/game/objects/structure.ts";
 import { NoOpSocket } from "../../../server/src/game/socket.ts";
 import type { BulletDef } from "../../../shared/defs/gameObjects/bulletDefs.ts";
+import type { ExplosionDef } from "../../../shared/defs/gameObjects/explosionsDefs.ts";
 import type { GunDef } from "../../../shared/defs/gameObjects/gunDefs.ts";
 import type { MeleeDef } from "../../../shared/defs/gameObjects/meleeDefs.ts";
+import { PerkProperties } from "../../../shared/defs/gameObjects/perkDefs.ts";
 import type { ObstacleDef } from "../../../shared/defs/mapObjects/obstacles/obstacleDefs.ts";
 import { WeaponTypeToDefs } from "../../../shared/defs/gameObjectDefs.ts";
 import { Puzzles } from "../../../shared/defs/puzzles.ts";
@@ -457,7 +459,10 @@ const PROMOTED_SQUAD_ROLE: Record<string, SquadRole> = {
 };
 
 /** Roles marksmen go for first. */
-const HIGH_VALUE_ROLES = new Set(["leader", "captain", "medic", "last_man"]);
+const HIGH_VALUE_ROLES = new Set(["leader", "captain", "medic", "last_man", "lone_nukr"]);
+
+/** The last two standing on a side: one Lone Survivr (armor and a machine gun), one Lone Nukr (explosives). */
+const LONE_ROLES = new Set(["last_man", "lone_nukr"]);
 
 /**
  * Cobalt: the order a squad fills its classes in (a gun to lead, someone to heal, someone to soak, then range,
@@ -503,6 +508,26 @@ function bulletDef(gun: GunDef): BulletDef | undefined {
  */
 export function gunDps(def: GunDef, dist: number, aimErr = 0.1, moving = true): number {
     return rawGunDps(def, dist, aimErr, moving) * gunCalibration(def);
+}
+
+/**
+ * `gunDps` for a gun in this player's hands. Only differs for explosive rounds (USAS) with Hyperfragmentation, the
+ * Lone Nukr's gun: there the blast and its shrapnel do nearly all the damage, and land without a direct hit.
+ */
+function gunDpsOf(pl: Player, def: GunDef, dist: number, aimErr = 0.1, moving = true): number {
+    const bullet = def.toMouseHit && pl.hasPerk("amped_explosives") ? bulletDef(def) : undefined;
+    const blast = GameObjectDefs.typeToDefSafe(bullet?.onHit ?? "") as ExplosionDef | undefined;
+    if (!bullet || !blast) return gunDps(def, dist, aimErr, moving);
+    if (dist > bullet.distance) return 0;
+    const { shrapnelCountMult, shrapnelDamageMult } = PerkProperties.amped_explosives;
+    const shrapnel = (GameObjectDefs.typeToDefSafe(blast.shrapnelType) as BulletDef | undefined)?.damage ?? 0;
+    // (about a quarter of the shrapnel flies their way)
+    const dmg = blast.damage + 0.25 * blast.shrapnelCount * shrapnelCountMult * shrapnel * shrapnelDamageMult;
+    // how far off the shots land, against how far the blast reaches
+    const off = dist * (math.deg2rad(def.shotSpread + (moving ? def.moveSpread : 0)) / 2 + aimErr) * 0.5;
+    const hit = math.clamp(1 - off / blast.rad.max, 0.1, 1);
+    const magTime = def.maxClip * def.fireDelay;
+    return ((dmg * hit) / def.fireDelay) * (magTime / (magTime + def.reloadTime));
 }
 
 /**
@@ -907,7 +932,7 @@ function threatAt(pl: Player, dist: number, aimErr: number): number {
         if (!def) continue;
         const reserve = pl.invManager.isValid(def.ammo) ? pl.invManager.get(def.ammo) : 0;
         if (w.ammo <= 0 && reserve <= 0 && !def.ammoInfinite) continue;
-        best = Math.max(best, gunDps(def, dist, aimErr));
+        best = Math.max(best, gunDpsOf(pl, def, dist, aimErr));
     }
     if (dist < 3.5) best = Math.max(best, 30); // a melee hit lands every half second or so
     return best;
@@ -2549,7 +2574,9 @@ class OfflineBot {
         let standing = 0;
         const seen = new Set<Player>();
         const sight = this.viewRange();
-        const lone = p.role === "last_man";
+        const lone = LONE_ROLES.has(p.role);
+        // each is the other's best target: the Nukr has no Ironskin, the Survivr no Flak Jacket
+        const rival = p.role === "last_man" ? "lone_nukr" : p.role === "lone_nukr" ? "last_man" : undefined;
         const knockers = new Set<Player>();
         for (const mate of this.groupmates()) if (mate.downed && mate.downedBy) knockers.add(mate.downedBy);
         const marksman = p.hasPerk("targeting");
@@ -2624,6 +2651,7 @@ class OfflineBot {
             if (marksman && !other.downed && other.perks.length) {
                 score -= HIGH_VALUE_ROLES.has(other.role) ? 24 : 16;
             }
+            if (rival && visible && !other.downed && other.role === rival) score -= 8;
             if (teamFocus) score -= 3 * Math.min(teamFocus.get(other) ?? 0, 3);
             if (sk.counterplay > 0 && !other.downed) {
                 // someone picking up a teammate stands still and can't shoot back: the best target there is
@@ -2722,7 +2750,7 @@ class OfflineBot {
         let ours = 0;
         for (const slot of GUN_SLOTS) {
             const def = gunDef(p.weapons[slot].type);
-            if (def && readyAmmo(p, slot) > 0) ours = Math.max(ours, gunDps(def, dist, err));
+            if (def && readyAmmo(p, slot) > 0) ours = Math.max(ours, gunDpsOf(p, def, dist, err));
         }
         const killRate = (ours * damageTaken(enemy)) / Math.max(enemy.health, 1);
         const urgency = toUs * killRate;
@@ -2758,7 +2786,7 @@ class OfflineBot {
         // how much faster we down them than they down us, at a distance
         const edge = (d: number) => {
             let dps = 0;
-            for (const def of ours) if (def) dps = Math.max(dps, gunDps(def, d, err));
+            for (const def of ours) if (def) dps = Math.max(dps, gunDpsOf(p, def, d, err));
             const ourRate = (dps * toThem) / Math.max(t.health, 1);
             const theirRate = (threatAt(t, d, err) * toUs) / Math.max(p.health, 1);
             return (ourRate + 0.02) / (theirRate + 0.02);
@@ -3005,6 +3033,8 @@ class OfflineBot {
         for (let i = 0; i < GUN_SLOTS.length; i++) {
             // can't be put down (the bugler's bugle)
             if (mine[i]?.def.noDrop) continue;
+            // the Lone Nukr's perks double the USAS's shrapnel, which the gun's own stats don't show
+            if (p.role === "lone_nukr" && p.weapons[GUN_SLOTS[i]].type === "usas") continue;
             const next = [...mine];
             // a gun off the ground comes empty: count it as loaded if we carry its ammo
             next[i] = { def, ammo: 0 };
@@ -3023,7 +3053,7 @@ class OfflineBot {
         if (w.ammo <= 0 && reserve <= 0) return -Infinity;
         if (this.skill.smartLoot) {
             // knows its guns: expected damage at this distance, from the gun's real stats
-            let dps = gunDps(def, dist, this.aimErrRad(), !this.plantsBurst);
+            let dps = gunDpsOf(p, def, dist, this.aimErrRad(), !this.plantsBurst);
             if (readyAmmo(p, slot) <= 0) dps *= 0.4; // needs a reload first
             return dps;
         }
@@ -3194,7 +3224,7 @@ class OfflineBot {
     wantsMelee(): boolean {
         const p = this.player;
         const t = this.target;
-        if (p.role !== "last_man" && p.role !== "grenadier") return false;
+        if (!LONE_ROLES.has(p.role) && p.role !== "grenadier") return false;
         if (!t || t.dead || !this.targetVisible || this.retreating) return false;
         const d = v2.distance(p.pos, t.pos);
         if (t.downed) {
@@ -3219,8 +3249,8 @@ class OfflineBot {
     potatoPick(dist: number): number | "melee" | undefined {
         const p = this.player;
         const t = this.target;
-        // (the Lone Survivr never gets swapped)
-        if (!this.game.map.potatoMode || p.role === "last_man" || !t || t.dead || !this.targetVisible) return undefined;
+        // (the Lone Survivr and Lone Nukr never get swapped)
+        if (!this.game.map.potatoMode || LONE_ROLES.has(p.role) || !t || t.dead || !this.targetVisible) return undefined;
         if (this.potatoFor !== t) {
             this.potatoFor = t;
             this.potatoSmart = Math.random() < 0.3 + 0.7 * this.skill.strategy;
@@ -3374,7 +3404,7 @@ class OfflineBot {
             }
             // trouble's coming: top boost right up; otherwise keep it at the level's usual mark
             // (recon and the Lone Survivr live off their speed, which half a bar of adrenaline adds to)
-            const usual = p.role === "recon" || p.role === "last_man" ? Math.max(sk.boostTarget, 65) : sk.boostTarget;
+            const usual = p.role === "recon" || LONE_ROLES.has(p.role) ? Math.max(sk.boostTarget, 65) : sk.boostTarget;
             const goal = this.expectFight() ? Math.max(usual, Math.min(100, sk.boostTarget + 30)) : usual;
             if (goal > 0 && p.boost < goal) {
                 const need = goal - p.boost;
@@ -5734,7 +5764,7 @@ class OfflineBot {
     }
 
     // ------------------------------------------------------------------
-    // Promoted roles: commander, lieutenant, medic, marksman, recon, grenadier, bugler, Lone Survivr
+    // Promoted roles: commander, lieutenant, medic, marksman, recon, grenadier, bugler, Lone Survivr, Lone Nukr
     // ------------------------------------------------------------------
 
     /**
@@ -5804,7 +5834,7 @@ class OfflineBot {
 
         const armed = this.hasUsableGun();
         const order = this.comms.orders.get(p.teamId);
-        if (order && order.from !== p && !order.from.dead && now - order.time < 14 && p.role !== "last_man") {
+        if (order && order.from !== p && !order.from.dead && now - order.time < 14 && !LONE_ROLES.has(p.role)) {
             const human = !order.from.bot;
             const d = v2.distance(p.pos, order.pos);
             const fit = order.type !== "attack" || (armed && p.health > 45);
@@ -5895,10 +5925,12 @@ class OfflineBot {
                 if (s) go(from(s.pos, 20), 3, 57);
                 break;
             }
-            case "last_man": {
-                // two of them left: stick together
+            case "last_man":
+            case "lone_nukr": {
+                // two of them left: stick together (the Nukr behind the one with the armor)
                 const partner = this.comms.teamOf(p.teamId).find((m) => m !== p && !m.dead && !m.downed);
-                if (partner && p.__id > partner.__id) {
+                const follows = partner && (partner.role === p.role ? p.__id > partner.__id : p.role === "lone_nukr");
+                if (partner && follows) {
                     consider({ kind: "position", pos: partner.pos, follow: partner, near: 16, stay: false, score: 52 });
                 }
                 // knocked players nobody is guarding
@@ -5933,7 +5965,7 @@ class OfflineBot {
         const p = this.player;
         const now = this.comms.time;
         this.loneSpotTimer -= dt;
-        if (p.role !== "last_man" || !this.target || this.target.downed || this.retreating) {
+        if (!LONE_ROLES.has(p.role) || !this.target || this.target.downed || this.retreating) {
             this.loneSpot = undefined;
             return;
         }
@@ -6629,19 +6661,21 @@ class OfflineBot {
     }
 
     /**
-     * Grenadier and Lone Survivr: grenades are a main weapon, not an occasional one. Looks at every enemy the
+     * Grenadier, Lone Nukr and Lone Survivr: grenades are a main weapon, not an occasional one. Looks at every enemy the
      * team knows about and throws where it catches the most of them, moving or not.
      */
     throwAtCrowd(): boolean {
         const p = this.player;
         const sk = this.skill;
-        const grenadier = p.role === "grenadier";
+        // (the Lone Nukr is a grenadier with every explosives perk at once)
+        const grenadier = p.role === "grenadier" || p.role === "lone_nukr";
         if (!grenadier && p.role !== "last_man") return false;
         // (pulling a grenade out would cancel a reload or a heal)
         if (p.actionType !== GameConfig.Action.None || this.specialShot || this.meleeMode) return false;
         // the Lone Survivr has a machine gun and no one to cover it: while someone's shooting at it that beats a
         // grenade, so it throws whenever they're all out of sight (behind cover, around the corner) instead
         if (!grenadier && (this.standing > 0 || !this.hasUsableGun())) return false;
+        if (this.nukrShootsFirst()) return false;
         const inv = p.invManager;
         const mirvs = inv.get("mirv");
         const frags = inv.get("frag");
@@ -6707,6 +6741,21 @@ class OfflineBot {
         return true;
     }
 
+    /**
+     * Lone Nukr: someone in view and in range of its loaded explosive gun gets that, right away. Cooking a grenade
+     * takes a second or two of standing in front of them; those are for everyone further off or behind cover.
+     */
+    nukrShootsFirst(): boolean {
+        const p = this.player;
+        const t = this.target;
+        if (p.role !== "lone_nukr" || !t || t.dead || t.downed || !this.targetVisible) return false;
+        const d = v2.distance(p.pos, t.pos);
+        return GUN_SLOTS.some((s) => {
+            const def = gunDef(p.weapons[s].type);
+            return !!def?.toMouseHit && readyAmmo(p, s) > 0 && d < (bulletDef(def)?.distance ?? 0) * 0.9;
+        });
+    }
+
     startThrow(type: string, target: Vec2, cook: number) {
         const p = this.player;
         const d = v2.distance(p.pos, target);
@@ -6733,6 +6782,15 @@ class OfflineBot {
             }
             return;
         }
+        if (this.nukrShootsFirst()) {
+            // they've come into view up close: back to the gun, or get rid of the grenade if it's already lit
+            if (plan.held <= 0) {
+                this.throwPlan = undefined;
+                return;
+            }
+            plan.cook = 0;
+            plan.fromCover = false;
+        }
         // keep fighting with the gun until the throwable is actually in hand
         if (p.curWeapIdx !== slot || p.weapons[slot].type !== plan.type) {
             if (plan.held > 0) {
@@ -6749,12 +6807,15 @@ class OfflineBot {
             return;
         }
         const def = GameObjectDefs.typeToDefSafe(plan.type) as { throwPhysics?: { speed: number } } | undefined;
-        const speed = def?.throwPhysics?.speed ?? 20;
+        // Hyperfragmentation: thrown harder, and the mouse can go further out for full strength (see throwThrowable)
+        const { throwableRangeMult, throwableSpeedMult } = PerkProperties.amped_explosives;
+        const amped = p.hasPerk("amped_explosives");
+        const speed = (def?.throwPhysics?.speed ?? 20) * (amped ? throwableSpeedMult / throwableRangeMult : 1);
         // measured: a throw at full strength (mouse 18 away) lands ~1.65 units per unit of speed/20 * 18
         this.throwLen = math.clamp(
             v2.distance(p.pos, plan.at) / (speed * 0.0825),
             1,
-            GameConfig.player.throwableMaxMouseDist,
+            GameConfig.player.throwableMaxMouseDist * (amped ? throwableRangeMult : 1),
         );
         const aimed = v2.dot(this.aimDir, v2.normalizeSafe(v2.sub(plan.at, p.pos), this.aimDir)) > Math.cos(0.12);
         this.shoot = true;
@@ -8129,7 +8190,9 @@ class OfflineBot {
 
         msg.toMouseDir = v2.copy(this.aimDir);
         // the mouse distance sets how hard throwables are thrown
-        msg.toMouseLen = this.throwLen ?? 20;
+        // explosive rounds (USAS) go off where the mouse is: put it on the target
+        const mouseHit = this.target && gunDef(p.weapons[p.curWeapIdx].type)?.toMouseHit;
+        msg.toMouseLen = this.throwLen ?? (mouseHit ? math.clamp(v2.distance(p.pos, this.target!.pos), 1, 60) : 20);
         // switching weapons or swinging melee cancels heals and revives: don't, unless an enemy is in our face
         const busy = p.actionType === GameConfig.Action.UseItem || p.actionType === GameConfig.Action.Revive;
         const danger = !!this.target && this.targetVisible && v2.distance(p.pos, this.target.pos) < 12;
@@ -8279,6 +8342,8 @@ export class OfflineBotManager {
         // bots now follow and protect it like any other person
         p.bot = false;
         p.isMobile = me.isMobile;
+        // opt-in roles go by the person, not the body
+        p.paramedicRole = me.paramedicRole;
         p.loadout.emotes = [...me.loadout.emotes];
         // the next update sends the whole state of the new player, like starting to spectate does
         client.spectating = undefined;

@@ -15,6 +15,9 @@ export const PerkProperties = {
     steelskin: {
         scale: 0.4,
         damageReduction: 0.45,
+        // against a Lone Nukr's explosions and shrapnel. Set from bot fights: at the full 0.45 the Nukr lost most
+        // 1v1s against a Lone Survivr, at 0 it won nearly all of them
+        nukrBlastReduction: 0.3,
     },
     flak_jacket: {
         scale: 0.1,

@@ -520,6 +520,55 @@ export const RoleDefs: Record<string, RoleDef> = {
             },
         }),
     },
+    // the other half of the last two standing: no Cast Ironskin and no machine gun, but explosives that never run out
+    lone_nukr: {
+        type: "role",
+        announce: true,
+        killFeed: { assign: true },
+        sound: { assign: "last_man_assigned_01" },
+        mapIcon: {
+            alive: "player-lone-nukr.img",
+            dead: "skull-lone-nukr.img",
+        },
+        perks: ["takedown", "flak_jacket", "amped_explosives", "fabricate"],
+        buffedPerks: [
+            "takedown",
+            "flak_jacket",
+            "amped_explosives",
+            "fabricate",
+            "windwalk",
+            "field_medic",
+            "lifeline",
+        ],
+        defaultItems: createDefaultItems({
+            weapons: [
+                { type: "", ammo: 0 },
+                { type: "usas", ammo: 10, fillInv: true },
+                { type: "", ammo: 0 },
+                { type: "mirv", ammo: 8 },
+            ],
+            backpack: "backpack04",
+            helmet: (teamcolor: FactionTeam) =>
+                getTeamHelmet(
+                    {
+                        [FactionTeam.Red]: "helmet04_lone_nukr_red",
+                        [FactionTeam.Blue]: "helmet04_lone_nukr_blue",
+                        [FactionTeam.Green]: "helmet04_lone_nukr_green",
+                        [FactionTeam.Orange]: "helmet04_lone_nukr_orange",
+                    },
+                    teamcolor,
+                ),
+            chest: "chest04",
+            inventory: {
+                mirv: 8,
+                frag: 12,
+                "8xscope": 1,
+                bandage: 10,
+                healthkit: 1,
+                soda: 2,
+            },
+        }),
+    },
     woods_king: {
         type: "role",
         announce: false,

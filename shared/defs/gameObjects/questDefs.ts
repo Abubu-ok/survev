@@ -1066,6 +1066,7 @@ export const QuestDefs: Record<string, QuestDef> = {
                     "grenadier",
                     "bugler",
                     "last_man",
+                    "lone_nukr",
                 ],
             },
         ],
@@ -1103,7 +1104,7 @@ export const QuestDefs: Record<string, QuestDef> = {
         filters: [
             {
                 type: "role",
-                role: ["last_man"],
+                role: ["last_man", "lone_nukr"],
             },
         ],
         mapFilterType: "only_on",
@@ -1128,6 +1129,7 @@ export const QuestDefs: Record<string, QuestDef> = {
                     "grenadier",
                     "bugler",
                     "last_man",
+                    "lone_nukr",
                 ],
             },
         ],

@@ -979,7 +979,7 @@ export class Player extends BaseGameObject {
 
     /** for opt-in roles: did this player turn the role on from the home page */
     wantsRole(role: string): boolean {
-        return role === "paramedic" && this.paramedicRole;
+        return (role === "paramedic" || role === "lone_nukr") && this.paramedicRole;
     }
 
     promoteToRole(role: string) {
@@ -1032,6 +1032,7 @@ export class Player extends BaseGameObject {
                 }
                 break;
             case "last_man":
+            case "lone_nukr":
                 this.health = 100;
                 this.boost = 100;
                 this.giveHaste(GameConfig.HasteType.Windwalk, 5);
@@ -1417,7 +1418,7 @@ export class Player extends BaseGameObject {
     isMobile: boolean;
     /** picked the stronger Lone Survivr on the home page */
     buffedRoles = false;
-    /** "Paramedic Role" on the home page: may be promoted to paramedic */
+    /** "Paramedic + Nukr" on the home page: may be promoted to paramedic or Lone Nukr */
     paramedicRole = false;
 
     bot: boolean;
@@ -2616,7 +2617,12 @@ export class Player extends BaseGameObject {
             }
 
             if (this.hasPerk("steelskin")) {
-                reduceDamage(PerkProperties.steelskin.damageReduction);
+                // a Lone Nukr's explosives get through it better (the Lone Survivr's one weakness)
+                reduceDamage(
+                    params.isExplosion && playerSource?.role === "lone_nukr"
+                        ? PerkProperties.steelskin.nukrBlastReduction
+                        : PerkProperties.steelskin.damageReduction,
+                );
             }
 
             const chest = GameObjectDefs.typeToDefSafe(this.chest) as ChestDef | undefined;
@@ -4322,7 +4328,7 @@ export class Player extends BaseGameObject {
     /** just used in potato mode, swaps oldWeapon with a random weapon of the same type (mosin -> m9) */
     randomWeaponSwap(params: DamageParams): void {
         if (this.dead) return;
-        if (this.role === "last_man") return;
+        if (this.role === "last_man" || this.role === "lone_nukr") return;
         const oldWeapon = params.weaponSourceType || params.gameSourceType;
         if (!oldWeapon) return;
 

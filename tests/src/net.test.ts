@@ -211,6 +211,10 @@ test("Update Msg", () => {
 
     inMsg.delObjIds = Array.from({ length: 300 }, () => util.randomInt(0, 500));
 
+    inMsg.explosions = [false, true, false].map((quake, layer) => {
+        return { pos: randomPos(), type: "explosion_frag", layer, quake };
+    });
+
     // TODO: add more tests for UpdateMsg fields...
 
     stream.serializeMsg(net.MsgType.Update, inMsg);
@@ -252,4 +256,8 @@ test("Update Msg", () => {
     });
 
     expect(outMsg.delObjIds).toStrictEqual(inMsg.delObjIds);
+
+    expect(outMsg.explosions).toStrictEqual(inMsg.explosions.map((e) => {
+        return { ...e, pos: { x: expect.closeTo(e.pos.x, 1), y: expect.closeTo(e.pos.y, 1) } };
+    }));
 });

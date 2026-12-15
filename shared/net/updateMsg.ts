@@ -418,6 +418,7 @@ export class UpdateMsg implements AbstractMsg {
                 s.writeMapPos(explosion.pos);
                 s.writeGameType(explosion.type);
                 s.writeBits(explosion.layer, 2);
+                s.writeBoolean(!!explosion.quake);
                 s.writeAlignToNextByte();
             });
 
@@ -643,6 +644,7 @@ export class UpdateMsg implements AbstractMsg {
                 explosion.pos = s.readMapPos();
                 explosion.type = s.readGameType();
                 explosion.layer = s.readBits(2);
+                explosion.quake = s.readBoolean();
                 s.readAlignToNextByte();
 
                 return explosion;
@@ -765,6 +767,8 @@ export interface Explosion {
     pos: Vec2;
     type: string;
     layer: number;
+    /** set off by a Lone Nukr: shakes the screen much harder */
+    quake?: boolean;
 }
 
 export interface Emote {

@@ -9,7 +9,7 @@ export class JoinMsg implements AbstractMsg {
     bot = false;
     /** home page setting: get the stronger Lone Survivr perks when promoted */
     buffedRoles = false;
-    /** "Paramedic Role" on the home page: may be promoted to paramedic */
+    /** "Paramedic + Nukr" on the home page: may be promoted to paramedic or Lone Nukr */
     paramedicRole = false;
     loadout = {
         outfit: "",

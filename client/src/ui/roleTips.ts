@@ -15,4 +15,6 @@ export const ROLE_TIPS: Record<string, string> = {
     paramedic:
         "Press {carry} next to a downed teammate to pick them up (up to two). Carry them out of the fight, then revive: they get up with 50 health.",
     last_man: "Last two standing on your side: full health, adrenaline and extra perks. Make it count.",
+    lone_nukr:
+        "You're the bombs of your side's last two: your pack refills with explosives every 10 seconds, so never stop throwing. Hunt the enemy's Lone Survivr first, and stay out of open gunfights.",
 };
