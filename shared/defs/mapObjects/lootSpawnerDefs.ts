@@ -227,5 +227,9 @@ export const LootSpawnerDefs: Record<string, LootSpawnerDef> = {
     loot_tier_faction_outfits: {
         type: "loot_spawner",
         loot: [tierLoot("tier_faction_outfits", 1, 1)]
+    },
+    loot_tier_perks: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_perks", 1, 1)]
     }
 };

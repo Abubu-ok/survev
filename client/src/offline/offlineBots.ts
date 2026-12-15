@@ -430,9 +430,14 @@ function gunDef(type: string): GunDef | undefined {
     return def?.type === "gun" ? (def as GunDef) : undefined;
 }
 
+/** Any gun that calls in an airdrop (flare gun, No.2 Mk.5, and their dual versions). */
+function isFlareGun(type: string): boolean {
+    return gunDef(type)?.ammo === "flare";
+}
+
 /** Guns that don't hurt anyone (the bugle, flare guns): never something to fight with. */
 function isUtilityGun(type: string): boolean {
-    return type === "bugle" || type.startsWith("flare_gun");
+    return type === "bugle" || isFlareGun(type);
 }
 
 /** The player whose pings the whole team follows in faction modes. */
@@ -3525,8 +3530,8 @@ class OfflineBot {
                 if (!hasGun) return 100;
                 if (!this.skill.smartLoot) return freeSlot || dual ? 55 : 0;
                 // a flare gun calls in an airdrop, the best loot there is: worth a slot until it's fired
-                if (loot.type.startsWith("flare_gun")) {
-                    if (GUN_SLOTS.some((s) => p.weapons[s].type.startsWith("flare_gun"))) return 0;
+                if (isFlareGun(loot.type)) {
+                    if (GUN_SLOTS.some((s) => isFlareGun(p.weapons[s].type))) return 0;
                     return freeSlot ? 50 : 0;
                 }
                 // knows its guns: launchers and pea-shooters aren't worth a slot
@@ -3554,7 +3559,7 @@ class OfflineBot {
                 const guns = GUN_SLOTS.map((s) => gunDef(p.weapons[s].type)).filter((g) => g?.ammo === loot.type);
                 // a flare for an empty flare gun: another airdrop
                 if (loot.type === "flare") {
-                    const empty = GUN_SLOTS.some((s) => p.weapons[s].type.startsWith("flare_gun") && p.weapons[s].ammo <= 0);
+                    const empty = GUN_SLOTS.some((s) => isFlareGun(p.weapons[s].type) && p.weapons[s].ammo <= 0);
                     return empty && !inv.has("flare") ? 50 : guns.length ? 12 : 3;
                 }
                 if (!guns.length) return 3;
@@ -6863,7 +6868,7 @@ class OfflineBot {
         const fighting = !!this.target && this.targetVisible && v2.distance(p.pos, this.target.pos) < 25;
         for (const slot of GUN_SLOTS) {
             const w = p.weapons[slot];
-            if (w.type.startsWith("flare_gun")) {
+            if (isFlareGun(w.type)) {
                 // loaded, or a flare in the bag to load it with
                 const spare = p.invManager.isValid("flare") ? p.invManager.get("flare") : 0;
                 if (w.ammo <= 0 && spare <= 0) continue;

@@ -7925,8 +7925,20 @@ export const BunkerDefs: Record<string, BuildingDef> = {
                 ori: 1,
             },
             {
+                type: "metal_wall_ext_thicker_19",
+                pos: v2.create(-6.5, 16.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
                 type: "metal_wall_ext_thicker_8",
                 pos: v2.create(-3.5, 8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_19",
+                pos: v2.create(6.5, 16.5),
                 scale: 1,
                 ori: 0,
             },

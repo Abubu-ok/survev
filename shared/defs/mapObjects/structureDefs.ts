@@ -751,6 +751,60 @@ export const StructureDefs: Record<string, StructureDef> = {
             puzzle: "club_02",
         },
     },
+    club_structure_01fx: {
+        type: "structure",
+        category: "club",
+        terrain: {
+            grass: true,
+            beach: false,
+            spawnPriority: 10,
+        },
+        mapObstacleBounds: [],
+        layers: [
+            {
+                type: "club_01fx",
+                pos: v2.create(-3.5, -17.5),
+                ori: 0,
+            },
+            {
+                type: "bathhouse_01",
+                pos: v2.create(0, 0),
+                ori: 0,
+            },
+        ],
+        stairs: [
+            {
+                collision: collider.createAabbExtents(
+                    v2.create(-33, -26),
+                    v2.create(3, 2.55),
+                ),
+                downDir: v2.create(1, 0),
+                noCeilingReveal: true,
+            },
+            {
+                collision: collider.createAabbExtents(
+                    v2.create(23, -28.5),
+                    v2.create(2, 3),
+                ),
+                downDir: v2.create(0, -1),
+            },
+        ],
+        mask: [
+            collider.createAabbExtents(v2.create(-5, 8), v2.create(25, 50)),
+            collider.createAabbExtents(v2.create(23.01, -35.5), v2.create(3, 4)),
+        ],
+        interiorSound: {
+            sound: "club_music_01",
+            soundAlt: "club_music_02",
+            filter: "club",
+            transitionTime: 1,
+            soundAltPlayTime: 90,
+            outsideMaxDist: 10,
+            outsideVolume: 0.25,
+            undergroundVolume: 0.707,
+            puzzle: "club_02",
+        },
+    },
     pillbox_structure_01: {
         type: "structure",
         terrain: { grass: true, beach: false },
@@ -807,6 +861,34 @@ export const StructureDefs: Record<string, StructureDef> = {
             collider.createAabbExtents(v2.create(21, -3), v2.create(20, 16)),
         ],
     },
+    pillbox_structure_01sv: {
+        type: "structure",
+        terrain: { grass: true, beach: false },
+        layers: [
+            {
+                type: "pillbox_01sv",
+                pos: v2.create(0, 0),
+                ori: 0,
+            },
+            {
+                type: "pillbox_bunker_01",
+                pos: v2.create(39.25, 7.75),
+                ori: 1,
+            },
+        ],
+        stairs: [
+            {
+                collision: collider.createAabbExtents(
+                    v2.create(32, -12),
+                    v2.create(3.5, 2),
+                ),
+                downDir: v2.create(1, 0),
+            },
+        ],
+        mask: [
+            collider.createAabbExtents(v2.create(21, -3), v2.create(20, 16)),
+        ],
+    },
     pillbox_structure_02: {
         type: "structure",
         terrain: { grass: true, beach: false },
@@ -817,25 +899,74 @@ export const StructureDefs: Record<string, StructureDef> = {
                 ori: 0,
             },
             {
-                type: "pillbox_bunker_02",
-                pos: v2.create(22.65, -5.8),
+                type: "pillbox_bunker_01",
+                pos: v2.create(-3.90, -40.5),
                 ori: 0,
             },
         ],
         stairs: [
             {
                 collision: collider.createAabbExtents(
-                    v2.create(37.40, -23.25),
-                    v2.create(2.25, 3.5),
+                    v2.create(-23.70, -33),
+                    v2.create(2, 3.5),
                 ),
-                downDir: v2.create(0, 1),
+                downDir: v2.create(0, -1),
+            },
+        ],
+        mask: [
+            collider.createAabbExtents(v2.create(21, -3), v2.create(20, 16)),
+        ],
+    },
+    pillbox_structure_02x: {
+        type: "structure",
+        terrain: { grass: true, beach: false },
+        layers: [
+            {
+                type: "pillbox_02x",
+                pos: v2.create(0, 0),
+                ori: 0,
             },
             {
+                type: "pillbox_bunker_01x",
+                pos: v2.create(-3.90, -40.5),
+                ori: 0,
+            },
+        ],
+        stairs: [
+            {
                 collision: collider.createAabbExtents(
-                    v2.create(-1, 10),
-                    v2.create(3.5, 2),
+                    v2.create(-23.70, -33),
+                    v2.create(2, 3.5),
                 ),
-                downDir: v2.create(1, 0),
+                downDir: v2.create(0, -1),
+            },
+        ],
+        mask: [
+            collider.createAabbExtents(v2.create(21, -3), v2.create(20, 16)),
+        ],
+    },
+    pillbox_structure_02sv: {
+        type: "structure",
+        terrain: { grass: true, beach: false },
+        layers: [
+            {
+                type: "pillbox_02sv",
+                pos: v2.create(0, 0),
+                ori: 0,
+            },
+            {
+                type: "pillbox_bunker_01",
+                pos: v2.create(-3.90, -40.5),
+                ori: 0,
+            },
+        ],
+        stairs: [
+            {
+                collision: collider.createAabbExtents(
+                    v2.create(-23.70, -33),
+                    v2.create(2, 3.5),
+                ),
+                downDir: v2.create(0, -1),
             },
         ],
         mask: [

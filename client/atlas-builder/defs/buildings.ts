@@ -417,7 +417,9 @@ export const BuildingSprites = {
     pillbox: [
         "map/map-building-pillbox-floor.svg",
         "map/map-building-pillbox-floor-02.svg",
+        "map/map-building-pillbox-floor-03.svg", //pillbox_02
         "map/map-building-pillbox-ceiling.svg",
+        "map/map-building-pillbox-ceiling-02.svg", //pillbox_02
         "map/map-bunker-pillbox-chamber-floor-01.svg",
         "map/map-bunker-pillbox-chamber-ceiling-01.svg",
         "map/map-building-pillbox-bunker-floor-01.svg",

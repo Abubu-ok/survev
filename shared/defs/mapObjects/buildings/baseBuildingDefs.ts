@@ -2265,6 +2265,7 @@ function createClub(
     params: {
         backroom_crate?: BuildingChildObjType;
         backroom_vault?: BuildingChildObjType;
+        groundTintDk?: number;
     },
 ): BuildingDef {
     const baseDef: BuildingDef = {
@@ -2393,7 +2394,7 @@ function createClub(
                     v2.create(15, 5),
                     v2.create(20, 30),
                 ),
-                color: 0x733818,
+                color: params.groundTintDk || 0x733818,
                 roughness: 0.05,
                 offsetDist: 0.5,
             },
@@ -9933,7 +9934,10 @@ export function createWarehouse4Desert(
                 ori: 0,
             },
             {
-                type: "crate_01",
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
                 pos: v2.create(18.75, -8.75),
                 scale: 1,
                 ori: 0,
@@ -9941,7 +9945,10 @@ export function createWarehouse4Desert(
                 ignoreMapSpawnReplacement: true,
             },
             {
-                type: "crate_01",
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
                 pos: v2.create(-18.75, -8.75),
                 scale: 1,
                 ori: 0,
@@ -9955,7 +9962,10 @@ export function createWarehouse4Desert(
                 ori: 1,
             },
             {
-                type: "crate_04",
+                type: randomObstacleType({ 
+                    crate_04: 2, 
+                    "": 1,
+                }),
                 pos: v2.create(13.5, -3.5),
                 scale: 1,
                 ori: 1,
@@ -9968,7 +9978,10 @@ export function createWarehouse4Desert(
                 ori: 1,
             },
             {
-                type: "crate_04",
+                type: randomObstacleType({ 
+                    crate_04: 2, 
+                    "": 1,
+                }),
                 pos: v2.create(-13.5, -3.5),
                 scale: 1,
                 ori: 1,
@@ -9983,19 +9996,24 @@ export function createWarehouse4Desert(
                 scale: 1,
                 ori: 0,
                 inheritOri: false,
+                ignoreMapSpawnReplacement: true,
             },
             {
                 type: randomObstacleType({ 
                     crate_08: 15, 
-                    crate_18: 5, 
+                    crate_18: 5,
                 }),
                 pos: v2.create(-10, -9),
                 scale: 1,
                 ori: 0,
                 inheritOri: false,
+                ignoreMapSpawnReplacement: true,
             },
             {
-                type: "crate_01",
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
                 pos: v2.create(1, -9),
                 scale: 1,
                 ori: 0,
@@ -10003,7 +10021,10 @@ export function createWarehouse4Desert(
                 ignoreMapSpawnReplacement: true,
             },
             {
-                type: "crate_01",
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
                 pos: v2.create(4, -4),
                 scale: 1,
                 ori: 0,
@@ -10047,6 +10068,7 @@ export function createWarehouse4Desert(
                 pos: v2.create(-7.5, 9.5),
                 scale: 1,
                 ori: 0,
+                ignoreMapSpawnReplacement: true,
             },
             {
                 type: randomObstacleType({ 
@@ -10058,6 +10080,7 @@ export function createWarehouse4Desert(
                 pos: v2.create(-1, 9.5),
                 scale: 1,
                 ori: 0,
+                ignoreMapSpawnReplacement: true,
             },
             {
                 type: "crate_01",
@@ -10081,7 +10104,7 @@ export function createWarehouse4Desert(
             },
             {
                 type: params.loot_tier_center || "loot_tier_guns",
-                pos: v2.create(-5, 2),
+                pos: v2.create(-4.5, 2),
                 scale: 1,
                 ori: 0,
             },
@@ -10373,6 +10396,11 @@ export const BaseBuildingDefs: Record<string, BuildingDef> = {
         backroom_crate: "crate_22",
         backroom_vault: "club_vault_factions",
     }),
+    club_01fx: createClub({}, {
+        backroom_crate: "crate_22",
+        backroom_vault: "club_vault_factions",
+        groundTintDk: 0x4D4D4D,
+    }),
     club_vault: {
         type: "building",
         map: { display: false, color: 0x665a4e, scale: 1 },
@@ -10470,6 +10498,9 @@ export const BaseBuildingDefs: Record<string, BuildingDef> = {
     club_complex_01: createClubComplex({}, {}),
     club_complex_01f: createClubComplex({ teamId: 2 }, {
         club_structure: "club_structure_01f",
+    }),
+    club_complex_01fx: createClubComplex({ teamId: 2 }, {
+        club_structure: "club_structure_01fx",
     }),
     container_01: createContainer({
         open: false,

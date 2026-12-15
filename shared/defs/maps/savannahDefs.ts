@@ -303,7 +303,12 @@ const mapDef: PartialMapDef = {
                 tree_02: 3,
             },
         ],
-        randomSpawns: [],
+        randomSpawns: [
+            {
+                spawns: ["pillbox_complex_01sv", "pillbox_complex_02sv"],
+                choose: 1,
+            },
+        ],
         spawnReplacements: [
             {
                 tree_01: "tree_01sv",

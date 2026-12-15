@@ -16,6 +16,7 @@ export interface BulletDef {
     flareColor?: number;
     addFlare?: boolean;
     maxFlareScale?: number;
+    airdropType?: string;
     skipCollision?: boolean;
     onHit?: string;
     noDistAdj?: boolean;
@@ -223,16 +224,16 @@ export const BaseDefs: Record<string, BulletDef> = {
     },
     bullet_mk14ebr: {
         type: "bullet",
-        damage: 27,
+        damage: 26.5,
         obstacleDamage: 1,
-        falloff: 0.9,
-        distance: 425,
-        speed: 130,
+        falloff: 0.85,
+        distance: 360,
+        speed: 122,
         variance: 0,
         shrapnel: false,
         tracerColor: "762mm",
-        tracerWidth: 0.1,
-        tracerLength: 0.9,
+        tracerWidth: 0.09,
+        tracerLength: 0.85,
     },
     bullet_garand: {
         type: "bullet",
@@ -635,6 +636,19 @@ export const BaseDefs: Record<string, BulletDef> = {
         tracerWidth: 0.1,
         tracerLength: 0.9,
     },
+    bullet_mg42: {
+        type: "bullet",
+        damage: 10.5,
+        obstacleDamage: 1.5,
+        falloff: 0.85,
+        distance: 185,
+        speed: 118,
+        variance: 0,
+        shrapnel: false,
+        tracerColor: "762mm",
+        tracerWidth: 0.08,
+        tracerLength: 0.8,
+    },
     bullet_pkp: {
         type: "bullet",
         damage: 18,
@@ -731,9 +745,9 @@ export const BaseDefs: Record<string, BulletDef> = {
         type: "bullet",
         damage: 34,
         obstacleDamage: 1,
-        falloff: 0.9,
-        distance: 400,
-        speed: 123,
+        falloff: 0.92,
+        distance: 440,
+        speed: 130,
         variance: 0,
         shrapnel: false,
         tracerColor: "762mm",
@@ -806,6 +820,24 @@ export const BaseDefs: Record<string, BulletDef> = {
         tracerLength: 1.2,
         flareColor: 16733184,
         addFlare: true,
+        maxFlareScale: 2,
+        skipCollision: true,
+    },
+    bullet_flare_no2mk5: {
+        type: "bullet",
+        damage: 0,
+        obstacleDamage: 1,
+        falloff: 10,
+        distance: 16,
+        speed: 4,
+        variance: 0,
+        shrapnel: false,
+        tracerColor: "flare",
+        tracerWidth: 0.3,
+        tracerLength: 1.2,
+        flareColor: 16733184,
+        addFlare: true,
+        airdropType: "airdrop_crate_01",
         maxFlareScale: 2,
         skipCollision: true,
     },
