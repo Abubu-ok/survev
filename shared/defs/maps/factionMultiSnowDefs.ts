@@ -542,7 +542,6 @@ const mapDef: PartialMapDef = {
             { name: "iceaxe", count: 1, weight: 10 },
         ],
         tier_outfits: [
-            { name: "outfitCobaltShell", count: 1, weight: 0.3 },
             { name: "outfitWoodland", count: 1, weight: 0.3 },
             { name: "outfitBlackIce", count: 1, weight: 0.2 },
             { name: "outfitCamo", count: 1, weight: 0.15 },

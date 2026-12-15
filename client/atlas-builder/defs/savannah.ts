@@ -4,6 +4,7 @@ import { BuildingSprites } from "./buildings.ts";
 export const SavannahAtlas: AtlasDef = {
     images: [
         ...BuildingSprites.bunker_cloud,
+        ...BuildingSprites.pillbox,
 
         "map/map-barrel-05.svg",
 

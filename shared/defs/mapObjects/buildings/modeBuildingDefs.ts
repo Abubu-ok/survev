@@ -6008,6 +6008,7 @@ function createPillbox_01(
     params: {
         decoration_01?: BuildingChildObjType;
         skin?: BuildingChildObjType;
+        perk?: BuildingChildObjType;
     },
 ): BuildingDef {
     const baseDef: BuildingDef = {
@@ -6453,6 +6454,12 @@ function createPillbox_01(
                 ori: 0,
             },
             {
+                type: params.perk || "",
+                pos: v2.create(0, 15.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
                 type: params.decoration_01 || "",
                 pos: v2.create(0, 5),
                 scale: 1,
@@ -6892,6 +6899,7 @@ function createPillbox_02(
         decoration_01?: BuildingChildObjType;
         skin?: BuildingChildObjType;
         tableLoot?: BuildingChildObjType;
+        perk?: BuildingChildObjType;
     },
 ): BuildingDef {
     const baseDef: BuildingDef = {
@@ -7592,6 +7600,12 @@ function createPillbox_02(
                 ori: 0,
             },
             {
+                type: params.perk || "",
+                pos: v2.create(0, 15.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
                 type: params.decoration_01 || "",
                 pos: v2.create(0, 5),
                 scale: 1,
@@ -7740,6 +7754,7 @@ function createPillboxComplex_01(
         pillbox?: BuildingChildObjType;
         loot_tier?: BuildingChildObjType;
         decoration_01?: BuildingChildObjType;
+        specialCrate?: BuildingChildObjType;
     },
 ): BuildingDef {
     const baseDef: BuildingDef = {
@@ -7883,7 +7898,7 @@ function createPillboxComplex_01(
                 ori: 0,
             },
             {
-                type: "crate_08",
+                type: params.specialCrate || "crate_08",
                 pos: v2.create(35, 29),
                 scale: 1,
                 ori: 0,
@@ -8010,6 +8025,7 @@ function createPillboxComplex_02(
         pillbox?: BuildingChildObjType;
         loot_tier?: BuildingChildObjType;
         decoration_01?: BuildingChildObjType;
+        specialCrate?: BuildingChildObjType;
     },
 ): BuildingDef {
     const baseDef: BuildingDef = {
@@ -8134,7 +8150,7 @@ function createPillboxComplex_02(
                 ori: 0,
             },
             {
-                type: "crate_08",
+                type: params.specialCrate || "crate_08",
                 pos: v2.create(34, 14),
                 scale: 1,
                 ori: 0,
@@ -18543,7 +18559,9 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
         groundTintDk: 0x404F21,
         pillbox: "pillbox_structure_01"
     }),
-    pillbox_02: createPillbox_02({},{}),
+    pillbox_02: createPillbox_02({},{
+        skin: "loot_tier_faction_outfits"
+    }),
     pillbox_complex_02: createPillboxComplex_02 ({}, {
         groundTintLt: 0x576A33,
         groundTintDk: 0x404F21,
@@ -20198,6 +20216,26 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
         groundTint: 0x7a9e19,
         centralCrate: "crate_21",
         outerCrate: "crate_02sv_lake",
+    }),
+    pillbox_01sv: createPillbox_01({},{
+        perk: "loot_tier_perks",
+    }),
+    pillbox_complex_01sv: createPillboxComplex_01 ({}, {
+        groundTintLt: 0xC1BD2B,
+        groundTintDk: 0xA19E27,
+        pillbox: "pillbox_structure_01sv",
+        tree: randomObstacleType({ tree_01sv: 1, "": 2, }),
+        specialCrate: "crate_21"
+    }),
+    pillbox_02sv: createPillbox_02({},{
+        perk: "loot_tier_perks",
+    }),
+    pillbox_complex_02sv: createPillboxComplex_02 ({}, {
+        groundTintLt: 0xC1BD2B,
+        groundTintDk: 0xA19E27,
+        pillbox: "pillbox_structure_02sv",
+        tree: randomObstacleType({ tree_01sv: 1, "": 2, }),
+        specialCrate: "crate_21"
     }),
 
     // Winter
