@@ -83,12 +83,12 @@ test("Someone left all alone is the Lone Survivr, and three left are nothing yet
     expect(three.reds.map((p) => p.role)).toEqual(["", "", ""]);
 });
 
-test("Lone Nukr kit: four explosives perks, a USAS, full health, and no Ironskin", () => {
+test("Lone Nukr kit: four explosives perks and Windwalk, a USAS, full health, and no Ironskin", () => {
     const { reds } = setup(2);
     const nukr = reds[0];
     nukr.health = 20;
     nukr.promoteToRole("lone_nukr");
-    expect(nukr.perks.map((p) => p.type).sort()).toEqual(["amped_explosives", "fabricate", "flak_jacket", "takedown"]);
+    expect(nukr.perks.map((p) => p.type).sort()).toEqual(["amped_explosives", "fabricate", "flak_jacket", "takedown", "windwalk"]);
     expect(nukr.weapons[GameConfig.WeaponSlot.Secondary].type).toBe("usas");
     expect(nukr.weapons[GameConfig.WeaponSlot.Throwable].type).toBe("mirv");
     expect(nukr.helmet).toBe("helmet04_lone_nukr_red");

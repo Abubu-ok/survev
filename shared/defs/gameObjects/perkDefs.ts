@@ -148,6 +148,12 @@ export const PerkProperties = {
     rare_potato: {
         quality: 1,
     },
+    underpressure: {
+        reloadTimeMult: 0.8,
+        // at this health or below, reloads are faster still
+        lowHealth: 50,
+        lowHealthReloadTimeMult: 0.6,
+    },
     high_velocity: {
         speedMult: 1.4,
         distanceMult: 1.3,
@@ -231,6 +237,20 @@ export const PerkDefs: Record<string, PerkDef> = {
         type: "perk",
         lootImg: {
             sprite: "loot-perk-firepower.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
+    underpressure: {
+        name: "Under Pressure",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-under-pressure.img",
             tint: 0xffffff,
             border: "loot-circle-outer-03.img",
             borderTint: 0xffffff,

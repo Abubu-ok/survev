@@ -184,7 +184,7 @@ export const RoleDefs: Record<string, RoleDef> = {
             alive: "player-captain.img",
             dead: "skull-captain.img",
         },
-        perks: ["assume_leadership", "firepower"],
+        perks: ["assume_leadership", "firepower", "underpressure"],
         defaultItems: createDefaultItems({
             weapons: [
                 { type: "", ammo: 0 },
@@ -216,9 +216,10 @@ export const RoleDefs: Record<string, RoleDef> = {
         announce: true,
         killFeed: { assign: true },
         sound: { assign: "lt_assigned_01" },
-        perks: ["firepower"],
+        perks: ["firepower", "underpressure"],
         buffedPerks: [
             "firepower",
+            "underpressure",
             () =>
                 util.weightedRandom([
                     { type: "bonus_assault", weight: 0.85 },
@@ -530,7 +531,7 @@ export const RoleDefs: Record<string, RoleDef> = {
             alive: "player-lone-nukr.img",
             dead: "skull-lone-nukr.img",
         },
-        perks: ["takedown", "flak_jacket", "amped_explosives", "fabricate"],
+        perks: ["takedown", "flak_jacket", "amped_explosives", "fabricate", "windwalk"],
         buffedPerks: [
             "takedown",
             "flak_jacket",

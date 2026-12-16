@@ -552,6 +552,11 @@ export class WeaponManager {
             action = GameConfig.Action.ReloadAlt;
         }
 
+        if (this.player.hasPerk("underpressure")) {
+            const { reloadTimeMult, lowHealth, lowHealthReloadTimeMult } = PerkProperties.underpressure;
+            duration *= this.player.health <= lowHealth ? lowHealthReloadTimeMult : reloadTimeMult;
+        }
+
         this.player.doAction(this.activeWeapon, action, duration);
     }
 

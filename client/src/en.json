@@ -809,6 +809,8 @@
   "game-assume_leadership-desc": "Half-full adrenaline.</br>Slightly increased size.",
   "game-firepower": "Firepower",
   "game-firepower-desc": "High-capacity magazines.",
+  "game-underpressure": "Under Pressure",
+  "game-underpressure-desc": "Guns reload faster and the speed increases with less health.",
   "game-gotw": "Gift of the Woods",
   "game-gotw-desc": "Restore health over time.</br>Increased size.",
   "game-windwalk": "Windwalk",
