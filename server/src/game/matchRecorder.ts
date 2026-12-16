@@ -1,7 +1,9 @@
+import { GameConfig } from "../../../shared/gameConfig.ts";
 import * as net from "../../../shared/net/net.ts";
 import { ObjectType } from "../../../shared/net/objectSerializeFns.ts";
 import { collider } from "../../../shared/utils/collider.ts";
-import { v2 } from "../../../shared/utils/v2.ts";
+import { v2, type Vec2 } from "../../../shared/utils/v2.ts";
+import type { Client } from "./client.ts";
 import type { Game } from "./game.ts";
 import type { Bullet } from "./objects/bullet.ts";
 import type { Obstacle } from "./objects/obstacle.ts";
@@ -18,10 +20,17 @@ const STREAK = 12;
 const LEAD_IN = 3;
 /** ...and runs on this long after the last */
 const FOLLOW = 2;
+/** how you died: this long before it, and a moment after */
+const DEATH_LEAD_IN = 6;
+const DEATH_FOLLOW = 1.2;
+/** someone gets their board this long after their match ends, so the replay of their death is in it */
+const SEND_DELAY = 1.3;
 /** most players shown in a replay (the ones who come closest to the star) */
 const MAX_IN_REPLAY = 24;
 /** how close someone has to come to the star to be in it */
 const NEAR = 40;
+/** victims further off than that are still in it, up to this far */
+const FAR = 200;
 /** how far around the star's path the scene (map objects, bullets, explosions) reaches */
 const SCENE_PAD = 45;
 /** most bullets / obstacles kept in a replay */
@@ -72,16 +81,60 @@ interface KillRecord {
 
 interface Moment {
     score: number;
-    killerId: number;
+    /** who the replay follows */
+    starId: number;
+    /** someone who has to be in it however far off they were (who killed them) */
+    otherId: number;
     kills: number;
     start: number;
     end: number;
 }
 
+/** A moment cut out of the recording. The map around it is filled in when it's first sent (see addScene). */
+interface Clip {
+    moment: Moment;
+    /** when its first frame was */
+    t0: number;
+    data: Omit<net.Highlight, "kind">;
+    min: Vec2;
+    max: Vec2;
+    /** roofs that were gone by then */
+    deadRoofs: Set<number>;
+    hasScene: boolean;
+}
+
+/** The best or last moment of one kind: still recording its last seconds (pending), then cut. */
+interface Slot {
+    pending?: Moment;
+    clip?: Clip;
+}
+
+/** What's counted for the stats board besides what players keep themselves. */
+interface Tally {
+    weapons: Map<string, number>;
+    longestKill: number;
+    killedWith: string;
+}
+
+/** Every name a replay refers to goes in one table: returns the index of `name` in it, adding it if it's new. */
+function stringTable(strings: string[]) {
+    const index = new Map(strings.map((s, i) => [s, i]));
+    return (name: string) => {
+        if (!name) return -1;
+        let i = index.get(name);
+        if (i === undefined) {
+            i = strings.length;
+            strings.push(name);
+            index.set(name, i);
+        }
+        return i;
+    };
+}
+
 /**
  * Keeps the last few seconds of where everyone was, who fired and who killed whom, to make the end-of-match stats
- * board and a short replay of the best moment: the match's biggest multi-kill (several kills by one player within
- * a few seconds; a tie goes to the later one).
+ * board and short replays: the match's biggest multi-kill (several kills by one player within a few seconds; a tie
+ * goes to the later one), and for each person their own biggest one and how they died.
  */
 export class MatchRecorder {
     time = 0;
@@ -92,14 +145,17 @@ export class MatchRecorder {
     swungSince = new Set<number>();
     bullets: BulletRecord[] = [];
     explosions: ExplosionRecord[] = [];
-    /** obstacle id -> when it was destroyed (recently) */
+    /** obstacle id -> when it was destroyed */
     obstacleDeaths = new Map<number, number>();
     /** player id -> outfit, as last seen */
     outfits = new Map<number, string>();
-    best?: Moment;
-    /** the best moment so far, still recording its last couple of seconds */
-    pending?: Moment;
-    highlight?: net.Highlight;
+    /** the match's best moment */
+    best: Slot = {};
+    /** each person's own best moment and last death (by connection: it stays theirs if they take over a bot) */
+    mine = new Map<Client, { best: Slot; death: Slot }>();
+    tallies = new Map<number, Tally>();
+    /** boards to send once their time comes */
+    outbox: Array<{ at: number; clients: Client[] }> = [];
     sentFinal = false;
     /** when to send everyone the final board (a moment after the match ends, so the last kill's replay has an end) */
     finalAt?: number;
@@ -113,7 +169,10 @@ export class MatchRecorder {
             this.ticker += FRAME_DT;
             this.sample();
         }
-        if (this.pending && this.time >= this.pending.end) this.capture();
+        this.cutDue(this.time);
+        while (this.outbox.length && this.outbox[0].at <= this.time) {
+            for (const c of this.outbox.shift()!.clients) this.send(c, false);
+        }
         if (this.finalAt !== undefined && this.time >= this.finalAt) this.sendFinal();
     }
 
@@ -165,9 +224,6 @@ export class MatchRecorder {
         while (this.frames.length && this.frames[0].t < old) this.frames.shift();
         while (this.bullets.length && this.bullets[0].t1 < old) this.bullets.shift();
         while (this.explosions.length && this.explosions[0].t < old) this.explosions.shift();
-        if (this.obstacleDeaths.size > 256) {
-            for (const [id, t] of this.obstacleDeaths) if (t < old) this.obstacleDeaths.delete(id);
-        }
     }
 
     /** A bullet stopped (hit something or ran its course): its whole flight goes in the record. */
@@ -201,7 +257,24 @@ export class MatchRecorder {
         this.swungSince.add(p.__id);
     }
 
-    onKill(killer: Player | undefined, victim: Player) {
+    tally(id: number): Tally {
+        let t = this.tallies.get(id);
+        if (!t) this.tallies.set(id, t = { weapons: new Map(), longestKill: 0, killedWith: "" });
+        return t;
+    }
+
+    /** the real person at the other end, if there is one (not a bot) */
+    personOf(p: Player): Client | undefined {
+        return p.client && !(p.client.socket instanceof NoOpSocket) ? p.client : undefined;
+    }
+
+    slotsOf(client: Client) {
+        let s = this.mine.get(client);
+        if (!s) this.mine.set(client, s = { best: {}, death: {} });
+        return s;
+    }
+
+    onKill(killer: Player | undefined, victim: Player, weapon = "", damageType?: number) {
         const own = !!killer && killer !== victim && killer.teamId !== victim.teamId;
         this.kills.push({
             t: this.time,
@@ -211,35 +284,78 @@ export class MatchRecorder {
             y: victim.pos.y,
         });
         while (this.kills.length && this.kills[0].t < this.time - KEEP - STREAK) this.kills.shift();
+
+        this.tally(victim.__id).killedWith = weapon;
+        const dead = this.personOf(victim);
+        if (dead) {
+            this.slotsOf(dead).death.pending = {
+                score: 0,
+                starId: victim.__id,
+                otherId: killer && killer !== victim ? killer.__id : 0,
+                kills: 0,
+                start: this.time - DEATH_LEAD_IN,
+                end: this.time + DEATH_FOLLOW,
+            };
+        }
         if (!own) return;
+
+        const t = this.tally(killer!.__id);
+        if (weapon) t.weapons.set(weapon, (t.weapons.get(weapon) ?? 0) + 1);
+        // (bleeding out counts as a kill too, but by then the killer may be anywhere)
+        if (weapon && damageType === GameConfig.DamageType.Player) {
+            t.longestKill = Math.max(t.longestKill, v2.distance(killer!.pos, victim.pos));
+        }
 
         const streak = this.kills.filter((k) => k.killerId === killer!.__id && k.t > this.time - STREAK);
         // more kills is better; at equal kills, faster is better
         const span = this.time - streak[0].t;
-        const score = streak.length * 100 - span;
-        const top = Math.max(this.best?.score ?? -Infinity, this.pending?.score ?? -Infinity);
-        if (score <= top) return;
-        this.pending = {
-            score,
-            killerId: killer!.__id,
+        const moment: Moment = {
+            score: streak.length * 100 - span,
+            starId: killer!.__id,
+            otherId: 0,
             kills: streak.length,
             start: Math.max(streak[0].t - LEAD_IN, this.time - KEEP + 0.5),
             end: this.time + FOLLOW,
         };
+        const consider = (slot: Slot) => {
+            const top = Math.max(slot.clip?.moment.score ?? -Infinity, slot.pending?.score ?? -Infinity);
+            if (moment.score > top) slot.pending = moment;
+        };
+        consider(this.best);
+        const person = this.personOf(killer!);
+        if (person) consider(this.slotsOf(person).best);
     }
 
-    /** Cuts the replay of the pending moment out of what's been recorded. */
-    capture() {
-        const m = this.pending;
-        this.pending = undefined;
-        if (!m) return;
+    /** Cuts the replays of moments that were over by `time`. */
+    cutDue(time: number) {
+        const cut = (slot: Slot) => {
+            const m = slot.pending;
+            if (!m || m.end > time) return;
+            slot.pending = undefined;
+            // (somebody's best moment is often the match's too: one clip does for both)
+            slot.clip = this.best.clip?.moment === m ? this.best.clip : this.cut(m) ?? slot.clip;
+        };
+        cut(this.best);
+        for (const [client, s] of this.mine) {
+            if (client.socket.closed()) {
+                this.mine.delete(client);
+                continue;
+            }
+            cut(s.best);
+            cut(s.death);
+        }
+    }
+
+    /** Cuts a moment out of what's been recorded. */
+    cut(m: Moment): Clip | undefined {
         const frames = this.frames.filter((f) => f.t >= m.start && f.t <= m.end);
-        if (!frames.length) return;
+        if (!frames.length) return undefined;
 
         // who's in it: the star, and whoever came closest to them
-        const closest = new Map<number, number>([[m.killerId, 0]]);
+        const closest = new Map<number, number>([[m.starId, 0]]);
+        if (m.otherId) closest.set(m.otherId, 0);
         for (const f of frames) {
-            const i = f.ids.indexOf(m.killerId);
+            const i = f.ids.indexOf(m.starId);
             if (i < 0) continue;
             const star = v2.create(f.xs[i], f.ys[i]);
             for (let j = 0; j < f.ids.length; j++) {
@@ -249,40 +365,37 @@ export class MatchRecorder {
                 if (was === undefined || d < was) closest.set(f.ids[j], d);
             }
         }
+        // their victims too, however far off (a sniper's), as long as it's within reach of one scene
+        for (const k of this.kills) {
+            if (k.killerId !== m.starId || k.t < m.start || k.t > m.end || closest.has(k.victimId)) continue;
+            const f = frames.findLast((f) => f.t <= k.t && f.ids.includes(m.starId));
+            if (!f) continue;
+            const i = f.ids.indexOf(m.starId);
+            if (v2.distance(v2.create(f.xs[i], f.ys[i]), k) < FAR) closest.set(k.victimId, 0);
+        }
         const ids = [...closest.entries()].sort((a, b) => a[1] - b[1]).slice(0, MAX_IN_REPLAY).map(([id]) => id);
         const index = new Map(ids.map((id, i) => [id, i]));
 
-        // every name the replay refers to goes in one table; gear first so it fits the per-frame bytes
         const strings: string[] = [];
-        const stringIdx = new Map<string, number>();
-        const str = (name: string) => {
-            if (!name) return -1;
-            let i = stringIdx.get(name);
-            if (i === undefined) {
-                i = strings.length;
-                strings.push(name);
-                stringIdx.set(name, i);
-            }
-            return i;
-        };
+        const str = stringTable(strings);
         const outfits = ids.map((id) => Math.max(str(this.outfits.get(id) ?? "outfitBase"), 0));
 
         // the star's path (and where people fell), to frame the scene around
         let min = v2.create(Infinity, Infinity);
         let max = v2.create(-Infinity, -Infinity);
         let layer = -1;
-        const firstKill = this.kills.find((k) => k.t >= m.start && k.killerId === m.killerId);
+        // the layer the star was on at their first kill (or when they died) is the one the scene shows
+        const layerAt = this.kills.find((k) => k.t >= m.start && k.killerId === m.starId && m.kills)?.t ?? m.end;
         const out: net.HighlightEntry[][] = frames.map((f) => {
             const list: net.HighlightEntry[] = [];
             for (let j = 0; j < f.ids.length; j++) {
                 const idx = index.get(f.ids[j]);
                 if (idx === undefined) continue;
                 const flags = f.flags[j];
-                if (f.ids[j] === m.killerId) {
+                if (f.ids[j] === m.starId) {
                     min = v2.minElems(min, v2.create(f.xs[j], f.ys[j]));
                     max = v2.maxElems(max, v2.create(f.xs[j], f.ys[j]));
-                    // the layer the star was on at their first kill is the one the scene shows
-                    if (layer < 0 || (firstKill && f.t <= firstKill.t)) layer = flags & 8 ? 1 : 0;
+                    if (layer < 0 || f.t <= layerAt) layer = flags & 8 ? 1 : 0;
                 }
                 list.push({
                     idx,
@@ -310,6 +423,17 @@ export class MatchRecorder {
             events.push({ frame, killer: index.get(k.killerId) ?? -1, victim, x: k.x, y: k.y });
             min = v2.minElems(min, v2.create(k.x, k.y));
             max = v2.maxElems(max, v2.create(k.x, k.y));
+        }
+        // whoever killed them: the scene reaches to where they shot from
+        if (m.otherId) {
+            const f = frames.findLast((f) => f.ids.includes(m.otherId));
+            if (f) {
+                const at = v2.create(f.xs[f.ids.indexOf(m.otherId)], f.ys[f.ids.indexOf(m.otherId)]);
+                if (v2.distance(at, v2.mul(v2.add(min, max), 0.5)) < FAR) {
+                    min = v2.minElems(min, at);
+                    max = v2.maxElems(max, at);
+                }
+            }
         }
         if (!Number.isFinite(min.x)) {
             min = v2.create(0, 0);
@@ -349,86 +473,115 @@ export class MatchRecorder {
             explosions.push({ t: e.t - t0, x: e.x, y: e.y, type: str(e.type) });
         }
 
-        // the map around it, as it was: what got destroyed during it goes at the moment it did
-        const obstacles: net.HighlightObstacle[] = [];
-        const buildings: net.HighlightBuilding[] = [];
-        const objs = this.game.grid.intersectCollider(collider.createAabb(min, max));
-        for (const o of objs) {
-            if (o.__type === ObjectType.Obstacle) {
-                if (o.layer !== layer || obstacles.length >= MAX_OBSTACLES) continue;
-                let deadAt = Infinity;
-                if (o.dead) {
-                    const at = this.obstacleDeaths.get(o.__id);
-                    // destroyed during the replay: then; before it: from the start
-                    deadAt = at !== undefined && at >= t0 ? at - t0 : 0;
-                }
-                obstacles.push({ type: str(o.type), x: o.pos.x, y: o.pos.y, ori: o.ori, scale: o.scale, deadAt });
-            } else if (o.__type === ObjectType.Building) {
-                if (o.layer !== layer) continue;
-                buildings.push({ type: str(o.type), x: o.pos.x, y: o.pos.y, ori: o.ori, ceilingDead: o.ceilingDead });
-            }
-        }
         const gas = this.game.gas;
-
-        this.best = m;
-        this.highlight = {
-            killerId: m.killerId,
-            kills: m.kills,
-            frameDt: FRAME_DT,
-            ids,
-            strings,
-            outfits,
-            frames: out,
-            props,
-            events,
-            bullets,
-            explosions,
-            layer,
-            obstacles,
-            buildings,
-            gas: { x: gas.currentPos.x, y: gas.currentPos.y, rad: gas.currentRad },
+        return {
+            moment: m,
+            t0,
+            data: {
+                starId: m.starId,
+                kills: m.kills,
+                frameDt: FRAME_DT,
+                ids,
+                strings,
+                outfits,
+                frames: out,
+                props,
+                events,
+                bullets,
+                explosions,
+                layer,
+                obstacles: [],
+                buildings: [],
+                gas: { x: gas.currentPos.x, y: gas.currentPos.y, rad: gas.currentRad },
+            },
+            min,
+            max,
+            deadRoofs: new Set(this.game.map.buildings.filter((b) => b.ceilingDead).map((b) => b.__id)),
+            hasScene: false,
         };
     }
 
-    makeMsg(final: boolean): net.MatchSummaryMsg {
-        // a moment still recording its last seconds: cut it now with what we have
-        if (final && this.pending) {
-            this.pending.end = this.time;
-            this.capture();
+    /**
+     * Adds the map around a clip, as it was then: what got destroyed during it goes at the moment it did, what was
+     * destroyed later is still standing. Done when a clip is sent, as most never are (a better one comes along).
+     */
+    addScene(clip: Clip) {
+        if (clip.hasScene) return;
+        clip.hasScene = true;
+        const { data, moment, t0, min, max } = clip;
+        const str = stringTable(data.strings);
+        const objs = this.game.grid.intersectCollider(collider.createAabb(min, max));
+        for (const o of objs) {
+            if (o.__type === ObjectType.Obstacle) {
+                if (o.layer !== data.layer || data.obstacles.length >= MAX_OBSTACLES) continue;
+                let deadAt = Infinity;
+                if (o.dead) {
+                    const at = this.obstacleDeaths.get(o.__id) ?? 0;
+                    if (at <= moment.end) deadAt = Math.max(at - t0, 0);
+                }
+                data.obstacles.push({ type: str(o.type), x: o.pos.x, y: o.pos.y, ori: o.ori, scale: o.scale, deadAt });
+            } else if (o.__type === ObjectType.Building) {
+                if (o.layer !== data.layer) continue;
+                const ceilingDead = clip.deadRoofs.has(o.__id);
+                data.buildings.push({ type: str(o.type), x: o.pos.x, y: o.pos.y, ori: o.ori, ceilingDead });
+            }
         }
+    }
+
+    /** The board, and the replays for `client` (without one: just the match's best). */
+    makeMsg(final: boolean, client?: Client): net.MatchSummaryMsg {
+        // moments still recording their last seconds: cut them now with what we have
+        if (final) this.cutDue(Infinity);
         const msg = new net.MatchSummaryMsg();
         msg.final = final;
-        msg.players = this.game.playerBarn.players.map((p) => ({
-            id: p.__id,
-            name: p.name,
-            teamId: p.teamId,
-            groupId: p.groupId,
-            kills: p.kills,
-            damage: p.damageDealt,
-            timeAlive: p.timeAlive,
-            dead: p.dead,
-        }));
-        msg.highlight = this.highlight;
+        msg.winningTeamId = this.game.winningTeamId || 0;
+        msg.players = this.game.playerBarn.players.map((p) => {
+            const t = this.tallies.get(p.__id);
+            return {
+                id: p.__id,
+                name: p.name,
+                teamId: p.teamId,
+                groupId: p.groupId,
+                kills: p.kills,
+                damage: p.damageDealt,
+                damageTaken: p.damageTaken,
+                timeAlive: p.timeAlive,
+                dead: p.dead,
+                killedBy: p.dead && p.killedBy && p.killedBy !== p ? p.killedBy.__id : 0,
+                killedWith: p.dead ? t?.killedWith ?? "" : "",
+                topWeapon: [...t?.weapons ?? []].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "",
+                longestKill: t?.longestKill ?? 0,
+            };
+        });
+        const add = (clip: Clip | undefined, kind: net.HighlightKind) => {
+            if (!clip) return;
+            this.addScene(clip);
+            msg.clips.push({ ...clip.data, kind });
+        };
+        const own = client && this.mine.get(client);
+        add(this.best.clip, net.HighlightKind.Match);
+        if (own?.best.clip !== this.best.clip) add(own?.best.clip, net.HighlightKind.Mine);
+        add(own?.death.clip, net.HighlightKind.Death);
         return msg;
     }
 
-    /** Sends the board (and replay) to one player and whoever is spectating them. */
+    /** Sends the board (and replays) to one player and whoever is spectating them, in a moment. */
     sendTo(player: Player) {
-        const clients = [player.client, ...player.spectators];
-        if (clients.every((c) => c.socket instanceof NoOpSocket)) return;
-        // (the final board goes to everyone a moment after the match ends, see matchEnded)
-        const data = this.serialize(this.makeMsg(false));
-        for (const c of clients) if (!(c.socket instanceof NoOpSocket)) c.sendData(data);
+        const clients = [player.client, ...player.spectators].filter((c) => !(c.socket instanceof NoOpSocket));
+        if (clients.length) this.outbox.push({ at: this.time + SEND_DELAY, clients });
+    }
+
+    send(client: Client, final: boolean) {
+        if (client.socket.closed()) return;
+        client.sendData(this.serialize(this.makeMsg(final, client)));
     }
 
     /** The match is over: the full board to everyone still connected. */
     sendFinal() {
         if (this.sentFinal) return;
         this.sentFinal = true;
-        const people = this.game.clientBarn.clients.filter((c) => !(c.socket instanceof NoOpSocket) && !c.socket.closed());
-        if (!people.length) return;
-        const data = this.serialize(this.makeMsg(true));
-        for (const c of people) c.sendData(data);
+        this.outbox.length = 0;
+        for (const c of this.game.clientBarn.clients) if (!(c.socket instanceof NoOpSocket)) this.send(c, true);
     }
 
     serialize(msg: net.MatchSummaryMsg) {

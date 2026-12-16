@@ -9,7 +9,7 @@ import type { BuildingDef, FloorImage } from "../../../shared/defs/mapObjects/bu
 import type { ObstacleDef } from "../../../shared/defs/mapObjects/obstacles/obstacleDefs.ts";
 import { GameObjectDefs, MapObjectDefs } from "../../../shared/defs/register.ts";
 import { FactionTeam, GameConfig } from "../../../shared/gameConfig.ts";
-import type { Highlight, HighlightEntry, SummaryPlayer } from "../../../shared/net/net.ts";
+import { type Highlight, type HighlightEntry, HighlightKind, type SummaryPlayer } from "../../../shared/net/net.ts";
 import { type AABB, coldet } from "../../../shared/utils/coldet.ts";
 import { collider } from "../../../shared/utils/collider.ts";
 import { math } from "../../../shared/utils/math.ts";
@@ -34,6 +34,9 @@ import soundDefs from "../soundDefs.ts";
 const PPU = 16;
 /** world units across the view, close (like the game at 1x) and wide */
 export const VIEW_CLOSE = 70;
+/** the size everything is laid out for (the picture itself is drawn with more pixels) */
+const WIDTH = 960;
+const HEIGHT = 540;
 export const VIEW_WIDE = 130;
 
 const tex = (name?: string) =>
@@ -140,10 +143,13 @@ class ReplayAudio {
     }
 
     stopCapture() {
-        if (this.recording) this.out.disconnect(this.recording);
+        if (!this.recording || this.destroyed) return;
+        this.out.disconnect(this.recording);
     }
 
+    destroyed = false;
     destroy() {
+        this.destroyed = true;
         this.out.disconnect();
     }
 }
@@ -410,8 +416,10 @@ export class ReplayView {
     ) {
         this.renderer = PIXI.autoDetectRenderer({
             view: canvas,
-            width: canvas.width,
-            height: canvas.height,
+            width: WIDTH,
+            height: HEIGHT,
+            // drawn sharper than its layout size, for full screen and saved clips
+            resolution: 4 / 3,
             antialias: true,
             backgroundColor: 0x000000,
             // so the canvas can be recorded into a video file
@@ -424,7 +432,7 @@ export class ReplayView {
         }
         this.stage.addChild(this.world, this.hud);
         this.world.sortableChildren = true;
-        this.starIdx = h.ids.indexOf(h.killerId);
+        this.starIdx = h.ids.indexOf(h.starId);
         this.teams = h.ids.map((id) => byId.get(id)?.teamId ?? 0);
         this.tracerTints = util.mergeDeep({}, GameConfig.tracerColors, map?.getMapDef().biome.tracerColors ?? {});
         this.bulletStart = h.bullets.map((b) => v2.create(b.x0, b.y0));
@@ -553,11 +561,22 @@ export class ReplayView {
             this.players.push(p);
             const info = this.byId.get(h.ids[i]);
             const star = i === this.starIdx;
+            // how you died: whoever got you, in red
+            const killer = h.kind === HighlightKind.Death
+                && h.events.some((e) => e.victim === this.starIdx && e.killer === i);
             const name = new PIXI.Text(info?.name ?? "", {
                 fontFamily: "Arial",
                 fontSize: star ? 15 : 13,
                 fontWeight: "bold",
-                fill: star ? 0xffd400 : h.ids[i] === this.localId ? 0x9fe39f : info ? this.teamColor(info) : 0xffffff,
+                fill: star
+                    ? 0xffd400
+                    : killer
+                    ? 0xff5a4a
+                    : h.ids[i] === this.localId
+                    ? 0x9fe39f
+                    : info
+                    ? this.teamColor(info)
+                    : 0xffffff,
                 stroke: 0x000000,
                 strokeThickness: 3,
             });
@@ -580,7 +599,7 @@ export class ReplayView {
     }
 
     buildHud() {
-        const w = this.canvas.width;
+        const w = WIDTH;
         // "● REPLAY" in the corner, like a recording
         const label = new PIXI.Text("REPLAY", {
             fontFamily: "Arial",
@@ -632,8 +651,8 @@ export class ReplayView {
     /** Draws the replay as it was `t` seconds in. */
     render(t: number) {
         const h = this.h;
-        const W = this.canvas.width;
-        const H = this.canvas.height;
+        const W = WIDTH;
+        const H = HEIGHT;
         const jumped = Math.abs(t - this.lastT) > 0.5 || t < this.lastT;
         const realDt = jumped ? 1 : Math.max(t - this.lastT, 0);
         this.lastT = t;
@@ -886,7 +905,7 @@ export class ReplayView {
 
     overviewWidth(): number {
         const b = this.bounds();
-        const aspect = this.canvas.width / this.canvas.height;
+        const aspect = WIDTH / HEIGHT;
         return Math.max(b.max.x - b.min.x, (b.max.y - b.min.y) * aspect, VIEW_CLOSE) + 20;
     }
 
@@ -906,6 +925,12 @@ export class ReplayView {
         for (const ev of this.h.events) {
             min = v2.minElems(min, v2.create(ev.x, ev.y));
             max = v2.maxElems(max, v2.create(ev.x, ev.y));
+            // (and where they were shot from)
+            const from = ev.killer >= 0 ? this.h.frames[ev.frame]?.find((e) => e.idx === ev.killer) : undefined;
+            if (from) {
+                min = v2.minElems(min, v2.create(from.x, from.y));
+                max = v2.maxElems(max, v2.create(from.x, from.y));
+            }
         }
         if (!Number.isFinite(min.x)) min = max = v2.create(this.h.gas.x, this.h.gas.y);
         this._bounds = { min, max };
@@ -977,8 +1002,8 @@ export class ReplayView {
 
     drawHud(t: number, fi: number) {
         const h = this.h;
-        const W = this.canvas.width;
-        const H = this.canvas.height;
+        const W = WIDTH;
+        const H = HEIGHT;
         // recording light: blinks
         this.recDot.alpha = Math.floor(performance.now() / 600) % 2 ? 0.35 : 1;
 
@@ -1005,7 +1030,7 @@ export class ReplayView {
         g.beginFill(0x000000, 0.45).drawRoundedRect(x - 3, y - 3, barW + 6, 18, 4).endFill();
         const color = star.downed ? 0xff3b3b : hp > 0.25 ? 0xffffff : hp > 0.15 ? 0xff8a8a : 0xff3b3b;
         g.beginFill(color).drawRect(x, y, barW * hp, 12).endFill();
-        const name = this.byId.get(h.killerId)?.name ?? "";
+        const name = this.byId.get(h.starId)?.name ?? "";
         const weapon = defOf<{ name?: string }>(h.strings[star.weapon])?.name ?? "";
         this.starText.text = weapon ? `${name}  ·  ${weapon}` : name;
         this.starText.position.set(W / 2, y - 6);

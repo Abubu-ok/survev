@@ -1,15 +1,26 @@
-import type { Highlight, MatchSummaryMsg, SummaryPlayer } from "../../../shared/net/net.ts";
+import { GameObjectDefs } from "../../../shared/defs/register.ts";
+import { type Highlight, HighlightKind, type MatchSummaryMsg, type SummaryPlayer } from "../../../shared/net/net.ts";
 import type { AudioManager } from "../audioManager.ts";
 import type { Map } from "../map.ts";
 import { ReplayView, VIEW_CLOSE } from "./replayView.ts";
 
 /**
- * End-of-match stats board (every player's kills, damage and time alive) and a replay of the match's best moment,
- * drawn like the game and played like a video (see ReplayView). A button on the end screen opens it; it fills in
- * further when the final results arrive.
+ * End-of-match stats board (team totals, awards, and every player's numbers) and replays of the match's best moment,
+ * our own best moment and how we died, drawn like the game and played like a video (see ReplayView). A button on the
+ * end screen opens it; it fills in further when the final results arrive.
  */
 
 const FACTION_COLORS: Record<number, string> = { 1: "#d33b3b", 2: "#3b6fd3", 3: "#3bb34a", 4: "#e08a2c" };
+const FACTION_NAMES: Record<number, string> = { 1: "Red", 2: "Blue", 3: "Green", 4: "Orange" };
+
+const CLIP_LABELS: Record<HighlightKind, string> = {
+    [HighlightKind.Match]: "🏆 Best of the match",
+    [HighlightKind.Mine]: "⭐ Your best",
+    [HighlightKind.Death]: "☠ How you died",
+};
+
+type SortKey = "kills" | "damage" | "damageTaken" | "timeAlive" | "longestKill";
+type Filter = "all" | "team" | "squad" | number;
 
 const STYLE = `
 #ms-btn{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1000;padding:7px 16px;border-radius:6px;
@@ -17,7 +28,7 @@ const STYLE = `
  box-shadow:0 2px 6px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);user-select:none}
 #ms-btn:hover{background:#388e3c}
 #ms-overlay{position:fixed;inset:0;z-index:1001;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center}
-#ms-panel{background:#1d2127;color:#eee;border-radius:10px;width:min(940px,96vw);max-height:94vh;display:flex;flex-direction:column;
+#ms-panel{background:#1d2127;color:#eee;border-radius:10px;width:min(1040px,96vw);max-height:94vh;display:flex;flex-direction:column;
  font:14px Roboto Condensed,Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.6);overflow:hidden;outline:none}
 #ms-head{display:flex;align-items:center;gap:6px;padding:10px 12px;background:#14171b}
 #ms-head .ms-tab{padding:6px 12px;border-radius:5px;cursor:pointer;background:#2a2f36;font-weight:bold}
@@ -25,15 +36,30 @@ const STYLE = `
 #ms-head .ms-note{margin-left:auto;opacity:.65;font-size:12px}
 #ms-close{cursor:pointer;font-size:20px;padding:0 6px;opacity:.8}
 #ms-body{overflow:auto;padding:8px 12px 12px}
+#ms-teams,#ms-awards{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+#ms-teams>div{flex:1 1 150px;background:#262b32;border-radius:6px;padding:6px 10px;cursor:pointer;border:1px solid transparent;border-left:4px solid var(--c)}
+#ms-teams>div:hover{background:#2d333b}
+#ms-teams>div.on{border-color:var(--c)}
+#ms-teams b{font-size:15px}#ms-teams .ms-won{float:right;font-size:12px;color:#ffd400;font-weight:bold}
+#ms-teams .ms-sub,#ms-awards .ms-sub{font-size:12px;opacity:.75;margin-top:2px}
+#ms-awards>div{flex:1 1 150px;background:#22262c;border-radius:6px;padding:5px 10px;min-width:0}
+#ms-awards b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ms-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.ms-chip{cursor:pointer;background:#2a2f36;border-radius:5px;padding:4px 10px;font-weight:bold;user-select:none;white-space:nowrap}
+.ms-chip:hover{background:#363c45}.ms-chip.on{background:#2e7d32}
+#ms-you{margin-left:auto;cursor:pointer;font-size:13px;opacity:.9}#ms-you:hover{text-decoration:underline}
 #ms-table{width:100%;border-collapse:collapse}
 #ms-table th{position:sticky;top:0;background:#1d2127;text-align:left;font-size:12px;opacity:.7;padding:4px 6px;cursor:pointer}
 #ms-table td{padding:4px 6px;border-top:1px solid #2a2f36;white-space:nowrap}
 #ms-table td.ms-num{text-align:right}#ms-table th.ms-num{text-align:right}
 #ms-table tr.ms-me td{background:#2b3a2c}
-#ms-table tr.ms-dead td.ms-name{opacity:.6}
+#ms-table tr.ms-dead td.ms-name{color:#9aa0a8}
 .ms-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+#ms-clips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 #ms-replay{display:flex;flex-direction:column;align-items:stretch;gap:6px}
-#ms-canvas{width:100%;max-height:calc(94vh - 170px);object-fit:contain;aspect-ratio:16/9;border-radius:6px;background:#000;display:block}
+#ms-replay:fullscreen{background:#111;padding:8px 14px;justify-content:center}
+#ms-replay:fullscreen #ms-canvas{max-height:calc(100vh - 150px)}
+#ms-canvas{width:100%;max-height:calc(94vh - 222px);object-fit:contain;aspect-ratio:16/9;border-radius:6px;background:#000;display:block}
 #ms-ctrl{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 #ms-ctrl .ms-b{cursor:pointer;background:#2a2f36;border-radius:5px;padding:4px 8px;font-weight:bold;user-select:none;min-width:18px;text-align:center;white-space:nowrap}
 #ms-ctrl .ms-b:hover{background:#363c45}
@@ -65,12 +91,20 @@ function esc(s: string): string {
     return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
+function weaponName(type: string | undefined): string {
+    const def = type ? GameObjectDefs.typeToDefSafe(type) as { name?: string } | undefined : undefined;
+    return def?.name ?? "";
+}
+
 export class MatchSummaryUi {
     msg?: MatchSummaryMsg;
     localId = 0;
     map?: Map;
     tab: "board" | "replay" = "board";
-    sortKey: "kills" | "damage" | "timeAlive" = "kills";
+    sortKey: SortKey = "kills";
+    filter: Filter = "all";
+    /** the replay picked by hand (until then: how we died, or the match's best) */
+    picked?: HighlightKind;
     built = false;
     raf = 0;
     playTime = 0;
@@ -87,32 +121,55 @@ export class MatchSummaryUi {
     audioManager?: AudioManager;
     /** a clip being saved to a video file */
     saveStarting = false;
+    /** the replay on screen was replaced by a better one while it was being saved */
+    newReplayWaiting = false;
     saving?: { rec: MediaRecorder; cancelled: boolean; copy: HTMLCanvasElement; track?: CanvasCaptureMediaStreamTrack };
 
     receive(msg: MatchSummaryMsg, localId: number, map: Map, audioManager?: AudioManager) {
         // keep the final board if a late non-final one turns up
         if (this.msg?.final && !msg.final) return;
-        const key = (m?: MatchSummaryMsg) =>
-            m?.highlight ? `${m.highlight.killerId}/${m.highlight.kills}/${m.highlight.frames.length}` : "";
-        const newReplay = !!msg.highlight && key(msg) !== key(this.msg);
+        const key = (h?: Highlight) => h ? `${h.kind}/${h.starId}/${h.kills}/${h.frames.length}` : "";
+        const before = key(this.clip());
         this.msg = msg;
+        const sameReplay = key(this.clip()) === before;
         this.localId = localId;
         this.map = map;
         this.audioManager = audioManager;
         this.build();
-        if (newReplay) {
-            this.dropView();
-            this.playTime = 0;
-            this.paused = false;
+        // a clip being saved plays to its end first (see saveClip)
+        if (this.saving) {
+            if (sameReplay) this.renderHead();
+            else this.newReplayWaiting = true;
+            return;
         }
+        if (!sameReplay) this.rewind();
         const btn = document.getElementById("ms-btn")!;
         btn.style.display = "block";
-        btn.textContent = msg.highlight ? "Match stats & best moment" : "Match stats";
-        if (this.isOpen()) this.render();
+        btn.textContent = msg.clips.length ? "Match stats & replays" : "Match stats";
+        if (!this.isOpen()) return;
+        // watching a replay that's still the same one: leave it running
+        if (this.tab === "replay" && sameReplay && this.view) this.renderHead();
+        else this.render();
+    }
+
+    /** the replay to show */
+    clip(): Highlight | undefined {
+        const clips = this.msg?.clips ?? [];
+        return clips.find((c) => c.kind === this.picked) ?? clips.find((c) => c.kind === HighlightKind.Death)
+            ?? clips[0];
+    }
+
+    /** back to the start of the (new) replay */
+    rewind() {
+        this.dropView();
+        this.playTime = 0;
+        this.paused = false;
     }
 
     reset() {
         this.msg = undefined;
+        this.filter = "all";
+        this.picked = undefined;
         this.close();
         const btn = document.getElementById("ms-btn");
         if (btn) btn.style.display = "none";
@@ -139,7 +196,7 @@ export class MatchSummaryUi {
         overlay.innerHTML = `<div id="ms-panel">
             <div id="ms-head">
                 <span class="ms-tab" data-tab="board">Scoreboard</span>
-                <span class="ms-tab" data-tab="replay">Best moment</span>
+                <span class="ms-tab" data-tab="replay">Replays</span>
                 <span class="ms-note" id="ms-note"></span>
                 <span id="ms-close">✕</span>
             </div>
@@ -177,6 +234,7 @@ export class MatchSummaryUi {
     close() {
         const overlay = document.getElementById("ms-overlay");
         if (overlay) overlay.style.display = "none";
+        if (document.fullscreenElement?.id === "ms-replay") void document.exitFullscreen();
         cancelAnimationFrame(this.raf);
         this.raf = 0;
         this.dropView();
@@ -185,8 +243,14 @@ export class MatchSummaryUi {
     /** frees the replay's renderer (it holds a GL context) */
     dropView() {
         if (this.saving) {
+            const { rec } = this.saving;
             this.saving.cancelled = true;
-            this.saving.rec.stop();
+            this.saving = undefined;
+            if (rec.state !== "inactive") rec.stop();
+        }
+        if (this.newReplayWaiting) {
+            this.newReplayWaiting = false;
+            this.playTime = 0;
         }
         cancelAnimationFrame(this.raf);
         this.raf = 0;
@@ -194,15 +258,38 @@ export class MatchSummaryUi {
         this.view = undefined;
     }
 
-    render() {
+    /** the tabs, and which replays there are */
+    renderHead() {
         const msg = this.msg;
         if (!msg) return;
         for (const t of document.querySelectorAll<HTMLElement>("#ms-head .ms-tab")) {
             t.classList.toggle("on", t.dataset.tab === this.tab);
-            if (t.dataset.tab === "replay") t.style.display = msg.highlight ? "" : "none";
+            if (t.dataset.tab === "replay") t.style.display = msg.clips.length ? "" : "none";
         }
-        if (this.tab === "replay" && !msg.highlight) this.tab = "board";
         document.getElementById("ms-note")!.textContent = msg.final ? "Final results" : "Match still going: so far";
+        const clips = document.getElementById("ms-clips");
+        if (!clips) return;
+        clips.innerHTML = msg.clips.length < 2 ? "" : msg.clips
+            .map((c) =>
+                `<span class="ms-chip ${c.kind === this.clip()?.kind ? "on" : ""}" data-kind="${c.kind}">${
+                    CLIP_LABELS[c.kind]
+                }</span>`
+            )
+            .join("");
+        for (const chip of clips.querySelectorAll<HTMLElement>("[data-kind]")) {
+            chip.addEventListener("click", () => {
+                this.picked = Number(chip.dataset.kind) as HighlightKind;
+                this.rewind();
+                this.render();
+            });
+        }
+    }
+
+    render() {
+        const msg = this.msg;
+        if (!msg) return;
+        if (this.tab === "replay" && !msg.clips.length) this.tab = "board";
+        this.renderHead();
         this.dropView();
         if (this.tab === "board") this.renderBoard();
         else this.renderReplay();
@@ -211,32 +298,117 @@ export class MatchSummaryUi {
     renderBoard() {
         const msg = this.msg!;
         const faction = !!this.map?.getMapDef().gameMode.factionMode;
+        const me = msg.players.find((p) => p.id === this.localId);
+        const byId = new globalThis.Map(msg.players.map((p) => [p.id, p]));
         const key = this.sortKey;
-        const rows = [...msg.players].sort((a, b) => b[key] - a[key] || b.kills - a.kills || b.damage - a.damage);
-        const head = (k: typeof key, label: string) =>
-            `<th class="ms-num" data-sort="${k}">${label}${key === k ? " ▾" : ""}</th>`;
-        let html = `<table id="ms-table"><thead><tr><th>#</th><th>Player</th>${head("kills", "Kills")}${
+        const ranked = [...msg.players].sort((a, b) => b[key] - a[key] || b.kills - a.kills || b.damage - a.damage);
+        const dot = (p: SummaryPlayer) => `<span class="ms-dot" style="background:${teamColor(p, faction)}"></span>`;
+
+        // the sides: totals, how many are left and who won (click: only their players)
+        let html = "";
+        if (faction) {
+            const ids = [...new Set(msg.players.map((p) => p.teamId))].sort((a, b) => a - b);
+            html += `<div id="ms-teams">${
+                ids.map((id) => {
+                    const t = msg.players.filter((p) => p.teamId === id);
+                    const sum = (k: "kills" | "damage") => t.reduce((a, p) => a + p[k], 0);
+                    const alive = t.filter((p) => !p.dead).length;
+                    return `<div data-filter="${id}" class="${this.filter === id ? "on" : ""}" style="--c:${
+                        FACTION_COLORS[id] ?? "#888"
+                    }"><b>${FACTION_NAMES[id] ?? `Team ${id}`}${me?.teamId === id ? " (you)" : ""}</b>${
+                        msg.winningTeamId === id ? `<span class="ms-won">🏆 Won</span>` : ""
+                    }<div class="ms-sub">${sum("kills")} kills · ${
+                        sum("damage").toLocaleString("en-US")
+                    } damage · ${alive}/${t.length} alive</div></div>`;
+                }).join("")
+            }</div>`;
+        }
+
+        const award = (k: SortKey, label: string, show: (p: SummaryPlayer) => string) => {
+            const top = msg.players.reduce((a, b) => b[k] > a[k] ? b : a, msg.players[0]);
+            if (!top || top[k] <= 0) return "";
+            return `<div><div class="ms-sub">${label}</div><b>${dot(top)}${esc(top.name)}</b><div class="ms-sub">${
+                esc(show(top))
+            }</div></div>`;
+        };
+        const using = (p: SummaryPlayer) => p.topWeapon ? ` · mostly ${weaponName(p.topWeapon)}` : "";
+        html += `<div id="ms-awards">${award("kills", "Most kills", (p) => `${p.kills} kills${using(p)}`)}${
+            award("damage", "Most damage", (p) => `${p.damage.toLocaleString("en-US")} damage`)
+        }${award("longestKill", "Longest kill", (p) => `${p.longestKill} m`)}${
+            award("damageTaken", "Took the most", (p) => `${p.damageTaken.toLocaleString("en-US")} damage taken`)
+        }</div>`;
+
+        const inTeam = (p: SummaryPlayer) => p.teamId === me?.teamId;
+        const inSquad = (p: SummaryPlayer) => p.groupId === me?.groupId && inTeam(p);
+        const count = (f: (p: SummaryPlayer) => boolean) => msg.players.filter(f).length;
+        const squad = me ? count(inSquad) : 0;
+        const team = me ? count(inTeam) : 0;
+        const chip = (f: Filter, label: string) =>
+            `<span class="ms-chip ${this.filter === f ? "on" : ""}" data-filter="${f}">${label}</span>`;
+        const others = team > 1 && team > squad || squad > 1;
+        html += `<div id="ms-bar">${others ? chip("all", "Everyone") : ""}${
+            team > 1 && team > squad ? chip("team", "My team") : ""
+        }${squad > 1 ? chip("squad", "My squad") : ""}${
+            me
+                ? `<span id="ms-you" title="Show me in the list">You: #${
+                    ranked.indexOf(me) + 1
+                } of ${msg.players.length} · ${me.kills} kill${me.kills === 1 ? "" : "s"} · ${me.damage} damage</span>`
+                : ""
+        }</div>`;
+
+        const shown = (p: SummaryPlayer) =>
+            this.filter === "all" || (this.filter === "team" && inTeam(p)) || (this.filter === "squad" && inSquad(p))
+            || this.filter === p.teamId;
+        const head = (k: SortKey, label: string, title = "") =>
+            `<th class="ms-num" data-sort="${k}" title="${title}">${label}${key === k ? " ▾" : ""}</th>`;
+        html += `<table id="ms-table"><thead><tr><th>#</th><th>Player</th>${head("kills", "Kills")}${
             head("damage", "Damage")
-        }${head("timeAlive", "Survived")}<th>Status</th></tr></thead><tbody>`;
-        rows.forEach((p, i) => {
+        }${head("damageTaken", "Taken", "Damage taken")}${head("longestKill", "Longest", "Longest kill")}${
+            head("timeAlive", "Survived")
+        }<th>Best weapon</th><th>Killed by</th></tr></thead><tbody>`;
+        ranked.forEach((p, i) => {
+            if (!shown(p)) return;
             const cls = `${p.id === this.localId ? "ms-me" : ""} ${p.dead ? "ms-dead" : ""}`;
-            html += `<tr class="${cls}"><td>${i + 1}</td><td class="ms-name"><span class="ms-dot" style="background:${
-                teamColor(p, faction)
-            }"></span>${
+            const killer = byId.get(p.killedBy);
+            const weapon = weaponName(p.killedWith);
+            const end = !p.dead
+                ? "Alive"
+                : killer
+                ? `${dot(killer)}${esc(killer.name)}${weapon ? ` · ${esc(weapon)}` : ""}`
+                : "—";
+            html += `<tr class="${cls}"><td>${i + 1}</td><td class="ms-name">${dot(p)}${
                 esc(p.name)
-            }</td><td class="ms-num">${p.kills}</td><td class="ms-num">${p.damage}</td><td class="ms-num">${
-                humanTime(p.timeAlive)
-            }</td><td>${p.dead ? "☠" : "Alive"}</td></tr>`;
+            }</td><td class="ms-num">${p.kills}</td><td class="ms-num">${p.damage}</td><td class="ms-num">${p.damageTaken}</td><td class="ms-num">${
+                p.longestKill ? `${p.longestKill} m` : "—"
+            }</td><td class="ms-num">${humanTime(p.timeAlive)}</td><td>${
+                esc(weaponName(p.topWeapon)) || "—"
+            }</td><td>${end}</td></tr>`;
         });
         html += "</tbody></table>";
         const body = document.getElementById("ms-body")!;
         body.innerHTML = html;
         for (const th of body.querySelectorAll<HTMLElement>("th[data-sort]")) {
             th.addEventListener("click", () => {
-                this.sortKey = th.dataset.sort as typeof key;
+                this.sortKey = th.dataset.sort as SortKey;
                 this.renderBoard();
             });
         }
+        for (const el of body.querySelectorAll<HTMLElement>("[data-filter]")) {
+            el.addEventListener("click", () => {
+                const f = el.dataset.filter!;
+                const pick = /^\d+$/.test(f) ? Number(f) : (f as Filter);
+                // (clicking the side that's already picked goes back to everyone)
+                this.filter = pick === this.filter ? "all" : pick;
+                this.renderBoard();
+            });
+        }
+        document.getElementById("ms-you")?.addEventListener("click", () => {
+            if (me && !shown(me)) {
+                this.filter = "all";
+                this.renderBoard();
+            }
+            document.querySelector("#ms-table .ms-me")?.scrollIntoView({ block: "center", behavior: "smooth" });
+        });
     }
 
     duration(h: Highlight) {
@@ -244,18 +416,25 @@ export class MatchSummaryUi {
     }
 
     renderReplay() {
-        const h = this.msg!.highlight!;
+        const h = this.clip()!;
         const byId = new globalThis.Map(this.msg!.players.map((p) => [p.id, p]));
-        const star = byId.get(h.killerId);
         const total = this.duration(h);
         const faction = !!this.map?.getMapDef().gameMode.factionMode;
         const kills = h.events
             .map((ev) => `<div class="ms-kill" style="left:${((ev.frame * h.frameDt) / total) * 100}%"></div>`)
             .join("");
         const body = document.getElementById("ms-body")!;
-        body.innerHTML = `<div id="ms-replay">
-            <div id="ms-title">${esc(star?.name ?? "Someone")}: ${this.titleOf(h)}</div>
-            <canvas id="ms-canvas" width="960" height="540"></canvas>
+        // (full screen takes the whole #ms-replay: keep the element, or switching replays would leave it)
+        let replay = document.getElementById("ms-replay");
+        if (!replay) {
+            body.innerHTML = "";
+            replay = document.createElement("div");
+            replay.id = "ms-replay";
+            body.appendChild(replay);
+        }
+        replay.innerHTML = `<div id="ms-clips"></div>
+            <div id="ms-title">${esc(this.titleOf(h))}</div>
+            <canvas id="ms-canvas"></canvas>
             <div id="ms-seek"><div class="ms-track"></div><div class="ms-fill"></div>${kills}<div class="ms-knob"></div></div>
             <div id="ms-ctrl">
                 <span class="ms-b" id="ms-play" title="Play / pause (Space)"></span>
@@ -269,12 +448,13 @@ export class MatchSummaryUi {
                 <span class="ms-b" data-speed="2">2×</span>
                 <span class="ms-b" id="ms-cam" title="Camera (C)"></span>
                 <span class="ms-b" id="ms-zoom" title="Zoom (Z)"></span>
-                <span class="ms-b" id="ms-slowmo" title="Slow motion on each kill (S)">🎬 Slow-mo kills</span>
+                <span class="ms-b" id="ms-slowmo" title="Slow motion on each kill (S)">🎬 Slow-mo</span>
                 <span class="ms-b" id="ms-sound" title="Sound (M)"></span>
+                <span class="ms-b" id="ms-full" title="Full screen (F)">⛶</span>
                 <span class="ms-b" id="ms-save" title="Save the clip as a video file">⬇ Save clip</span>
             </div>
-            <div id="ms-keys">Space play/pause · ←/→ 1 s · , . one frame · C camera · Z zoom · S slow-mo · M sound · click the bar to jump</div>
-        </div>`;
+            <div id="ms-keys">Space play/pause · ←/→ 1 s · , . one frame · C camera · Z zoom · S slow-mo · M sound · F full screen · click the bar to jump</div>`;
+        this.renderHead();
         const canvas = document.getElementById("ms-canvas") as HTMLCanvasElement;
         try {
             this.view = new ReplayView(
@@ -339,9 +519,14 @@ export class MatchSummaryUi {
         });
         document.getElementById("ms-save")!.addEventListener("click", () => this.saveClip());
 
-        // the star's kills, for slow motion
-        const starIdx = h.ids.indexOf(h.killerId);
-        const killTimes = h.events.filter((e) => e.killer === starIdx).map((e) => e.frame * h.frameDt);
+        document.getElementById("ms-full")!.addEventListener("click", () => this.toggleFullscreen());
+
+        // the star's kills (or their death), for slow motion
+        const starIdx = h.ids.indexOf(h.starId);
+        const death = h.kind === HighlightKind.Death;
+        const killTimes = h.events.filter((e) => (death ? e.victim : e.killer) === starIdx).map((e) =>
+            e.frame * h.frameDt
+        );
 
         this.lastTs = performance.now();
         const loop = (ts: number) => {
@@ -382,7 +567,8 @@ export class MatchSummaryUi {
     async saveClip() {
         const canvas = document.getElementById("ms-canvas") as HTMLCanvasElement | null;
         const btn = document.getElementById("ms-save");
-        if (this.saving || this.saveStarting || !canvas || !this.view) return;
+        const h = this.clip();
+        if (this.saving || this.saveStarting || !canvas || !this.view || !h) return;
         if (typeof MediaRecorder === "undefined" || !canvas.captureStream) {
             if (btn) btn.textContent = "Can't save here";
             return;
@@ -427,16 +613,22 @@ export class MatchSummaryUi {
             copy.remove();
             if (this.saving === saving) this.saving = undefined;
             if (saving.cancelled) return;
+            if (this.newReplayWaiting) {
+                this.rewind();
+                this.paused = true;
+                if (this.isOpen()) this.render();
+            }
             if (!chunks.length) {
                 if (btn) btn.textContent = "Couldn't save";
                 return;
             }
             const type = rec.mimeType || "video/webm";
             const blob = new Blob(chunks, { type });
-            const star = this.msg?.players.find((p) => p.id === this.msg?.highlight?.killerId)?.name ?? "best";
+            const star = this.msg?.players.find((p) => p.id === h.starId)?.name ?? "replay";
+            const what = h.kind === HighlightKind.Death ? "death" : "best-moment";
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
-            a.download = `${star.replace(/[^\w-]+/g, "_")}-best-moment.${type.includes("mp4") ? "mp4" : "webm"}`;
+            a.download = `${star.replace(/[^\w-]+/g, "_")}-${what}.${type.includes("mp4") ? "mp4" : "webm"}`;
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -494,8 +686,13 @@ export class MatchSummaryUi {
         }
     }
 
+    toggleFullscreen() {
+        if (document.fullscreenElement) void document.exitFullscreen();
+        else document.getElementById("ms-replay")?.requestFullscreen?.().catch(() => {});
+    }
+
     togglePlay() {
-        const h = this.msg?.highlight;
+        const h = this.clip();
         if (!h) return;
         // at the end: play again from the start
         if (this.paused && this.playTime >= this.duration(h)) this.playTime = 0;
@@ -504,7 +701,7 @@ export class MatchSummaryUi {
 
     /** one frame back or forward (pauses, like stepping through a video) */
     step(frames: number) {
-        const h = this.msg?.highlight;
+        const h = this.clip();
         if (!h) return;
         this.paused = true;
         const f = Math.round(this.playTime / h.frameDt) + frames;
@@ -516,7 +713,7 @@ export class MatchSummaryUi {
             this.close();
             return;
         }
-        const h = this.msg?.highlight;
+        const h = this.clip();
         if (this.tab !== "replay" || !h) return;
         const total = this.duration(h);
         switch (e.key) {
@@ -543,6 +740,9 @@ export class MatchSummaryUi {
                 this.follow = !this.follow;
                 this.applyCamera();
                 break;
+            case "f":
+                this.toggleFullscreen();
+                break;
             case "s":
                 this.slowmo = !this.slowmo;
                 break;
@@ -560,11 +760,22 @@ export class MatchSummaryUi {
     }
 
     titleOf(h: Highlight): string {
-        const starIdx = h.ids.indexOf(h.killerId);
+        const player = (id: number) => this.msg?.players.find((p) => p.id === id);
+        const star = player(h.starId);
+        if (h.kind === HighlightKind.Death) {
+            const killer = star?.killedBy ? player(star.killedBy)?.name : undefined;
+            const weapon = weaponName(star?.killedWith);
+            return killer ? `Killed by ${killer}${weapon ? ` with ${weapon}` : ""}` : "How you died";
+        }
+        const starIdx = h.ids.indexOf(h.starId);
         const theirs = h.events.filter((e) => e.killer === starIdx);
-        if (h.kills <= 1 || theirs.length < 2) return "the best kill of the match";
+        const mine = h.kind === HighlightKind.Mine || h.starId === this.localId;
+        const who = mine ? "You" : star?.name ?? "Someone";
+        if (h.kills <= 1 || theirs.length < 2) {
+            return `${who}: ${h.kind === HighlightKind.Mine ? "your best kill" : "the best kill of the match"}`;
+        }
         const secs = Math.max(1, Math.round((theirs[theirs.length - 1].frame - theirs[0].frame) * h.frameDt));
-        return `${h.kills} kills in ${secs} second${secs === 1 ? "" : "s"}`;
+        return `${who}: ${h.kills} kills in ${secs} second${secs === 1 ? "" : "s"}`;
     }
 }
 

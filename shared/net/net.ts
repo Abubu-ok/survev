@@ -325,7 +325,7 @@ export { JoinedMsg } from "./joinedMsg.ts";
 export { JoinMsg } from "./joinMsg.ts";
 export { KillMsg } from "./killMsg.ts";
 export { MapMsg } from "./mapMsg.ts";
-export { MatchSummaryMsg } from "./matchSummaryMsg.ts";
+export { HighlightKind, MatchSummaryMsg } from "./matchSummaryMsg.ts";
 export type {
     Highlight,
     HighlightBuilding,

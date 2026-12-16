@@ -345,6 +345,9 @@ export class Player implements AbstractObject {
     m_visualDirOld = v2.create(0, 0);
     posInterpTicker = 0;
     dirInterpolationTicker = 0;
+    /** how far along from m_visualPosOld to m_pos (and the same for the direction) it's drawn, 0 to 1 */
+    posInterpT = 1;
+    dirInterpT = 1;
     // paramedic currently carrying this (downed) player, resolved each frame
     m_carrier: Player | null = null;
     layer = 0;
@@ -514,13 +517,16 @@ export class Player implements AbstractObject {
         isNew: boolean,
         _ctx: Ctx,
     ) {
-        if (!v2.eq(data.pos, this.m_visualPosOld)) {
-            this.m_visualPosOld = v2.copy(isNew ? data.pos : this.m_pos);
+        // glide on from wherever it's drawn right now (it may not have got all the way to the last position yet)
+        if (isNew || !v2.eq(data.pos, this.m_netData.m_pos)) {
+            this.m_visualPosOld = isNew ? v2.copy(data.pos) : v2.lerp(this.posInterpT, this.m_visualPosOld, this.m_pos);
             this.posInterpTicker = 0;
+            this.posInterpT = 0;
         }
-        if (!v2.eq(data.dir, this.m_visualDirOld)) {
-            this.m_visualDirOld = v2.copy(isNew ? data.dir : this.m_dir);
+        if (isNew || !v2.eq(data.dir, this.m_netData.m_dir)) {
+            this.m_visualDirOld = isNew ? v2.copy(data.dir) : v2.lerp(this.dirInterpT, this.m_visualDirOld, this.m_dir);
             this.dirInterpolationTicker = 0;
+            this.dirInterpT = 0;
         }
 
         this.m_netData.m_pos = v2.copy(data.pos);
@@ -813,8 +819,8 @@ export class Player implements AbstractObject {
         // interpolation
         if (camera.m_interpEnabled) {
             this.posInterpTicker += dt;
-            const posT = math.clamp(this.posInterpTicker / camera.m_interpInterval, 0, 1);
-            this.m_visualPos = v2.lerp(posT, this.m_visualPosOld, this.m_pos);
+            this.posInterpT = math.clamp(this.posInterpTicker / camera.m_interpInterval, 0, 1);
+            this.m_visualPos = v2.lerp(this.posInterpT, this.m_visualPosOld, this.m_pos);
             if (
                 !camera.m_localRotationEnabled
                 || !isActivePlayer
@@ -822,14 +828,18 @@ export class Player implements AbstractObject {
                 || displayingStats
             ) {
                 this.dirInterpolationTicker += dt;
-                const dirT = math.clamp(
+                this.dirInterpT = math.clamp(
                     this.dirInterpolationTicker / camera.m_interpInterval,
                     0,
                     1,
                 );
-                this.m_visualDir = v2.lerp(dirT, this.m_visualDirOld, this.m_dir);
+                this.m_visualDir = v2.lerp(this.dirInterpT, this.m_visualDirOld, this.m_dir);
+            } else {
+                this.dirInterpT = 1;
             }
         } else {
+            this.posInterpT = 1;
+            this.dirInterpT = 1;
             this.m_visualPos = v2.copy(this.m_pos);
             this.m_visualDir = v2.copy(this.m_dir);
         }

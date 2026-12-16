@@ -250,6 +250,8 @@ export class Game {
         this.m_spectating = false;
         this.m_uiManager.endSpectating();
         this.m_touch.display = true;
+        // playing again: the stats board comes back with the next death, or the end of the match
+        matchSummaryUi.reset();
     }
 
     init() {
@@ -814,7 +816,7 @@ export class Game {
         if (diff || this.m_inputMsgTimeout < 0) {
             if (!this.seqInFlight) {
                 this.seq = (this.seq + 1) % 256;
-                this.seqSendTime = Date.now();
+                this.seqSendTime = performance.now();
                 this.seqInFlight = true;
                 inputMsg.seq = this.seq;
             }
@@ -1140,7 +1142,7 @@ export class Game {
         // calculate this before the rest of this function
         // so client-side lag caused by the rest of the code wont count
         // on the server latency and update interval measurements
-        const now = Date.now();
+        const now = performance.now();
         this.m_updateRecvCount++;
         if (msg.ack == this.seq && this.seqInFlight) {
             this.seqInFlight = false;
@@ -1150,7 +1152,7 @@ export class Game {
         }
         if (this.lastUpdateTime > 0) {
             const interval = now - this.lastUpdateTime;
-            this.m_camera.m_interpInterval = interval / 1000;
+            this.m_camera.m_addUpdateInterval(interval / 1000);
             this.debugHUD.updateIntervalGraph.addEntry(interval);
             this.updateIntervals.push(interval);
         }

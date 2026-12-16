@@ -297,6 +297,24 @@ export class HashGrid<T extends Loot = Loot> {
 
         this._resetGrid();
 
+        // only some cells matter: make those first, and leave out everything that isn't in them
+        const cells: T[][] = [];
+        if (only) {
+            for (const loot of only) {
+                if (loot.destroyed) continue;
+                const xMin = ((loot.pos.x - loot.lootRad) / this.cellSize) << 0;
+                const xMax = ((loot.pos.x + loot.lootRad) / this.cellSize) << 0;
+                const yMin = ((loot.pos.y - loot.lootRad) / this.cellSize) << 0;
+                const yMax = ((loot.pos.y + loot.lootRad) / this.cellSize) << 0;
+                for (let y = yMin; y <= yMax; y++) {
+                    const row = (this.grid[y] ??= []);
+                    for (let x = xMin; x <= xMax; x++) {
+                        if (!row[x]) cells.push(row[x] = []);
+                    }
+                }
+            }
+        }
+
         for (let i = 0; i < length; i++) {
             const loot = loots[i];
             if (loot.destroyed) continue;
@@ -308,34 +326,24 @@ export class HashGrid<T extends Loot = Loot> {
 
             for (let y = yMin; y <= yMax; y++) {
                 let row = this.grid[y];
-                if (!row) row = this.grid[y] = [];
+                if (!row) {
+                    if (only) continue;
+                    row = this.grid[y] = [];
+                }
 
                 for (let x = xMin; x <= xMax; x++) {
                     let col = row[x];
-                    if (!col) col = this.grid[y][x] = [];
+                    if (!col) {
+                        if (only) continue;
+                        col = this.grid[y][x] = [];
+                    }
                     col.push(loot);
                 }
             }
         }
 
         if (only) {
-            const done = new Set<number>();
-            for (const loot of only) {
-                if (loot.destroyed) continue;
-                const xMin = ((loot.pos.x - loot.lootRad) / this.cellSize) << 0;
-                const xMax = ((loot.pos.x + loot.lootRad) / this.cellSize) << 0;
-                const yMin = ((loot.pos.y - loot.lootRad) / this.cellSize) << 0;
-                const yMax = ((loot.pos.y + loot.lootRad) / this.cellSize) << 0;
-                for (let y = yMin; y <= yMax; y++) {
-                    for (let x = xMin; x <= xMax; x++) {
-                        const key = y * (this.cols + 1) + x;
-                        if (done.has(key)) continue;
-                        done.add(key);
-                        const col = this.grid[y]?.[x];
-                        if (col) this.bruteForceCheck(col, comparator, resolver);
-                    }
-                }
-            }
+            for (const cell of cells) this.bruteForceCheck(cell, comparator, resolver);
             return;
         }
 

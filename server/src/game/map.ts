@@ -204,6 +204,8 @@ export class GameMap {
 
     grassBounds: AABB;
     beachBounds: AABB;
+    /** A box that's certainly all on the island, see isOnWater */
+    inlandBounds!: AABB;
 
     seed!: number;
     msg!: net.MapMsg;
@@ -366,6 +368,18 @@ export class GameMap {
             this.riverDescs,
             this.seed,
         );
+        // the biggest box around the middle that stays clear of the jagged shore: how far out (1 = map edge)
+        // the shore's closest point to the middle is, sampled along each of its edges
+        const half = v2.create(this.width / 2, this.height / 2);
+        const { shore } = this.terrain;
+        let reach = 1;
+        for (let i = 0; i < shore.length; i++) {
+            for (let t = 0; t < 1; t += 0.125) {
+                const pt = v2.lerp(t, shore[i], shore[(i + 1) % shore.length]);
+                reach = Math.min(reach, Math.max(Math.abs(pt.x / half.x - 1), Math.abs(pt.y / half.y - 1)));
+            }
+        }
+        this.inlandBounds = collider.createAabbExtents(half, v2.mul(half, reach * 0.97));
         this.timerEnd("Generating terrain");
 
         this.normalRivers = [];
@@ -2593,11 +2607,9 @@ export class GameMap {
             }
         }
 
-        if (math.pointInsidePolygon(pos, this.terrain.shore)) {
-            return false;
-        }
-
-        return true;
+        // almost everyone is well inland: that's much quicker to tell than walking along the whole shore
+        if (coldet.testPointAabb(pos, this.inlandBounds.min, this.inlandBounds.max)) return false;
+        return !math.pointInsidePolygon(pos, this.terrain.shore);
     }
 
     isAabbOnWater(aabb: AABB): boolean {

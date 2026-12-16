@@ -250,13 +250,17 @@ if (platform() === "win32") {
     };
 }
 
+// updates go out right after every few ticks instead of on a timer of their own: the two timers drift in and out of
+// step, so each update would cover a different amount of movement, which looks like stutter
+const ticksPerSync = Math.max(1, Math.round(Config.gameTps / Config.netSyncTps));
+let ticks = 0;
 setGameInterval(() => {
     game?.update();
+    if (++ticks >= ticksPerSync) {
+        ticks = 0;
+        game?.netSync();
+    }
 }, 1000 / Config.gameTps);
-
-setGameInterval(() => {
-    game?.netSync();
-}, 1000 / Config.netSyncTps);
 
 interface GameSocketData {
     ip: string;

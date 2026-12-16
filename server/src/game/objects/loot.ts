@@ -20,8 +20,6 @@ const AMMO_OFFSET_Y = -0.075;
 
 type LootTierItem = MapDef["lootTable"][string][number];
 
-const ZERO = v2.create(0, 0);
-
 export class LootBarn {
     loots: Loot[] = [];
     newLoots: Loot[] = [];
@@ -337,9 +335,11 @@ export class Loot extends BaseGameObject {
 
     /** Moving, pushed, new, or nudged by an obstacle changing: asleep otherwise (see update). */
     get awake(): boolean {
+        // (checked for every loot item every tick, so no function calls)
+        const { vel, pos, lastClientPos } = this;
         return this.forceUpdate
-            || !v2.eq(this.vel, ZERO, 0.01)
-            || !v2.eq(this.lastClientPos, this.pos, 0.01);
+            || Math.abs(vel.x) > 0.01 || Math.abs(vel.y) > 0.01
+            || Math.abs(lastClientPos.x - pos.x) > 0.01 || Math.abs(lastClientPos.y - pos.y) > 0.01;
     }
 
     /** Returns true if the loot was awake and moved this tick. */

@@ -50,11 +50,78 @@ let plan: BotPlan | undefined;
 let botLevel = 5;
 let playerJoined = false;
 const socket = new WorkerSocket();
-const intervals: ReturnType<typeof setInterval>[] = [];
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** time between updates sent to the page (33 a second, like the real server) */
+const SYNC_MS = 1000 / Config.netSyncTps;
+/** running at double rate, drop to one tick per update when ticks take more than this share of the time... */
+const BUSY = 0.5;
+/** ...and go back up when one tick per update takes less than this (double rate would then stay below BUSY) */
+const IDLE = 0.2;
+
+/**
+ * Runs the match. Ticks and updates to the page share one clock: each update goes out right after a tick, so what
+ * the page draws always moved on by the same amount (on separate timers they drift in and out of step, which looks
+ * like stutter). Normally two ticks per update; only one in big matches or when this computer can't keep up. The
+ * game goes by the time that really passed, so its speed stays the same either way.
+ */
+function startLoop(players: number) {
+    const big = players > 100;
+    let ticksPerSync = big ? 1 : 2;
+    let tick = 0;
+    let load = 0;
+    let checkAt = performance.now() + 3000;
+    let last = performance.now();
+    let next = last;
+    const saveBots = () => {
+        if (bots) {
+            const period = SYNC_MS / ticksPerSync;
+            bots.eco = { step: big ? 0.055 : 0.03, think: big ? 1.5 : 1, budget: period * 0.35, maxWait: 0.15 };
+        }
+    };
+    saveBots();
+    const step = () => {
+        if (!game || game.stopped) return;
+        const now = performance.now();
+        // a bit early or late is fine: keep to the schedule, unless we've fallen well behind it
+        const period = SYNC_MS / ticksPerSync;
+        next = Math.max(next + period, now + 1);
+        if (next > now + period) next = now + period;
+        timer = setTimeout(step, next - now);
+
+        const dt = Math.min((now - last) / 1000, 1 / 8);
+        last = now;
+        bots?.update(dt);
+        game.update(dt);
+        if (game.stopped) {
+            socket.close();
+            shutdown();
+            return;
+        }
+        if (++tick >= ticksPerSync) {
+            tick = 0;
+            game.netSync();
+        }
+
+        // how much of the time goes into ticking, over the last second or so
+        load += ((performance.now() - now) / period - load) * Math.min(dt, 1);
+        if (!big && now > checkAt) {
+            const want = ticksPerSync === 2 ? (load > BUSY ? 1 : 2) : load < IDLE ? 2 : 1;
+            if (want !== ticksPerSync) {
+                ticksPerSync = want;
+                saveBots();
+                load *= want === 2 ? 2 : 0.5;
+                tick = 0;
+                checkAt = now + 5000;
+            }
+        }
+    };
+    timer = setTimeout(step, 0);
+}
 
 function shutdown() {
-    for (const i of intervals) clearInterval(i);
-    intervals.length = 0;
+    clearTimeout(timer);
     if (game && !game.stopped) game.stop();
 }
 
@@ -98,25 +165,7 @@ self.onmessage = (e: MessageEvent<OfflineToWorker>) => {
                 },
             });
 
-            // big lobbies (over 100 players) cost more than a 60 tps budget allows in a browser,
-            // so tick less often; the game uses real elapsed time per tick so speed stays the same
-            const tickRate = msg.botCount + 1 > 100 ? 30 : Config.gameTps;
-            let lastTick = performance.now();
-            intervals.push(
-                setInterval(() => {
-                    if (!game) return;
-                    const now = performance.now();
-                    const dt = Math.min((now - lastTick) / 1000, 1 / 8);
-                    lastTick = now;
-                    bots?.update(dt);
-                    game.update();
-                    if (game.stopped) {
-                        socket.close();
-                        shutdown();
-                    }
-                }, 1000 / tickRate),
-                setInterval(() => game?.netSync(), 1000 / Config.netSyncTps),
-            );
+            startLoop(msg.botCount + 1);
 
             post({ type: "open" });
             break;

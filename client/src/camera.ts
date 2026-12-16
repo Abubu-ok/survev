@@ -14,6 +14,8 @@ export default class Camera {
     m_interpEnabled = true;
     m_localRotationEnabled = false;
     m_interpInterval = 0;
+    /** usual time between updates, in seconds */
+    m_updateInterval = 0;
 
     m_z() {
         return this.m_ppu * this.m_zoom;
@@ -43,6 +45,21 @@ export default class Camera {
 
     m_setShakeEnabled(en: boolean) {
         this.m_shakeEnabled = en;
+    }
+
+    /**
+     * An update came in `interval` seconds after the last one. Things glide from one position to the next over the
+     * usual time between updates, not over this very gap: one late update would otherwise make the next movement
+     * just as slow, and two arriving together would make everyone jump.
+     */
+    m_addUpdateInterval(interval: number) {
+        const avg = this.m_updateInterval;
+        // one long stall only counts a little; updates that keep coming slower do get through
+        this.m_updateInterval = avg > 0
+            ? avg + (Math.min(interval, avg * 2, 0.25) - avg) * 0.1
+            : math.clamp(interval, 0.01, 0.1);
+        // a little longer than needed, so there's still some way to glide when an update is slightly late
+        this.m_interpInterval = Math.max(this.m_updateInterval * 1.3, 0.01);
     }
 
     m_setInterpEnabled(en: boolean) {

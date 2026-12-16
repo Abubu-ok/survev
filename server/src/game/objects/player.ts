@@ -2719,9 +2719,9 @@ export class Player extends BaseGameObject {
             for (const spectator of this.spectators) {
                 spectator.sendMsg(net.MsgType.GameOver, gameOverMsg);
             }
-            // the stats board for everyone in the match, and the best moment so far
-            this.game.matchRecorder.sendTo(this);
         }
+        // everyone's stats so far, and the replays (how you died...): also while your side plays on without you
+        this.game.matchRecorder.sendTo(this);
     }
 
     downedBy: Player | undefined;
@@ -2837,6 +2837,8 @@ export class Player extends BaseGameObject {
         this.game.matchRecorder.onKill(
             killCreditSource?.__type === ObjectType.Player ? killCreditSource : undefined,
             this,
+            params.weaponSourceType || params.gameSourceType || "",
+            params.damageType,
         );
         if (killCreditSource?.__type === ObjectType.Player) {
             this.killedBy = killCreditSource;

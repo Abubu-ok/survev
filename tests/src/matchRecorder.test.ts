@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { ClientSocket } from "../../server/src/game/socket.ts";
 import { GameConfig, TeamMode } from "../../shared/gameConfig.ts";
 import * as net from "../../shared/net/net.ts";
 import { v2 } from "../../shared/utils/v2.ts";
@@ -57,9 +58,9 @@ test("The best moment is recorded with enough to draw it like the game, and surv
     }
     run(3);
 
-    const h = game.matchRecorder.highlight!;
+    const h = game.matchRecorder.makeMsg(false).clips[0];
     expect(h).toBeDefined();
-    expect(h.killerId).toBe(star.__id);
+    expect(h.starId).toBe(star.__id);
     expect(h.kills).toBe(2);
     expect(h.events).toHaveLength(2);
     // smooth enough to look like a video
@@ -86,7 +87,7 @@ test("The best moment is recorded with enough to draw it like the game, and surv
     expect(h.props).toHaveLength(h.frames.length);
 
     const msg = roundTrip(game.matchRecorder.makeMsg(true));
-    const back = msg.highlight!;
+    const back = msg.clips[0];
     expect(back.ids).toEqual(h.ids);
     expect(back.strings).toEqual(h.strings);
     expect(back.outfits).toEqual(h.outfits);
@@ -132,7 +133,7 @@ test("Obstacles destroyed during the replay break at that moment; ones already b
     victim.kill({ amount: 999, damageType: GameConfig.DamageType.Player, source: star, dir: v2.create(1, 0) });
     run(3);
 
-    const h = game.matchRecorder.highlight!;
+    const h = game.matchRecorder.makeMsg(false).clips[0];
     const find = (o: typeof before) =>
         h.obstacles.find((r) =>
             h.strings[r.type] === o.type && Math.abs(r.x - o.pos.x) < 0.1 && Math.abs(r.y - o.pos.y) < 0.1
@@ -143,4 +144,108 @@ test("Obstacles destroyed during the replay break at that moment; ones already b
     expect(Number.isFinite(at)).toBeTruthy();
     const alive = h.obstacles.find((r) => !Number.isFinite(r.deadAt));
     expect(alive).toBeDefined();
+});
+
+/** A connection to a real person, which remembers the boards it was sent. */
+class PersonSocket extends ClientSocket<any> {
+    boards: net.MatchSummaryMsg[] = [];
+    open = true;
+    ip() {
+        return "127.0.0.1";
+    }
+    closed() {
+        return !this.open;
+    }
+    send(data: Uint8Array<ArrayBuffer>) {
+        const read = new net.MsgStream(data);
+        if (read.deserializeMsgType() !== net.MsgType.MatchSummary) return;
+        const msg = new net.MatchSummaryMsg();
+        msg.deserialize(read.getStream());
+        this.boards.push(msg);
+    }
+    close() {
+        this.open = false;
+    }
+}
+
+test("Each person gets their own best moment and how they died, and the board says who killed whom with what", () => {
+    const game = createGame(TeamMode.Solo, "main");
+    const mid = v2.create(game.map.width / 2, game.map.height / 2);
+    const add = (name: string, x: number, y: number) =>
+        game.playerBarn.addTestPlayer({ pos: v2.add(mid, v2.create(x, y)), name });
+    const star = add("Star", 0, 0);
+    const me = add("Me", 20, 0);
+    const victims = [0, 1, 2].map((i) => add(`V${i}`, 10, i * 4));
+    add("Away", 300, 300);
+    const socket = new PersonSocket();
+    me.client.socket = socket;
+    game.started = true;
+    const dt = 1 / 30;
+    const run = (secs: number) => {
+        for (let t = 0; t < secs; t += dt) game.update(dt);
+    };
+    const kill = (victim: typeof me, source: typeof me, weapon: string) =>
+        victim.kill({
+            amount: 999,
+            damageType: GameConfig.DamageType.Player,
+            source,
+            gameSourceType: weapon,
+            dir: v2.create(1, 0),
+        });
+    run(2);
+    // one kill by us, two by the star, then the star gets us
+    kill(victims[0], me, "mp5");
+    run(5);
+    kill(victims[1], star, "ak47");
+    run(1);
+    kill(victims[2], star, "ak47");
+    run(4);
+    const dist = v2.distance(star.pos, me.pos);
+    kill(me, star, "mosin");
+    expect(socket.boards).toHaveLength(0);
+    run(2);
+
+    expect(socket.boards).toHaveLength(1);
+    const msg = socket.boards[0];
+    expect(msg.final).toBe(false);
+    expect(msg.clips.map((c) => c.kind)).toEqual([
+        net.HighlightKind.Match,
+        net.HighlightKind.Mine,
+        net.HighlightKind.Death,
+    ]);
+    const [match, mine, death] = msg.clips;
+    expect(match.starId).toBe(star.__id);
+    expect(match.kills).toBe(2);
+    expect(mine.starId).toBe(me.__id);
+    expect(mine.kills).toBe(1);
+    // the last seconds before we died and a moment after, with the killer in it
+    expect(death.starId).toBe(me.__id);
+    expect(death.ids).toContain(star.__id);
+    const ev = death.events.at(-1)!;
+    expect(death.ids[ev.victim]).toBe(me.__id);
+    expect(death.ids[ev.killer]).toBe(star.__id);
+    expect(death.frames.length * death.frameDt).toBeGreaterThan(6);
+    expect((death.frames.length - ev.frame) * death.frameDt).toBeGreaterThan(0.9);
+    for (const c of msg.clips) expect(c.obstacles.length).toBeGreaterThan(0);
+
+    const row = (id: number) => msg.players.find((p) => p.id === id)!;
+    expect(row(me.__id)).toMatchObject({ dead: true, kills: 1, killedBy: star.__id, killedWith: "mosin" });
+    expect(row(star.__id)).toMatchObject({ dead: false, kills: 3, killedBy: 0, topWeapon: "ak47" });
+    expect(row(star.__id).longestKill).toBeGreaterThanOrEqual(Math.floor(dist));
+});
+
+test("Your best moment isn't sent twice when it's the match's best too", () => {
+    const game = createGame(TeamMode.Solo, "main");
+    const mid = v2.create(game.map.width / 2, game.map.height / 2);
+    const me = game.playerBarn.addTestPlayer({ pos: v2.copy(mid), name: "Me" });
+    const victim = game.playerBarn.addTestPlayer({ pos: v2.add(mid, v2.create(10, 0)), name: "V" });
+    game.playerBarn.addTestPlayer({ pos: v2.add(mid, v2.create(300, 300)), name: "Away" });
+    me.client.socket = new PersonSocket();
+    game.started = true;
+    for (let i = 0; i < 30; i++) game.update(1 / 30);
+    victim.kill({ amount: 999, damageType: GameConfig.DamageType.Player, source: me, dir: v2.create(1, 0) });
+    for (let i = 0; i < 90; i++) game.update(1 / 30);
+    const clips = game.matchRecorder.makeMsg(false, me.client).clips;
+    expect(clips.map((c) => c.kind)).toEqual([net.HighlightKind.Match]);
+    expect(clips[0].starId).toBe(me.__id);
 });

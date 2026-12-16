@@ -664,6 +664,17 @@ const EXPLORE_FAR = 700;
 
 const FIGHT_RANGES: Array<[dist: number, weight: number]> = [[5, 0.3], [14, 0.4], [28, 0.3]];
 
+const expertDpsCache = new WeakMap<GunDef, number[]>();
+/** A gun's dps at each of FIGHT_RANGES in an expert's hands. Only depends on the gun, so worked out once. */
+function expertDps(def: GunDef): number[] {
+    let dps = expertDpsCache.get(def);
+    if (!dps) {
+        dps = FIGHT_RANGES.map(([d]) => gunDps(def, d, EXPERT_AIM_ERR));
+        expertDpsCache.set(def, dps);
+    }
+    return dps;
+}
+
 /** How good a gun is overall (expected dps over typical fighting distances). */
 export function gunRating(def: GunDef, aimErr = 0.1): number {
     let sum = 0;
@@ -1364,6 +1375,39 @@ export class SquadComms {
         return g;
     }
 
+    private _lootObstacles = { at: 0, scanned: 0, list: [] as Obstacle[] };
+    /** Everything on the map that breaks open for loot. */
+    lootObstacles(game: Game): Obstacle[] {
+        const c = this._lootObstacles;
+        const all = game.map.obstacles;
+        // the map has thousands of obstacles and new ones only get added at the end, so each is looked at once
+        for (; c.scanned < all.length; c.scanned++) {
+            if (obstacleDef(all[c.scanned])?.loot.length) c.list.push(all[c.scanned]);
+        }
+        if (this.time - c.at > 5) {
+            c.at = this.time;
+            c.list = c.list.filter((o) => !o.dead || obstacleDef(o)?.regrow);
+        }
+        return c.list;
+    }
+
+    private _lootNeighbors = new Map<Obstacle, Obstacle[]>();
+    /** The other loot obstacles right around one (they don't move, so looked up once). */
+    lootNeighbors(game: Game, o: Obstacle): Obstacle[] {
+        let near = this._lootNeighbors.get(o);
+        if (!near) {
+            near = game.grid.intersectCollider(collider.createCircle(o.pos, 10)).filter((x): x is Obstacle =>
+                x.__type === ObjectType.Obstacle && x !== o && !x.dead && x.layer === o.layer
+                && !!obstacleDef(x)?.loot.length && v2.distance(x.pos, o.pos) < 10
+            );
+            this._lootNeighbors.set(o, near);
+        }
+        return near;
+    }
+
+    /** searches of the whole map left this tick (see pickExplore) */
+    farSearches = 0;
+
     private _siteLeft = new Map<Structure, { at: number; worth: number }>();
     /** How much is left to open down in a bunker (refreshed every few seconds): 2 per container, up to 24. */
     siteLeft(game: Game, st: Structure, isContainer: (o: Obstacle) => boolean): number {
@@ -1789,6 +1833,7 @@ export class SquadComms {
 
     update(dt: number) {
         this.time += dt;
+        this.farSearches = 2;
 
         // gunfire anyone could hear: who fired, where, when (a shot only marks its shooter for one fire delay,
         // so it's sampled every tick here rather than on each bot's slower decisions)
@@ -2089,6 +2134,10 @@ class OfflineBot {
     dodgeTimer = 0;
 
     thinkTimer = Math.random() * 0.3;
+    /** time since we last acted (bots nobody can see act less often, see OfflineBotManager.eco) */
+    owedTime = Math.random() * 0.05;
+    /** how much longer than usual between decisions */
+    thinkSlow = 1;
     reactionTimer = 0;
     tapTimer = 0;
     tapWeapIdx = -1;
@@ -2364,7 +2413,7 @@ class OfflineBot {
 
         this.thinkTimer -= dt;
         if (this.thinkTimer <= 0) {
-            this.thinkTimer = this.skill.thinkInterval * util.random(0.8, 1.2);
+            this.thinkTimer = this.skill.thinkInterval * this.thinkSlow * util.random(0.8, 1.2);
             this.think();
         }
 
@@ -2380,7 +2429,7 @@ class OfflineBot {
     think() {
         const p = this.player;
         const sk = this.skill;
-        const dt = sk.thinkInterval;
+        const dt = sk.thinkInterval * this.thinkSlow;
 
         this.updateStuck(dt);
         // only hold on to a gun for swapping while actually standing at the gun we want
@@ -3009,14 +3058,13 @@ class OfflineBot {
     /** Overall fighting power of a pair of guns: the better of the two at each typical distance. */
     loadoutValue(guns: Array<{ def: GunDef; ammo: number } | undefined>) {
         // judged like an expert would at every level: looting doesn't depend on the level
-        const err = EXPERT_AIM_ERR;
         let sum = 0;
-        for (const [d, w] of FIGHT_RANGES) {
+        for (let i = 0; i < FIGHT_RANGES.length; i++) {
             let best = 0;
             for (const g of guns) {
-                if (g) best = Math.max(best, gunDps(g.def, d, err) * this.ammoFactor(g.def, g.ammo));
+                if (g) best = Math.max(best, expertDps(g.def)[i] * this.ammoFactor(g.def, g.ammo));
             }
-            sum += w * best;
+            sum += FIGHT_RANGES[i][1] * best;
         }
         return sum;
     }
@@ -3897,6 +3945,10 @@ class OfflineBot {
         }
         if (!sk.smartLoot || this.lootTarget || this.crateTarget || this.target) return;
         if (now < this.exploreRetry) return;
+        // when lots of bots want to look around the map at once, a couple of them do each tick and the rest get
+        // their turn the next time they think (all in one tick makes the whole game stutter)
+        if (comms.farSearches <= 0) return;
+        comms.farSearches--;
         // with nowhere to go, look again soon: every moment spent wandering is loot time lost
         this.exploreRetry = now + 2;
 
@@ -3987,12 +4039,18 @@ class OfflineBot {
         const containers: Obstacle[] = [];
         // cellars and bunkers too (or the surface, from below), counting the walk by way of the stairs
         const otherFloor = p.layer < 2;
-        for (const o of this.game.grid.intersectCollider(collider.createCircle(p.pos, range))) {
-            if (o.__type !== ObjectType.Obstacle) continue;
+        const melee = GameObjectDefs.typeToDefSafe(p.weapons[WeaponSlot.Melee].type) as MeleeDef | undefined;
+        for (const o of comms.lootObstacles(this.game)) {
+            if (v2.distance(o.pos, p.pos) > range) continue;
             if (!util.sameLayer(o.layer, p.layer) && !(otherFloor && o.layer < 2)) continue;
-            if (this.ignored.has(o.__id) || !this.isContainer(o)) continue;
+            if (this.ignored.has(o.__id) || !isLootContainerFor(o, melee)) continue;
             containers.push(o);
         }
+        const open = new Set(containers);
+        // (per building, so worked out once each however many containers are in it)
+        const penalties = new Map<Building, number>();
+        const fresh = new Map<Building, number>();
+        const noGun = !this.hasUsableGun();
         // buildings someone else is already heading for: leave them to it and spread out
         const taken = new Set<Building>();
         for (const [id, by] of comms.exploring) {
@@ -4005,6 +4063,8 @@ class OfflineBot {
         for (const o of containers) {
             if (!share && o.parentBuilding && taken.has(o.parentBuilding)) continue;
             const same = util.sameLayer(o.layer, p.layer);
+            // (no way it wins, even with the best of everything: the way down to a bunker is slow to work out)
+            if (!same && 25 + 6 + 80 + 32 - v2.distance(o.pos, p.pos) * 0.6 <= bestScore) continue;
             const route = same ? undefined : this.stairRoute(o.pos, o.layer);
             if (!same && !route) continue;
             const d = route ? route.dist : v2.distance(o.pos, p.pos);
@@ -4013,23 +4073,30 @@ class OfflineBot {
             if (claimer && claimer !== p && !claimer.dead) continue;
             const shared = !!o.parentBuilding && (taken.has(o.parentBuilding) || this.sweptByOther(o));
             if (shared && !share) continue;
-            if (this.zoneUnsafe(o.pos)) continue;
             // a cluster of crates (a building, a crate yard) is worth the walk
             let cluster = 0;
-            for (const other of containers) {
-                if (other !== o && other.layer === o.layer && v2.distance(other.pos, o.pos) < 10 && ++cluster >= 5) {
-                    break;
-                }
+            for (const other of comms.lootNeighbors(this.game, o)) {
+                if (open.has(other) && ++cluster >= 5) break;
             }
             let score = Math.min(cluster, 5) * 5 - d * 0.6 - o.health / 25 + (o === cur ? 6 : 0);
             // and what's likely inside, for what we need (a gun locker when unarmed, a chest any time)
-            score += this.containerBonus(o);
-            // someone's on it already: worth joining only where there's plenty left (a big building)
-            if (shared) score += this.sharePenalty(o);
+            if (sk.smartLoot) score += this.contentsBonus(o.type, noGun) + (isAirdropLoot(o) ? 45 : 0);
             // (can't win even with everything below in its favour)
-            if (score + 8 + ((o.layer & 1) === 1 ? 24 : 0) <= bestScore) continue;
+            const most = 8 + ((o.layer & 1) === 1 ? 24 : 0);
+            if (score + most <= bestScore) continue;
+            const b = o.parentBuilding;
+            // someone's on it already: worth joining only where there's plenty left (a big building)
+            if (shared && b) {
+                if (!penalties.has(b)) penalties.set(b, this.sharePenalty(o));
+                score += penalties.get(b)!;
+                if (score + most <= bestScore) continue;
+            }
+            if (this.zoneUnsafe(o.pos)) continue;
             // a building nobody has opened anything in yet has all its loot still inside
-            if (o.parentBuilding) score += this.freshness(o.parentBuilding) * 16 - 8;
+            if (b) {
+                if (!fresh.has(b)) fresh.set(b, this.freshness(b));
+                score += fresh.get(b)! * 16 - 8;
+            }
             // a bunker or cellar: the best loot on the map, and a whole site of it once we're down there
             if ((o.layer & 1) === 1) score += this.siteWorth(o);
             // somebody else gets there first: go somewhere they aren't
@@ -4178,24 +4245,43 @@ class OfflineBot {
         // knows what's usually inside, and weighs it by what we need right now, compared with an ordinary
         // crate (one random item): a gun locker when unarmed or a medicine cabinet when out of heals is worth
         // a detour, but every container still counts (opening lots of them is how a bot gears up)
-        const lootTable = this.game.map.mapDef.lootTable;
-        const need = this.lootNeeds(noGun);
-        const worth = (type: string) => {
-            let w = 0;
-            for (const [kind, n] of Object.entries(containerProfile(lootTable, type)) as Array<[LootKind, number]>) {
-                w += n * need[kind];
-            }
-            return w;
-        };
-        const bonus = math.clamp((worth(o.type) - worth("crate_01")) * 0.5, -15, 35);
-        return (noGun ? 60 : 28) + bonus + airdrop - dist * 1.5 - o.health / 25;
+        return (noGun ? 60 : 28) + this.contentsBonus(o.type, noGun) + airdrop - dist * 1.5 - o.health / 25;
+    }
+
+    private bonusCache = { at: -1, noGun: false, byType: new Map<string, number>() };
+    /**
+     * How much better than an ordinary crate what's usually in this type of container is for us. Kept until the
+     * next tick: one look around weighs up hundreds of containers of a few types, with the same needs for all.
+     */
+    contentsBonus(type: string, noGun: boolean): number {
+        const c = this.bonusCache;
+        if (c.at !== this.comms.time || c.noGun !== noGun) {
+            c.at = this.comms.time;
+            c.noGun = noGun;
+            c.byType.clear();
+        }
+        let bonus = c.byType.get(type);
+        if (bonus === undefined) {
+            const lootTable = this.game.map.mapDef.lootTable;
+            const need = this.lootNeeds(noGun);
+            const worth = (t: string) => {
+                let w = 0;
+                for (const [kind, n] of Object.entries(containerProfile(lootTable, t)) as Array<[LootKind, number]>) {
+                    w += n * need[kind];
+                }
+                return w;
+            };
+            bonus = math.clamp((worth(type) - worth("crate_01")) * 0.5, -15, 35);
+            c.byType.set(type, bonus);
+        }
+        return bonus;
     }
 
     /** How much better than an ordinary crate this container's likely contents are for us (0 if dumb looter). */
     containerBonus(o: Obstacle): number {
         if (!this.skill.smartLoot) return 0;
         const noGun = !this.hasUsableGun();
-        return this.scoreCrate(o, noGun) - this.scoreCrate({ ...o, type: "crate_01" } as Obstacle, noGun);
+        return this.contentsBonus(o.type, noGun) + (isAirdropLoot(o) ? 45 : 0);
     }
 
     /** The bunker we're down in, if any. */
@@ -8361,10 +8447,53 @@ export class OfflineBotManager {
             this.claims.update(dt);
             this.comms.update(dt);
         }
-        for (const bot of this.bots) {
-            bot.update(dt);
+        const eco = this.eco;
+        if (!eco) {
+            for (const bot of this.bots) bot.update(dt);
+            return;
+        }
+        const started = performance.now();
+        // what people can see right now (their own player, or the one they're watching)
+        const botClients = new Set(this.bots.map((b) => b.player.client));
+        const eyes: Player[] = [];
+        for (const c of this.game.clientBarn.clients) {
+            const p = c.spectating ?? c.player;
+            if (p && !botClients.has(c)) eyes.push(p);
+        }
+        const far: OfflineBot[] = [];
+        const n = this.bots.length;
+        for (let i = 0; i < n; i++) {
+            // (starting from whoever was left waiting last time, so everyone gets their turn)
+            const bot = this.bots[(this.nextBot + i) % n];
+            const pos = bot.player.pos;
+            const seen = eyes.some((e) => v2.distance(e.pos, pos) < e.zoom * 1.5 + 25);
+            bot.thinkSlow = seen ? 1 : eco.think;
+            bot.owedTime += dt;
+            if (seen) {
+                bot.update(bot.owedTime);
+                bot.owedTime = 0;
+            } else if (bot.owedTime >= eco.step) {
+                far.push(bot);
+            }
+        }
+        for (const bot of far) {
+            if (bot.owedTime < eco.maxWait && performance.now() - started > eco.budget) {
+                this.nextBot = this.bots.indexOf(bot);
+                break;
+            }
+            bot.update(bot.owedTime);
+            bot.owedTime = 0;
         }
     }
+
+    nextBot = 0;
+    /**
+     * Keeps ticks short (undefined: every bot updates every tick). Bots nobody can see act only once `step` seconds
+     * have gone by, take `think` times as long between decisions, and wait for the next tick when this one's bots
+     * have already taken `budget` ms (but never longer than `maxWait` seconds). It's the same for every side, and
+     * they're back to full speed before they come into view.
+     */
+    eco?: { step: number; think: number; budget: number; maxWait: number };
 }
 
 /**
