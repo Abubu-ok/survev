@@ -7,6 +7,7 @@ import { stripBlockPlugin } from "../shared/utils/stripBlockPlugin.ts";
 import { atlasBuilderPlugin } from "./atlas-builder/vitePlugin.ts";
 import { codefendPlugin } from "./vite-plugins/codefendPlugin.ts";
 import { ejsPlugin } from "./vite-plugins/ejsPlugin.ts";
+import { soundPackPlugin } from "./vite-plugins/soundPackPlugin.ts";
 import { svgoPlugin } from "./vite-plugins/svgoPlugin.ts";
 
 /**
@@ -59,6 +60,7 @@ export default defineConfig(({ mode }) => {
         offlineServerShims(),
         ejsPlugin(),
         ...atlasBuilderPlugin(mode === "production"),
+        soundPackPlugin(),
         svgoPlugin(),
     ];
 
@@ -155,6 +157,7 @@ export default defineConfig(({ mode }) => {
             SPELLSYNC_PROJECT_ID: JSON.stringify(Config.secrets.SPELLSYNC_PROJECT_ID),
             SPELLSYNC_PUBLIC_TOKEN: JSON.stringify(Config.secrets.SPELLSYNC_PUBLIC_TOKEN),
             IS_DEV: isDev,
+            IS_VERCEL: !isDev && !!process.env.VERCEL,
             PROXY_DEFS: JSON.stringify(Config.proxies),
             TURNSTILE_SITE_KEY: JSON.stringify(Config.secrets.TURNSTILE_SITE_KEY),
         },

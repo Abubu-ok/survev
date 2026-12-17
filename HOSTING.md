@@ -7,6 +7,19 @@ Looking to host your own survev server to mess around or play against friends? T
 every match runs in the player's browser against bots (see `client/src/offline/`).
 There's also a "Play vs Bots (offline)" button that is always available.
 
+**Or: client on Cloudflare Workers.** Requests for the site's files are free and unlimited there, while Vercel's free plan pauses the site
+after 1,000,000 requests. In Cloudflare: *Workers & Pages → Create → connect this repo*, then set:
+
+| Setting | Value |
+|---|---|
+| Root directory | `client` |
+| Build command | `npx --yes pnpm@12.23.0 install --frozen-lockfile && npx --yes pnpm@12.23.0 run build` |
+| Deploy command | `npx wrangler deploy` |
+| Build variable `SKIP_DEPENDENCY_INSTALL` | `1` |
+
+Also add the two variables from "Connect them" below as build variables. `client/wrangler.jsonc` tells Cloudflare which folder to serve
+(its `name` should match the Cloudflare project), and `client/public/_headers` has the caching rules.
+
 **Multiplayer server on Render (free tier).** `render.yaml` + `Dockerfile` run the API server, the game server
 and nginx in one container on a single port (game connections use `wss://host/play/<port>`).
 In Render: *New → Blueprint →* select this repo. Once deployed, note the URL (e.g. `survev4teams.onrender.com`).

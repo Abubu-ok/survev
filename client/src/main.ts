@@ -1362,7 +1362,7 @@ window.addEventListener("blur", () => {
 });
 
 // Vercel visitor counts; the script only exists on Vercel deployments
-if (!IS_DEV) {
+if (IS_VERCEL) {
     injectAnalytics({ mode: "production" });
 }
 

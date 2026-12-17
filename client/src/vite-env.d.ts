@@ -15,3 +15,9 @@ interface ImportMeta {
 }
 
 declare module "virtual-atlases-*" {}
+
+declare module "virtual-sound-packs" {
+    /** sound path -> its pack file, and where it is in it */
+    const sounds: Record<string, [pack: string, start: number, size: number]>;
+    export default sounds;
+}
