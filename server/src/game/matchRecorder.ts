@@ -36,6 +36,7 @@ const SCENE_PAD = 45;
 /** most bullets / obstacles kept in a replay */
 const MAX_BULLETS = 4000;
 const MAX_OBSTACLES = 4000;
+const MAX_DOORS = 1000;
 
 interface Frame {
     t: number;
@@ -43,13 +44,14 @@ interface Frame {
     xs: number[];
     ys: number[];
     dirs: number[];
-    /** downed 1, fired 2, swung 4, layer 8, backpack level << 4 */
+    /** downed 1, fired 2, swung 4, layer (0-3) << 3, backpack level << 5 */
     flags: number[];
     weapons: string[];
     helmets: string[];
     health: number[];
     /** grenades in the air and smoke: type ("" for smoke), position, height or radius, layer */
     props: Array<{ type: string; x: number; y: number; z: number; layer: number }>;
+    gas: { x: number; y: number; rad: number };
 }
 
 interface BulletRecord {
@@ -77,6 +79,20 @@ interface KillRecord {
     victimId: number;
     x: number;
     y: number;
+    layer: number;
+    weapon: string;
+}
+
+interface DoorState {
+    x: number;
+    y: number;
+    ori: number;
+}
+
+/** Everything one door did: how it was at first, then each time it opened or closed. */
+interface DoorRecord {
+    first: DoorState;
+    moves: Array<DoorState & { t: number; open: boolean }>;
 }
 
 interface Moment {
@@ -100,6 +116,8 @@ interface Clip {
     max: Vec2;
     /** roofs that were gone by then */
     deadRoofs: Set<number>;
+    /** whether any of it happened below ground (only then is the map down there sent too) */
+    below: boolean;
     hasScene: boolean;
 }
 
@@ -147,6 +165,8 @@ export class MatchRecorder {
     explosions: ExplosionRecord[] = [];
     /** obstacle id -> when it was destroyed */
     obstacleDeaths = new Map<number, number>();
+    /** door id -> what it did */
+    doors = new Map<number, DoorRecord>();
     /** player id -> outfit, as last seen */
     outfits = new Map<number, string>();
     /** the match's best moment */
@@ -182,6 +202,7 @@ export class MatchRecorder {
     }
 
     sample() {
+        const gas = this.game.gas;
         const f: Frame = {
             t: this.time,
             ids: [],
@@ -193,6 +214,7 @@ export class MatchRecorder {
             helmets: [],
             health: [],
             props: [],
+            gas: { x: gas.currentPos.x, y: gas.currentPos.y, rad: gas.currentRad },
         };
         for (const p of this.game.projectileBarn.projectiles) {
             if (p.destroyed || p.dead) continue;
@@ -210,7 +232,7 @@ export class MatchRecorder {
             f.dirs.push(Math.atan2(p.dir.y, p.dir.x));
             f.flags.push(
                 (p.downed ? 1 : 0) | (this.firedSince.has(p.__id) ? 2 : 0) | (this.swungSince.has(p.__id) ? 4 : 0)
-                    | (p.layer & 1 ? 8 : 0) | (bag << 4),
+                    | ((p.layer & 3) << 3) | (bag << 5),
             );
             f.weapons.push(p.activeWeapon);
             f.helmets.push(p.helmet);
@@ -249,6 +271,13 @@ export class MatchRecorder {
         this.obstacleDeaths.set(o.__id, this.time);
     }
 
+    /** A door just opened or closed (`before`: where it was). */
+    onDoor(o: Obstacle, before: DoorState) {
+        let d = this.doors.get(o.__id);
+        if (!d) this.doors.set(o.__id, d = { first: before, moves: [] });
+        d.moves.push({ t: this.time, x: o.pos.x, y: o.pos.y, ori: o.ori, open: !!o.door?.open });
+    }
+
     onShot(p: Player) {
         this.firedSince.add(p.__id);
     }
@@ -282,6 +311,8 @@ export class MatchRecorder {
             victimId: victim.__id,
             x: victim.pos.x,
             y: victim.pos.y,
+            layer: victim.layer,
+            weapon,
         });
         while (this.kills.length && this.kills[0].t < this.time - KEEP - STREAK) this.kills.shift();
 
@@ -384,6 +415,7 @@ export class MatchRecorder {
         let min = v2.create(Infinity, Infinity);
         let max = v2.create(-Infinity, -Infinity);
         let layer = -1;
+        let below = false;
         // the layer the star was on at their first kill (or when they died) is the one the scene shows
         const layerAt = this.kills.find((k) => k.t >= m.start && k.killerId === m.starId && m.kills)?.t ?? m.end;
         const out: net.HighlightEntry[][] = frames.map((f) => {
@@ -397,6 +429,7 @@ export class MatchRecorder {
                     max = v2.maxElems(max, v2.create(f.xs[j], f.ys[j]));
                     if (layer < 0 || f.t <= layerAt) layer = flags & 8 ? 1 : 0;
                 }
+                if (flags & 8) below = true;
                 list.push({
                     idx,
                     x: f.xs[j],
@@ -405,8 +438,8 @@ export class MatchRecorder {
                     downed: !!(flags & 1),
                     fired: !!(flags & 2),
                     swung: !!(flags & 4),
-                    layer: flags & 8 ? 1 : 0,
-                    bag: (flags >> 4) & 3,
+                    layer: (flags >> 3) & 3,
+                    bag: (flags >> 5) & 3,
                     weapon: str(f.weapons[j]),
                     helmet: str(f.helmets[j]),
                     health: f.health[j],
@@ -420,19 +453,28 @@ export class MatchRecorder {
             const victim = index.get(k.victimId);
             if (victim === undefined) continue;
             const frame = Math.max(0, frames.findIndex((f) => f.t >= k.t));
-            events.push({ frame, killer: index.get(k.killerId) ?? -1, victim, x: k.x, y: k.y });
+            events.push({
+                frame,
+                killer: index.get(k.killerId) ?? -1,
+                victim,
+                x: k.x,
+                y: k.y,
+                layer: k.layer,
+                weapon: str(k.weapon),
+            });
             min = v2.minElems(min, v2.create(k.x, k.y));
             max = v2.maxElems(max, v2.create(k.x, k.y));
         }
-        // whoever killed them: the scene reaches to where they shot from
+        // whoever killed them: the scene takes in where they came from and shot from (you can watch them too)
         if (m.otherId) {
-            const f = frames.findLast((f) => f.ids.includes(m.otherId));
-            if (f) {
-                const at = v2.create(f.xs[f.ids.indexOf(m.otherId)], f.ys[f.ids.indexOf(m.otherId)]);
-                if (v2.distance(at, v2.mul(v2.add(min, max), 0.5)) < FAR) {
-                    min = v2.minElems(min, at);
-                    max = v2.maxElems(max, at);
-                }
+            const mid = v2.mul(v2.add(min, max), 0.5);
+            for (const f of frames) {
+                const j = f.ids.indexOf(m.otherId);
+                if (j < 0) continue;
+                const at = v2.create(f.xs[j], f.ys[j]);
+                if (v2.distance(at, mid) >= FAR) continue;
+                min = v2.minElems(min, at);
+                max = v2.maxElems(max, at);
             }
         }
         if (!Number.isFinite(min.x)) {
@@ -443,19 +485,21 @@ export class MatchRecorder {
         min = v2.sub(min, v2.create(SCENE_PAD, SCENE_PAD));
         max = v2.add(max, v2.create(SCENE_PAD, SCENE_PAD));
         const inScene = (x: number, y: number) => x >= min.x && x <= max.x && y >= min.y && y <= max.y;
+        // (what's on stairs can be seen from both levels)
+        const shown = (l: number) => below || l !== 1;
         const t0 = frames[0].t;
 
         const props: net.HighlightProp[][] = frames.map((f) =>
             f.props
-                .filter((p) => (p.layer & 1) === layer && inScene(p.x, p.y))
+                .filter((p) => shown(p.layer) && inScene(p.x, p.y))
                 .slice(0, 255)
-                .map((p) => ({ type: p.type ? str(p.type) : -1, x: p.x, y: p.y, z: p.z }))
+                .map((p) => ({ type: p.type ? str(p.type) : -1, x: p.x, y: p.y, z: p.z, layer: p.layer }))
         );
 
         const bullets: net.HighlightBullet[] = [];
         for (const b of this.bullets) {
             if (bullets.length >= MAX_BULLETS) break;
-            if (b.t1 < t0 || b.t0 > m.end || (b.layer & 1) !== layer) continue;
+            if (b.t1 < t0 || b.t0 > m.end || !shown(b.layer)) continue;
             if (!inScene(b.x0, b.y0) && !inScene(b.x1, b.y1)) continue;
             bullets.push({
                 t: b.t0 - t0,
@@ -465,15 +509,15 @@ export class MatchRecorder {
                 x1: b.x1,
                 y1: b.y1,
                 type: str(b.type),
+                layer: b.layer,
             });
         }
         const explosions: net.HighlightExplosion[] = [];
         for (const e of this.explosions) {
-            if (e.t < t0 || e.t > m.end || (e.layer & 1) !== layer || !inScene(e.x, e.y)) continue;
-            explosions.push({ t: e.t - t0, x: e.x, y: e.y, type: str(e.type) });
+            if (e.t < t0 || e.t > m.end || !shown(e.layer) || !inScene(e.x, e.y)) continue;
+            explosions.push({ t: e.t - t0, x: e.x, y: e.y, type: str(e.type), layer: e.layer });
         }
 
-        const gas = this.game.gas;
         return {
             moment: m,
             t0,
@@ -491,12 +535,15 @@ export class MatchRecorder {
                 explosions,
                 layer,
                 obstacles: [],
+                doors: [],
                 buildings: [],
-                gas: { x: gas.currentPos.x, y: gas.currentPos.y, rad: gas.currentRad },
+                structures: [],
+                gas: frames.filter((_, i) => i % net.GAS_EVERY === 0).map((f) => f.gas),
             },
             min,
             max,
             deadRoofs: new Set(this.game.map.buildings.filter((b) => b.ceilingDead).map((b) => b.__id)),
+            below,
             hasScene: false,
         };
     }
@@ -508,23 +555,64 @@ export class MatchRecorder {
     addScene(clip: Clip) {
         if (clip.hasScene) return;
         clip.hasScene = true;
-        const { data, moment, t0, min, max } = clip;
+        const { data, moment, t0, min, max, below } = clip;
         const str = stringTable(data.strings);
         const objs = this.game.grid.intersectCollider(collider.createAabb(min, max));
         for (const o of objs) {
-            if (o.__type === ObjectType.Obstacle) {
-                if (o.layer !== data.layer || data.obstacles.length >= MAX_OBSTACLES) continue;
-                let deadAt = Infinity;
-                if (o.dead) {
-                    const at = this.obstacleDeaths.get(o.__id) ?? 0;
-                    if (at <= moment.end) deadAt = Math.max(at - t0, 0);
+            if (o.__type === ObjectType.Structure) {
+                if (data.structures.length < 255) {
+                    data.structures.push({ type: str(o.type), x: o.pos.x, y: o.pos.y, ori: o.ori });
                 }
-                data.obstacles.push({ type: str(o.type), x: o.pos.x, y: o.pos.y, ori: o.ori, scale: o.scale, deadAt });
-            } else if (o.__type === ObjectType.Building) {
-                if (o.layer !== data.layer) continue;
-                const ceilingDead = clip.deadRoofs.has(o.__id);
-                data.buildings.push({ type: str(o.type), x: o.pos.x, y: o.pos.y, ori: o.ori, ceilingDead });
+                continue;
             }
+            if (o.__type !== ObjectType.Obstacle && o.__type !== ObjectType.Building) continue;
+            if (o.layer === 1 && !below) continue;
+            if (o.__type === ObjectType.Building) {
+                data.buildings.push({
+                    type: str(o.type),
+                    x: o.pos.x,
+                    y: o.pos.y,
+                    ori: o.ori,
+                    layer: o.layer,
+                    ceilingDead: clip.deadRoofs.has(o.__id),
+                });
+                continue;
+            }
+            if (data.obstacles.length >= MAX_OBSTACLES) continue;
+            let deadAt = Infinity;
+            let scale = o.scale;
+            if (o.dead) {
+                const at = this.obstacleDeaths.get(o.__id) ?? 0;
+                if (at <= moment.end) deadAt = Math.max(at - t0, 0);
+                // still standing at the start: not yet shrunk by what broke it
+                if (deadAt > 0) scale = o.maxScale;
+            }
+            // doors: as they were at the start, then every time one opened or closed
+            let place: DoorState = { x: o.pos.x, y: o.pos.y, ori: o.ori };
+            const door = this.doors.get(o.__id);
+            if (door) {
+                place = door.moves.findLast((d) => d.t <= t0) ?? door.first;
+                for (const d of door.moves) {
+                    if (d.t <= t0 || d.t > moment.end || data.doors.length >= MAX_DOORS) continue;
+                    data.doors.push({
+                        obstacle: data.obstacles.length,
+                        t: d.t - t0,
+                        x: d.x,
+                        y: d.y,
+                        ori: d.ori,
+                        open: d.open,
+                    });
+                }
+            }
+            data.obstacles.push({
+                type: str(o.type),
+                x: place.x,
+                y: place.y,
+                ori: place.ori,
+                layer: o.layer,
+                scale,
+                deadAt,
+            });
         }
     }
 

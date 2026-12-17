@@ -319,13 +319,14 @@ export { AliveCountsMsg } from "./aliveCountsMsg.ts";
 export { DropItemMsg } from "./dropItemMsg.ts";
 export { EditMsg } from "./editMsg.ts";
 export { EmoteMsg } from "./emoteMsg.ts";
+export { FactionAnnouncementMsg } from "./factionAnnouncementMsg.ts";
 export { GameOverMsg } from "./gameOverMsg.ts";
 export { InputMsg } from "./inputMsg.ts";
 export { JoinedMsg } from "./joinedMsg.ts";
 export { JoinMsg } from "./joinMsg.ts";
 export { KillMsg } from "./killMsg.ts";
 export { MapMsg } from "./mapMsg.ts";
-export { HighlightKind, MatchSummaryMsg } from "./matchSummaryMsg.ts";
+export { GAS_EVERY, HighlightKind, MatchSummaryMsg } from "./matchSummaryMsg.ts";
 export type {
     Highlight,
     HighlightBuilding,
@@ -340,7 +341,6 @@ export type {
 export { PerkModeRoleSelectMsg } from "./perkModeRoleSelectMsg.ts";
 export { PickupMsg } from "./pickupMsg.ts";
 export { PlayerStatsMsg } from "./playerStatsMsg.ts";
-export { FactionAnnouncementMsg } from "./factionAnnouncementMsg.ts";
 export { RoleAnnouncementMsg } from "./roleAnnouncementMsg.ts";
 export { SpectateMsg } from "./spectateMsg.ts";
 export { getPlayerStatusUpdateRate, UpdateMsg } from "./updateMsg.ts";

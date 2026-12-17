@@ -61,11 +61,13 @@ const STYLE = `
 #ms-replay:fullscreen #ms-canvas{max-height:calc(100vh - 150px)}
 #ms-canvas{width:100%;max-height:calc(94vh - 222px);object-fit:contain;aspect-ratio:16/9;border-radius:6px;background:#000;display:block}
 #ms-ctrl{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
-#ms-ctrl .ms-b{cursor:pointer;background:#2a2f36;border-radius:5px;padding:4px 8px;font-weight:bold;user-select:none;min-width:18px;text-align:center;white-space:nowrap}
+#ms-ctrl .ms-b{cursor:pointer;background:#2a2f36;border-radius:5px;padding:4px 6px;font-size:13px;font-weight:bold;user-select:none;min-width:18px;text-align:center;white-space:nowrap}
 #ms-ctrl .ms-b:hover{background:#363c45}
 #ms-ctrl .ms-b.on{background:#2e7d32}
-#ms-cam{width:112px}#ms-zoom{width:76px}#ms-save{width:118px}
-#ms-time{font:bold 13px monospace;opacity:.85;min-width:104px;text-align:center}
+#ms-canvas.ms-pick{cursor:pointer}
+#ms-who{width:128px;overflow:hidden;text-overflow:ellipsis}
+#ms-cam{width:96px}#ms-zoom{width:66px}#ms-save{width:104px}
+#ms-time{font:bold 13px monospace;opacity:.85;min-width:96px;text-align:center}
 #ms-seek{position:relative;height:16px;cursor:pointer;margin:2px 0}
 #ms-seek .ms-track{position:absolute;left:0;right:0;top:6px;height:4px;background:#3a4048;border-radius:2px}
 #ms-seek .ms-fill{position:absolute;left:0;top:6px;height:4px;background:#ffd400;border-radius:2px}
@@ -113,6 +115,8 @@ export class MatchSummaryUi {
     speed = 1;
     follow = true;
     wide = false;
+    /** who the camera follows, when it isn't who the replay is about (player id) */
+    watchId?: number;
     /** play the replay's sounds */
     sound = true;
     /** slow down for a moment around each of the star's kills */
@@ -164,6 +168,7 @@ export class MatchSummaryUi {
         this.dropView();
         this.playTime = 0;
         this.paused = false;
+        this.watchId = undefined;
     }
 
     reset() {
@@ -446,6 +451,7 @@ export class MatchSummaryUi {
                 <span class="ms-b" data-speed="0.5">½×</span>
                 <span class="ms-b" data-speed="1">1×</span>
                 <span class="ms-b" data-speed="2">2×</span>
+                <span class="ms-b" id="ms-who" title="Whose side to watch from (V), or click a player"></span>
                 <span class="ms-b" id="ms-cam" title="Camera (C)"></span>
                 <span class="ms-b" id="ms-zoom" title="Zoom (Z)"></span>
                 <span class="ms-b" id="ms-slowmo" title="Slow motion on each kill (S)">🎬 Slow-mo</span>
@@ -453,7 +459,7 @@ export class MatchSummaryUi {
                 <span class="ms-b" id="ms-full" title="Full screen (F)">⛶</span>
                 <span class="ms-b" id="ms-save" title="Save the clip as a video file">⬇ Save clip</span>
             </div>
-            <div id="ms-keys">Space play/pause · ←/→ 1 s · , . one frame · C camera · Z zoom · S slow-mo · M sound · F full screen · click the bar to jump</div>`;
+            <div id="ms-keys">Space play/pause · ←/→ 1 s · , . one frame · V or click a player to watch them · C camera · Z zoom · S slow-mo · M sound · F full screen · click the bar to jump</div>`;
         this.renderHead();
         const canvas = document.getElementById("ms-canvas") as HTMLCanvasElement;
         try {
@@ -474,6 +480,25 @@ export class MatchSummaryUi {
             return;
         }
         this.applyCamera();
+        const pointed = (e: MouseEvent) => {
+            const r = canvas.getBoundingClientRect();
+            // (the picture keeps its shape inside the canvas's box)
+            const scale = Math.min(r.width / canvas.width, r.height / canvas.height);
+            const w = canvas.width * scale;
+            const hh = canvas.height * scale;
+            return this.view?.playerAt(
+                (e.clientX - r.left - (r.width - w) / 2) / w,
+                (e.clientY - r.top - (r.height - hh) / 2) / hh,
+            );
+        };
+        canvas.addEventListener("mousemove", (e) => {
+            canvas.classList.toggle("ms-pick", pointed(e) !== undefined);
+        });
+        canvas.addEventListener("click", (e) => {
+            const idx = pointed(e);
+            if (idx === undefined) this.togglePlay();
+            else this.watch(idx);
+        });
 
         const seek = document.getElementById("ms-seek")!;
         const seekTo = (clientX: number) => {
@@ -503,6 +528,7 @@ export class MatchSummaryUi {
                 this.speed = Number(b.dataset.speed);
             });
         }
+        document.getElementById("ms-who")!.addEventListener("click", () => this.watchNext());
         document.getElementById("ms-cam")!.addEventListener("click", () => {
             this.follow = !this.follow;
             this.applyCamera();
@@ -640,10 +666,35 @@ export class MatchSummaryUi {
         rec.start(250);
     }
 
+    /** follow this player (index into the replay's ids) */
+    watch(idx: number) {
+        this.watchId = this.clip()?.ids[idx];
+        this.follow = true;
+        this.applyCamera();
+    }
+
+    /** on to the next one worth watching: who the replay is about, who got them, who they got... */
+    watchNext() {
+        const cast = this.view?.cast() ?? [];
+        if (cast.length) this.watch(cast[(cast.indexOf(this.view!.watching) + 1) % cast.length]);
+    }
+
     applyCamera() {
-        if (!this.view) return;
-        this.view.follow = this.follow;
-        this.view.viewWidth = this.wide ? VIEW_CLOSE * 1.7 : VIEW_CLOSE;
+        const view = this.view;
+        if (!view) return;
+        const idx = this.watchId === undefined ? -1 : view.h.ids.indexOf(this.watchId);
+        const watching = idx >= 0 ? idx : view.starIdx;
+        if (watching !== view.watching || this.follow !== view.follow) view.cut = true;
+        view.watching = watching;
+        const who = document.getElementById("ms-who");
+        if (who) {
+            const killer = view.h.kind === HighlightKind.Death
+                && view.h.events.some((e) => e.victim === view.starIdx && e.killer === watching);
+            who.textContent = `👁 ${killer ? "Killer: " : ""}${view.nameOf(watching)}`;
+            who.classList.toggle("on", watching !== view.starIdx);
+        }
+        view.follow = this.follow;
+        view.viewWidth = this.wide ? VIEW_CLOSE * 1.7 : VIEW_CLOSE;
         const cam = document.getElementById("ms-cam");
         if (cam) cam.textContent = this.follow ? "🎥 Follow" : "🗺 Whole fight";
         const zoom = document.getElementById("ms-zoom");
@@ -663,7 +714,7 @@ export class MatchSummaryUi {
         const save = document.getElementById("ms-save");
         if (save) {
             const label = this.saving
-                ? `⏺ Saving… ${Math.round((this.playTime / Math.max(total, 0.01)) * 100)}%`
+                ? `⏺ Saving ${Math.round((this.playTime / Math.max(total, 0.01)) * 100)}%`
                 : /^(Can't|Couldn't)/.test(save.textContent ?? "")
                 ? save.textContent
                 : "⬇ Save clip";
@@ -735,6 +786,9 @@ export class MatchSummaryUi {
                 break;
             case "Home":
                 this.playTime = 0;
+                break;
+            case "v":
+                this.watchNext();
                 break;
             case "c":
                 this.follow = !this.follow;

@@ -18,14 +18,14 @@ class Range {
     }
 }
 
-function getRangeValue(val: number | Range) {
+export function getRangeValue(val: number | Range) {
     if (val instanceof Range) {
         return val.getRandom();
     }
     return val;
 }
 
-function getColorValue(val: (() => number) | number) {
+export function getColorValue(val: (() => number) | number) {
     return val instanceof Function ? val() : val;
 }
 
@@ -419,7 +419,7 @@ export class ParticleBarn {
     }
 }
 
-const ParticleDefs: Record<string, ParticleDef> = {
+export const ParticleDefs: Record<string, ParticleDef> = {
     archwayBreak: {
         image: ["part-panel-01.img"],
         life: new Range(0.5, 1.5),

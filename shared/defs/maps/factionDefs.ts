@@ -100,6 +100,7 @@ const mapDef: PartialMapDef = {
         factionMode: true,
         multiFactionMode: false,
         factions: 2,
+        gas: { bunkerPull: 0.8 },
     },
     /* STRIP_FROM_PROD_CLIENT:START */
     gameConfig: {

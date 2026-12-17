@@ -79,7 +79,8 @@ test("The best moment is recorded with enough to draw it like the game, and surv
     expect(h.strings[h.bullets[0].type]).toBe("bullet_ak47");
     expect(h.bullets[0].dur).toBeGreaterThan(0);
     expect(h.obstacles.length + h.buildings.length).toBeGreaterThan(0);
-    expect(h.gas.rad).toBeGreaterThan(0);
+    expect(h.gas.length).toBe(Math.ceil(h.frames.length / net.GAS_EVERY));
+    expect(h.gas[0].rad).toBeGreaterThan(0);
 
     // the smoke is in it, as puffs that grow
     const smokeFrames = h.props.filter((f) => f.some((p) => p.type === -1));
@@ -109,7 +110,8 @@ test("The best moment is recorded with enough to draw it like the game, and surv
     expect(back.events.map((e) => [e.frame, e.killer, e.victim])).toEqual(
         h.events.map((e) => [e.frame, e.killer, e.victim]),
     );
-    expect(back.gas.rad).toBeCloseTo(h.gas.rad, 0);
+    expect(back.gas).toHaveLength(h.gas.length);
+    expect(back.gas[0].rad).toBeCloseTo(h.gas[0].rad, 0);
 });
 
 test("Obstacles destroyed during the replay break at that moment; ones already broken stay broken", () => {
@@ -232,6 +234,60 @@ test("Each person gets their own best moment and how they died, and the board sa
     expect(row(me.__id)).toMatchObject({ dead: true, kills: 1, killedBy: star.__id, killedWith: "mosin" });
     expect(row(star.__id)).toMatchObject({ dead: false, kills: 3, killedBy: 0, topWeapon: "ak47" });
     expect(row(star.__id).longestKill).toBeGreaterThanOrEqual(Math.floor(dist));
+});
+
+test("Doors are as they were, what breaks later is still whole, and bunkers come along when someone's in one", () => {
+    const game = createGame(TeamMode.Solo, "main");
+    const door = game.map.obstacles.find((o) => o.isDoor && o.layer === 0 && o.door!.canUse && !o.door!.slideToOpen)!;
+    expect(door).toBeDefined();
+    const add = (name: string, x: number, y: number) =>
+        game.playerBarn.addTestPlayer({ pos: v2.add(door.pos, v2.create(x, y)), name });
+    const star = add("Star", 3, 0);
+    const victim = add("V", 8, 0);
+    game.playerBarn.addTestPlayer({ pos: v2.create(50, 50), name: "Away" });
+    game.started = true;
+    const run = (secs: number) => {
+        for (let t = 0; t < secs; t += 1 / 30) game.update(1 / 30);
+    };
+    const closed = door.ori;
+    // open when it starts, shut halfway through, open again when it's over
+    door.openDoor(star);
+    const opened = door.ori;
+    run(6);
+    door.closeDoor(star);
+    run(1);
+    const layer = victim.layer;
+    victim.layer = 1;
+    run(0.2);
+    victim.layer = layer;
+    victim.kill({
+        amount: 999,
+        damageType: GameConfig.DamageType.Player,
+        source: star,
+        gameSourceType: "ak47",
+        dir: v2.create(1, 0),
+    });
+    run(3);
+    door.openDoor(star);
+    const later = game.map.obstacles.find((o) =>
+        o.layer === 0 && o.destructible && !o.dead && o.minScale < o.maxScale && v2.distance(o.pos, door.pos) < 40
+    )!;
+    expect(later).toBeDefined();
+    later.kill({ amount: 999, damageType: GameConfig.DamageType.Player, dir: v2.create(1, 0) });
+    run(0.5);
+
+    const h = roundTrip(game.matchRecorder.makeMsg(false)).clips[0];
+    const at = h.obstacles.findIndex((o) => h.strings[o.type] === door.type && v2.distance(o, door.pos) < 0.2);
+    expect(h.obstacles[at].ori).toBe(((opened % 4) + 4) % 4);
+    const moves = h.doors.filter((d) => d.obstacle === at);
+    expect(moves.map((d) => [d.open, d.ori])).toEqual([[false, closed]]);
+    expect(moves[0].t).toBeGreaterThan(1);
+    const whole = h.obstacles.find((o) => h.strings[o.type] === later.type && v2.distance(o, later.pos) < 0.1)!;
+    expect(whole.deadAt).toBe(Infinity);
+    expect(whole.scale).toBeCloseTo(later.maxScale, 1);
+    // what did it, and the level below (someone was there for a moment)
+    expect(h.strings[h.events[0].weapon]).toBe("ak47");
+    expect(h.frames.flat().some((e) => e.layer === 1)).toBeTruthy();
 });
 
 test("Your best moment isn't sent twice when it's the match's best too", () => {

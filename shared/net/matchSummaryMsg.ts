@@ -35,7 +35,7 @@ export interface HighlightEntry {
     fired: boolean;
     /** swung a melee weapon since the previous frame */
     swung: boolean;
-    /** 0 above ground, 1 below (bunkers) */
+    /** as in the game: 0 above ground, 1 below (bunkers, under bridges), 2 and 3 the same but on stairs */
     layer: number;
     /** index into Highlight.strings: the weapon in hand, -1 for none */
     weapon: number;
@@ -54,6 +54,9 @@ export interface HighlightEvent {
     victim: number;
     x: number;
     y: number;
+    layer: number;
+    /** index into Highlight.strings: what did it, -1 if it wasn't a weapon */
+    weapon: number;
 }
 
 /** A bullet's whole flight: from where it was fired to where it stopped (hit something, or ran out). */
@@ -68,6 +71,7 @@ export interface HighlightBullet {
     y1: number;
     /** index into Highlight.strings: the bullet type */
     type: number;
+    layer: number;
 }
 
 export interface HighlightExplosion {
@@ -77,6 +81,7 @@ export interface HighlightExplosion {
     y: number;
     /** index into Highlight.strings: the explosion type */
     type: number;
+    layer: number;
 }
 
 /** Something in the air or hanging about at one moment: a thrown grenade, or a puff of smoke. */
@@ -87,6 +92,7 @@ export interface HighlightProp {
     y: number;
     /** a grenade's height off the ground, or a smoke puff's radius */
     z: number;
+    layer: number;
 }
 
 /** An obstacle (tree, wall, crate, door...) around where the replay happens. */
@@ -97,8 +103,21 @@ export interface HighlightObstacle {
     y: number;
     ori: number;
     scale: number;
+    layer: number;
     /** seconds from the start of the replay when it was destroyed: 0 if it already was, Infinity if never */
     deadAt: number;
+}
+
+/** A door opening or closing during the replay: where it is from then on. */
+export interface HighlightDoor {
+    /** index into Highlight.obstacles */
+    obstacle: number;
+    /** seconds from the start of the replay */
+    t: number;
+    x: number;
+    y: number;
+    ori: number;
+    open: boolean;
 }
 
 /** A building around where the replay happens (its floors and roofs; the walls are obstacles). */
@@ -108,8 +127,21 @@ export interface HighlightBuilding {
     x: number;
     y: number;
     ori: number;
+    layer: number;
     ceilingDead: boolean;
 }
+
+/** A bunker or bridge around where the replay happens: where its stairs and lower level are. */
+export interface HighlightStructure {
+    /** index into Highlight.strings */
+    type: number;
+    x: number;
+    y: number;
+    ori: number;
+}
+
+/** frames between the safe zone positions in a replay */
+export const GAS_EVERY = 20;
 
 export enum HighlightKind {
     /** the match's biggest multi-kill */
@@ -141,12 +173,14 @@ export interface Highlight {
     events: HighlightEvent[];
     bullets: HighlightBullet[];
     explosions: HighlightExplosion[];
-    /** the layer it happened on (0 above ground, 1 below); the scene is of that layer */
+    /** the layer it happened on (0 above ground, 1 below) */
     layer: number;
     obstacles: HighlightObstacle[];
+    doors: HighlightDoor[];
     buildings: HighlightBuilding[];
-    /** the safe zone at the time */
-    gas: { x: number; y: number; rad: number };
+    structures: HighlightStructure[];
+    /** the safe zone every GAS_EVERY frames (at least one) */
+    gas: Array<{ x: number; y: number; rad: number }>;
 }
 
 /** Positions are sent to a thirtieth of a unit or so, which needs this much room. */
@@ -229,8 +263,8 @@ function writeClip(s: BitStream, h: Highlight) {
             const turn = (((e.dir / (Math.PI * 2)) % 1) + 1) % 1;
             s.writeUint8(Math.round(turn * 255) % 256);
             s.writeUint8(
-                (e.downed ? 1 : 0) | (e.fired ? 2 : 0) | (e.swung ? 4 : 0) | (e.layer & 1 ? 8 : 0)
-                    | ((e.bag & 3) << 4),
+                (e.downed ? 1 : 0) | (e.fired ? 2 : 0) | (e.swung ? 4 : 0) | ((e.layer & 3) << 3)
+                    | ((e.bag & 3) << 5),
             );
             idx8(e.weapon);
             idx8(e.helmet);
@@ -243,6 +277,7 @@ function writeClip(s: BitStream, h: Highlight) {
             pos(p.x);
             pos(p.y);
             s.writeFloat(Math.min(Math.max(p.z, 0), 16), 0, 16, 8);
+            s.writeBits(p.layer & 3, 2);
         });
     });
     s.writeArray(h.events, 6, (e) => {
@@ -251,6 +286,8 @@ function writeClip(s: BitStream, h: Highlight) {
         s.writeUint8(e.victim);
         pos(e.x);
         pos(e.y);
+        s.writeBits(e.layer & 3, 2);
+        s.writeUint16(e.weapon < 0 ? 65535 : e.weapon);
     });
     s.writeArray(h.bullets, 12, (b) => {
         time(b.t);
@@ -260,32 +297,50 @@ function writeClip(s: BitStream, h: Highlight) {
         pos(b.x1);
         pos(b.y1);
         s.writeUint16(b.type);
+        s.writeBits(b.layer & 3, 2);
     });
     s.writeArray(h.explosions, 9, (e) => {
         time(e.t);
         pos(e.x);
         pos(e.y);
         s.writeUint16(e.type);
+        s.writeBits(e.layer & 3, 2);
     });
     s.writeUint8(h.layer);
     s.writeArray(h.obstacles, 12, (o) => {
         s.writeUint16(o.type);
         pos(o.x);
         pos(o.y);
-        s.writeUint8(o.ori & 3);
+        s.writeBits(o.ori & 3, 2);
+        s.writeBits(o.layer & 3, 2);
         s.writeFloat(Math.min(Math.max(o.scale, 0), 4), 0, 4, 10);
         if (Number.isFinite(o.deadAt)) time(o.deadAt);
         else s.writeUint16(NEVER);
+    });
+    s.writeArray(h.doors, 10, (d) => {
+        s.writeUint16(d.obstacle);
+        time(d.t);
+        pos(d.x);
+        pos(d.y);
+        s.writeBits((d.ori & 3) | (d.open ? 4 : 0), 3);
     });
     s.writeArray(h.buildings, 10, (b) => {
         s.writeUint16(b.type);
         pos(b.x);
         pos(b.y);
-        s.writeUint8((b.ori & 3) | (b.ceilingDead ? 4 : 0));
+        s.writeUint8((b.ori & 3) | (b.ceilingDead ? 4 : 0) | ((b.layer & 3) << 3));
     });
-    pos(h.gas.x);
-    pos(h.gas.y);
-    s.writeFloat(Math.min(Math.max(h.gas.rad, 0), POS_MAX), 0, POS_MAX, 16);
+    s.writeArray(h.structures, 8, (b) => {
+        s.writeUint16(b.type);
+        pos(b.x);
+        pos(b.y);
+        s.writeBits(b.ori & 3, 2);
+    });
+    s.writeArray(h.gas, 8, (g) => {
+        pos(g.x);
+        pos(g.y);
+        pos(g.rad);
+    });
 }
 
 function readClip(s: BitStream): Highlight {
@@ -320,8 +375,8 @@ function readClip(s: BitStream): Highlight {
                 downed: !!(flags & 1),
                 fired: !!(flags & 2),
                 swung: !!(flags & 4),
-                layer: flags & 8 ? 1 : 0,
-                bag: (flags >> 4) & 3,
+                layer: (flags >> 3) & 3,
+                bag: (flags >> 5) & 3,
                 weapon,
                 helmet,
                 health,
@@ -330,13 +385,31 @@ function readClip(s: BitStream): Highlight {
     const props = s.readArray(10, () =>
         s.readArray(8, () => {
             const type = s.readUint16();
-            return { type: type === 65535 ? -1 : type, x: pos(), y: pos(), z: s.readFloat(0, 16, 8) };
+            return {
+                type: type === 65535 ? -1 : type,
+                x: pos(),
+                y: pos(),
+                z: s.readFloat(0, 16, 8),
+                layer: s.readBits(2),
+            };
         }));
     const events = s.readArray(6, () => {
         const frame = s.readUint16();
         const killer = s.readUint8();
         const victim = s.readUint8();
-        return { frame, killer: killer === 255 ? -1 : killer, victim, x: pos(), y: pos() };
+        const x = pos();
+        const y = pos();
+        const layer = s.readBits(2);
+        const weapon = s.readUint16();
+        return {
+            frame,
+            killer: killer === 255 ? -1 : killer,
+            victim,
+            x,
+            y,
+            layer,
+            weapon: weapon === 65535 ? -1 : weapon,
+        };
     });
     const bullets = s.readArray(12, () => ({
         t: time(),
@@ -346,26 +419,43 @@ function readClip(s: BitStream): Highlight {
         x1: pos(),
         y1: pos(),
         type: s.readUint16(),
+        layer: s.readBits(2),
     }));
-    const explosions = s.readArray(9, () => ({ t: time(), x: pos(), y: pos(), type: s.readUint16() }));
+    const explosions = s.readArray(9, () => ({
+        t: time(),
+        x: pos(),
+        y: pos(),
+        type: s.readUint16(),
+        layer: s.readBits(2),
+    }));
     const layer = s.readUint8();
     const obstacles = s.readArray(12, () => {
         const type = s.readUint16();
         const x = pos();
         const y = pos();
-        const ori = s.readUint8() & 3;
+        const ori = s.readBits(2);
+        const layer = s.readBits(2);
         const scale = s.readFloat(0, 4, 10);
         const dead = s.readUint16();
-        return { type, x, y, ori, scale, deadAt: dead === NEVER ? Infinity : dead / TIME_STEP };
+        return { type, x, y, ori, layer, scale, deadAt: dead === NEVER ? Infinity : dead / TIME_STEP };
+    });
+    const doors = s.readArray(10, () => {
+        const obstacle = s.readUint16();
+        const t = time();
+        const x = pos();
+        const y = pos();
+        const bits = s.readBits(3);
+        return { obstacle, t, x, y, ori: bits & 3, open: !!(bits & 4) };
     });
     const buildings = s.readArray(10, () => {
         const type = s.readUint16();
         const x = pos();
         const y = pos();
         const bits = s.readUint8();
-        return { type, x, y, ori: bits & 3, ceilingDead: !!(bits & 4) };
+        return { type, x, y, ori: bits & 3, layer: (bits >> 3) & 3, ceilingDead: !!(bits & 4) };
     });
-    const gas = { x: pos(), y: pos(), rad: s.readFloat(0, POS_MAX, 16) };
+    const structures = s.readArray(8, () => ({ type: s.readUint16(), x: pos(), y: pos(), ori: s.readBits(2) }));
+    const gas = s.readArray(8, () => ({ x: pos(), y: pos(), rad: pos() }));
     return {
         kind,
         starId,
@@ -381,7 +471,9 @@ function readClip(s: BitStream): Highlight {
         explosions,
         layer,
         obstacles,
+        doors,
         buildings,
+        structures,
         gas,
     };
 }

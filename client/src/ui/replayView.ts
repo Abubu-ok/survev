@@ -7,11 +7,19 @@ import type { OutfitDef } from "../../../shared/defs/gameObjects/outfitDefs.ts";
 import type { ThrowableDef } from "../../../shared/defs/gameObjects/throwableDefs.ts";
 import type { BuildingDef, FloorImage } from "../../../shared/defs/mapObjects/buildings/buildingDefs.ts";
 import type { ObstacleDef } from "../../../shared/defs/mapObjects/obstacles/obstacleDefs.ts";
+import type { StructureDef } from "../../../shared/defs/mapObjects/structureDefs.ts";
 import { GameObjectDefs, MapObjectDefs } from "../../../shared/defs/register.ts";
 import { FactionTeam, GameConfig } from "../../../shared/gameConfig.ts";
-import { type Highlight, type HighlightEntry, HighlightKind, type SummaryPlayer } from "../../../shared/net/net.ts";
-import { type AABB, coldet } from "../../../shared/utils/coldet.ts";
+import {
+    GAS_EVERY,
+    type Highlight,
+    type HighlightEntry,
+    HighlightKind,
+    type SummaryPlayer,
+} from "../../../shared/net/net.ts";
+import { type AABB, coldet, type Collider } from "../../../shared/utils/coldet.ts";
 import { collider } from "../../../shared/utils/collider.ts";
+import { mapHelpers } from "../../../shared/utils/mapHelpers.ts";
 import { math } from "../../../shared/utils/math.ts";
 import { util } from "../../../shared/utils/util.ts";
 import { v2, type Vec2 } from "../../../shared/utils/v2.ts";
@@ -20,14 +28,16 @@ import type { AudioManager } from "../audioManager.ts";
 import { CreateJS } from "../lib/createJS.ts";
 import type { Map } from "../map.ts";
 import { ExplosionEffectDefs } from "../objects/explosion.ts";
+import { getColorValue, getRangeValue, ParticleDefs } from "../objects/particles.ts";
 import { Gun } from "../objects/player.ts";
+import { SDK } from "../sdk/sdk.ts";
 import soundDefs from "../soundDefs.ts";
 
 /**
  * Plays the end-of-match best moment back the way the game looks: the real map (ground, buildings, trees, walls)
  * and players drawn with their outfits, helmets, backpacks and the weapon in hand, bullets flying, explosions,
- * things breaking, and a camera that follows the star. Time is set from outside (see MatchSummaryUi), so it can
- * be paused, scrubbed and slowed like a video.
+ * things breaking, doors, bunkers, and a camera that follows the star (or anyone else in it). Time is set from
+ * outside (see MatchSummaryUi), so it can be paused, scrubbed and slowed like a video.
  */
 
 /** sprite pixels per world unit, as in the game */
@@ -356,24 +366,87 @@ class ReplayPlayer {
 
 interface SceneSprite {
     sprite: PIXI.Sprite;
+    layer: number;
+    /** trees and roofs: drawn over players on stairs too */
+    tall: boolean;
     /** obstacles: when it breaks, and what's left after */
     deadAt?: number;
     residue?: PIXI.Texture;
     alive?: PIXI.Texture;
     aliveAlpha?: number;
+    scale?: { x: number; y: number };
+    /** how much smaller what's left is */
+    deadScale?: number;
+    /** doors: where it is from each time on (the first: from the start), and how long it takes to get there */
+    moves?: Array<{ t: number; x: number; y: number; rot: number }>;
+    doorTime?: number;
+}
+
+/** A flying bit of something (splinters, blood): where it starts and how it goes, so any moment can be drawn. */
+interface Bit {
+    t: number;
+    life: number;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    drag: number;
+    rot: number;
+    spin: number;
+    texture: PIXI.Texture;
+    tint: number;
+    scale0: number;
+    scale1: number;
+    alpha: number;
+    layer: number;
+}
+
+/** A number that pops off someone who got hurt. */
+interface Hit {
+    t: number;
+    idx: number;
+    amount: number;
+    x: number;
+    y: number;
+    layer: number;
+    kill: boolean;
 }
 
 interface Ceiling {
     sprites: PIXI.Sprite[];
     regions: AABB[];
     alpha: number;
+    layer: number;
 }
+
+/** how long a damage number stays, and a kill callout */
+const HIT_TIME = 0.9;
+const CALLOUT_TIME = 1.7;
+
+const KILL_STREAKS = ["", "", "DOUBLE KILL", "TRIPLE KILL", "QUAD KILL", "PENTA KILL"];
 
 export class ReplayView {
     renderer: PIXI.IRenderer;
     stage = new PIXI.Container();
     world = new PIXI.Container();
     hud = new PIXI.Container();
+    /**
+     * The game's drawing order (see Renderer): above ground, below ground (with the dark of a bunker between the
+     * two), things on stairs (cut off where the ground hides the level below), and what goes over everything
+     */
+    groups = [0, 1, 2, 3].map(() => {
+        const c = new PIXI.Container();
+        c.sortableChildren = true;
+        return c;
+    });
+    dark = new PIXI.Graphics();
+    stairMask = new PIXI.Graphics();
+    /** the level we're looking at (0-3), and how far the one below ground and its dark are faded in */
+    viewLayer = -1;
+    belowAlpha = 0;
+    darkAlpha = 0;
+    /** where each bunker's lower level is, and whether it's really under the ground (bridges aren't) */
+    lower: Array<{ col: Collider; underground: boolean }> = [];
     players: ReplayPlayer[] = [];
     names: PIXI.Text[] = [];
     scene: SceneSprite[] = [];
@@ -386,6 +459,32 @@ export class ReplayView {
     recDot = new PIXI.Graphics();
     starHud = new PIXI.Container();
     starHealth = new PIXI.Graphics();
+    callout = new PIXI.Container();
+    calloutBig = new PIXI.Text("", {
+        fontFamily: "Arial",
+        fontSize: 30,
+        fontWeight: "900",
+        fill: 0xffffff,
+        stroke: 0x000000,
+        strokeThickness: 5,
+        letterSpacing: 2,
+    });
+    calloutSmall = new PIXI.Text("", {
+        fontFamily: "Arial",
+        fontSize: 17,
+        fontWeight: "bold",
+        fill: 0xffffff,
+        stroke: 0x000000,
+        strokeThickness: 4,
+    });
+    /** damage numbers (worked out from how everyone's health went) */
+    hits: Hit[] = [];
+    hitTexts: PIXI.Text[] = [];
+    /** splinters and blood */
+    bits: Bit[] = [];
+    bitSprites: PIXI.Sprite[] = [];
+    gas = new PIXI.Graphics();
+    gasKey = "";
     starText = new PIXI.Text("", { fontFamily: "Arial", fontSize: 15, fontWeight: "bold", fill: 0xffffff });
     /** health bars over whoever just got hurt */
     bars = new PIXI.Graphics();
@@ -395,11 +494,15 @@ export class ReplayView {
     audio?: ReplayAudio;
     soundOn = true;
     cam?: Vec2;
+    /** watching someone else now: the camera goes straight there */
+    cut = false;
     lastT = 0;
     viewWidth = VIEW_CLOSE;
-    /** follow the star, or watch the whole area */
+    /** follow someone, or watch the whole area */
     follow = true;
     starIdx: number;
+    /** who the camera follows (index into h.ids) */
+    watching: number;
     teams: number[];
     tracerTints: Record<string, { regular: number }>;
     bulletStart: Vec2[];
@@ -431,15 +534,30 @@ export class ReplayView {
             this.audio = undefined;
         }
         this.stage.addChild(this.world, this.hud);
-        this.world.sortableChildren = true;
+        this.world.addChild(this.groups[0], this.dark, this.groups[1], this.groups[2], this.groups[3]);
         this.starIdx = h.ids.indexOf(h.starId);
+        this.watching = this.starIdx;
         this.teams = h.ids.map((id) => byId.get(id)?.teamId ?? 0);
         this.tracerTints = util.mergeDeep({}, GameConfig.tracerColors, map?.getMapDef().biome.tracerColors ?? {});
         this.bulletStart = h.bullets.map((b) => v2.create(b.x0, b.y0));
         this.bulletDir = h.bullets.map((b) => v2.normalizeSafe(v2.create(b.x1 - b.x0, b.y1 - b.y0), v2.create(1, 0)));
         this.buildScene();
         this.buildPlayers();
+        this.buildEffects();
         this.buildHud();
+        this.warmUp();
+    }
+
+    /** Draws every level there is to see once, so going down some stairs doesn't stutter while it loads. */
+    warmUp() {
+        const levels = new Set([this.h.layer]);
+        for (const f of this.h.frames) for (const e of f) if (e.idx === this.starIdx) levels.add(e.layer);
+        for (const level of [...levels].reverse()) {
+            this.setViewLayer(level);
+            this.groups[1].visible = level > 0;
+            this.dark.visible = level === 1;
+            this.renderer.render(this.stage);
+        }
     }
 
     destroy() {
@@ -460,24 +578,51 @@ export class ReplayView {
         const valueAdjust = map?.getMapDef().biome.valueAdjust ?? 1;
         const adjust = (tint: number) => (valueAdjust < 1 ? util.adjustValue(tint, valueAdjust) : tint);
 
-        // the ground: the game's own terrain (grass, beach, rivers, grid), or the dark of a bunker
+        // the ground: the game's own terrain (grass, beach, rivers, grid)
         const ground = new PIXI.Graphics();
-        if (h.layer === 0 && map) {
+        if (map) {
             // (canvas mode draws the grass too; the game leaves it to the background colour)
             map.renderTerrain(ground, 2 / PPU, true, false);
             ground.scale.set(1, -1);
         } else {
             ground.beginFill(0x1d1d1d);
-            ground.drawRect(
-                -100,
-                -(map?.height ?? 1024) - 100,
-                (map?.width ?? 1024) + 200,
-                (map?.height ?? 1024) + 200,
-            );
+            ground.drawRect(-2000, -4000, 6000, 6000);
             ground.endFill();
         }
         ground.zIndex = -1e9;
-        this.world.addChild(ground);
+        this.groups[0].addChild(ground);
+        this.dark.beginFill(map?.getMapDef().biome.colors.underground ?? 0x1b0d03);
+        this.dark.drawRect(-2000, -4000, 6000, 6000);
+        this.dark.endFill();
+
+        // bunkers and bridges: their lower levels, and where the ground hides those
+        this.stairMask.beginFill(0xffffff);
+        this.stairMask.drawRect(-2000, -4000, 6000, 6000);
+        for (const st of h.structures) {
+            const def = defOf<StructureDef>(h.strings[st.type]);
+            if (def?.type !== "structure") continue;
+            const pos = v2.create(st.x, st.y);
+            const rot = math.oriToRad(st.ori);
+            for (const m of def.mask) {
+                const box = collider.transform(m, pos, rot, 1) as AABB;
+                this.stairMask.beginHole();
+                this.stairMask.drawRect(box.min.x, -box.max.y, box.max.x - box.min.x, box.max.y - box.min.y);
+                this.stairMask.endHole();
+            }
+            const low = def.layers[1];
+            if (!low) continue;
+            const inherit = low.inheritOri === undefined || low.inheritOri;
+            this.lower.push({
+                col: collider.transform(
+                    mapHelpers.getBoundingCollider(low.type),
+                    v2.add(pos, low.pos),
+                    math.oriToRad(inherit ? st.ori + low.ori : low.ori),
+                    1,
+                ),
+                underground: low.underground ?? true,
+            });
+        }
+        this.stairMask.endFill();
 
         // buildings: floors under everything, roofs over everything (see updateCeilings)
         for (const b of h.buildings) {
@@ -496,13 +641,18 @@ export class ReplayView {
                 s.tint = adjust(img.tint ?? 0xffffff);
                 s.alpha = img.alpha ?? 1;
                 s.zIndex = z;
-                this.world.addChild(s);
                 return s;
             };
-            for (const img of def.floor.imgs) add(img, zIdx * 1000);
+            for (const img of def.floor.imgs) {
+                this.scene.push({ sprite: add(img, zIdx * 1000), layer: b.layer, tall: false });
+            }
             if (b.ceilingDead) continue;
-            const ceiling: Ceiling = { sprites: [], regions: [], alpha: 1 };
-            for (const img of def.ceiling.imgs) ceiling.sprites.push(add(img, (750 - zIdx) * 1000 + 999));
+            const ceiling: Ceiling = { sprites: [], regions: [], alpha: 1, layer: b.layer };
+            for (const img of def.ceiling.imgs) {
+                const s = add(img, (750 - zIdx) * 1000 + 999);
+                ceiling.sprites.push(s);
+                this.scene.push({ sprite: s, layer: b.layer, tall: true });
+            }
             for (const r of def.ceiling.zoomRegions) {
                 if (r.zoomIn) ceiling.regions.push(collider.transform(r.zoomIn, pos, rot, 1) as AABB);
             }
@@ -510,7 +660,13 @@ export class ReplayView {
         }
 
         // obstacles: trees, rocks, walls, crates, doors... as they were when it started
-        for (const o of h.obstacles) {
+        const doorMoves = new globalThis.Map<number, typeof h.doors>();
+        for (const d of h.doors) {
+            const list = doorMoves.get(d.obstacle);
+            if (list) list.push(d);
+            else doorMoves.set(d.obstacle, [d]);
+        }
+        for (const [i, o] of h.obstacles.entries()) {
             const def = defOf<ObstacleDef>(h.strings[o.type]);
             if (def?.type !== "obstacle" || !def.img) continue;
             const img = def.img;
@@ -526,29 +682,162 @@ export class ReplayView {
             s.tint = adjust(img.tint ?? 0xffffff);
             s.alpha = img.alpha ?? 1;
             s.zIndex = (img.zIdx ?? 0) * 1000 + 1;
-            this.world.addChild(s);
-            this.scene.push({
+            const item: SceneSprite = {
                 sprite: s,
+                layer: o.layer,
+                tall: (img.zIdx ?? 0) >= 50,
                 deadAt: o.deadAt,
                 alive: s.texture,
                 aliveAlpha: s.alpha,
                 residue: tex(img.residue),
-            });
+                scale: { x: s.scale.x, y: s.scale.y },
+                // (already broken at the start: it comes at that size)
+                deadScale: o.deadAt > 0 ? def.scale.destroy : 1,
+            };
+            const moves = doorMoves.get(i);
+            if (moves) {
+                item.moves = [{ t: -Infinity, x: o.x, y: o.y, rot: s.rotation }];
+                for (const d of moves) {
+                    // (turning the short way round)
+                    const prev = item.moves[item.moves.length - 1].rot;
+                    const rot = prev + math.angleDiff(prev, -math.oriToRad(d.ori));
+                    item.moves.push({ t: d.t, x: d.x, y: d.y, rot });
+                }
+                // (the game turns doors by half a circle a second, times their speed)
+                item.doorTime = 0.5 / Math.max(def.door?.openSpeed ?? 7, 0.1);
+            }
+            this.scene.push(item);
         }
 
-        // the gas: red outside the safe zone
-        const gas = new PIXI.Graphics();
-        gas.beginFill(0xff0000, 0.6);
-        gas.drawRect(-2000, -4000, 6000, 6000);
-        gas.beginHole();
-        gas.drawCircle(h.gas.x, -h.gas.y, h.gas.rad);
-        gas.endHole();
-        gas.endFill();
-        gas.zIndex = 1e9;
-        this.world.addChild(gas);
-
+        this.gas.zIndex = 1e9;
         this.blasts.zIndex = 900 * 1000;
-        this.world.addChild(this.blasts);
+        this.groups[3].addChild(this.gas, this.blasts);
+    }
+
+    /** red outside the safe zone, as it was at replay time `t` */
+    drawGas(t: number) {
+        const list = this.h.gas;
+        const f = math.clamp(t / (this.h.frameDt * GAS_EVERY), 0, list.length - 1);
+        const a = list[Math.floor(f)];
+        const b = list[Math.min(Math.floor(f) + 1, list.length - 1)];
+        const x = math.lerp(f % 1, a.x, b.x);
+        const y = math.lerp(f % 1, a.y, b.y);
+        const rad = math.lerp(f % 1, a.rad, b.rad);
+        const key = `${x.toFixed(2)}|${y.toFixed(2)}|${rad.toFixed(2)}`;
+        if (key === this.gasKey) return;
+        this.gasKey = key;
+        const g = this.gas;
+        g.clear();
+        g.beginFill(0xff0000, 0.6);
+        g.drawRect(-2000, -4000, 6000, 6000);
+        if (rad > 0.1) {
+            g.beginHole();
+            g.drawCircle(x, -y, rad);
+            g.endHole();
+        }
+        g.endFill();
+    }
+
+    put(sprite: PIXI.DisplayObject, group: PIXI.Container) {
+        if (sprite.parent !== group) group.addChild(sprite);
+    }
+
+    /** Looks at another level: what's tall there goes over the stairs, and the ground is cut open or not. */
+    setViewLayer(layer: number) {
+        if (layer === this.viewLayer) return;
+        this.viewLayer = layer;
+        for (const s of this.scene) {
+            this.put(s.sprite, s.tall && s.layer === layer ? this.groups[3] : this.groups[s.layer & 3]);
+        }
+        const stairs = this.groups[2];
+        if (layer === 0) {
+            stairs.addChild(this.stairMask);
+            stairs.mask = this.stairMask;
+        } else {
+            stairs.mask = null;
+            stairs.removeChild(this.stairMask);
+        }
+    }
+
+    /** something on `layer` can be seen from the level being watched */
+    sees(layer: number) {
+        return !!util.sameLayer(layer, this.viewLayer);
+    }
+
+    /** below ground for real (dark all around), rather than under a bridge */
+    isUnderground(pos: Vec2) {
+        if (this.viewLayer !== 1) return false;
+        return this.lower.find((l) => collider.intersectCircle(l.col, pos, 1))?.underground ?? true;
+    }
+
+    /** Everything that flies off things: worked out once, so going back and forth shows the same again. */
+    buildEffects() {
+        const h = this.h;
+        const burst = (type: string, n: number, t: number, at: Vec2, speed: [number, number], layer: number) => {
+            const def = ParticleDefs[type];
+            if (!def) return;
+            for (let i = 0; i < n; i++) {
+                const vel = v2.randomUnit(util.random(speed[0], speed[1]));
+                const scale0 = getRangeValue(def.scale.start);
+                const life = getRangeValue(def.life);
+                this.bits.push({
+                    t,
+                    life,
+                    x: at.x,
+                    y: at.y,
+                    vx: vel.x,
+                    vy: vel.y,
+                    drag: Math.max(getRangeValue(def.drag), 0.01),
+                    rot: Math.random() * Math.PI * 2,
+                    spin: getRangeValue(def.rotVel) * (Math.random() < 0.5 ? -1 : 1),
+                    texture: tex(util.randomItem(def.image)),
+                    tint: getColorValue(def.color ?? 0xffffff),
+                    scale0,
+                    scale1: def.scale.exp !== undefined
+                        ? Math.max(scale0 + def.scale.exp * life, 0)
+                        : getRangeValue(def.scale.end ?? scale0),
+                    alpha: def.alpha.start,
+                    layer,
+                });
+            }
+        };
+        for (const o of h.obstacles) {
+            if (!Number.isFinite(o.deadAt) || o.deadAt <= 0) continue;
+            const def = defOf<ObstacleDef>(h.strings[o.type]);
+            if (def?.type !== "obstacle") continue;
+            const kinds = Array.isArray(def.explodeParticle) ? def.explodeParticle : [def.explodeParticle];
+            for (let i = 0; i < 8; i++) burst(util.randomItem(kinds), 1, o.deadAt, o, [5, 15], o.layer);
+        }
+
+        // who got hurt when, from how their health went
+        const last: Array<HighlightEntry | undefined> = [];
+        for (let f = 0; f < h.frames.length; f++) {
+            const t = f * h.frameDt;
+            for (const ev of h.events) {
+                const was = last[ev.victim];
+                if (ev.frame !== f || !was) continue;
+                last[ev.victim] = undefined;
+                // (nobody did it: the gas, or bleeding out)
+                if (ev.weapon < 0) continue;
+                const { x, y, layer } = ev;
+                this.hits.push({ t, idx: ev.victim, amount: was.health, x, y, layer, kill: true });
+            }
+            for (const e of h.frames[f]) {
+                const was = last[e.idx];
+                last[e.idx] = e;
+                if (!was) continue;
+                // knocked down: their health starts over
+                const amount = e.downed && !was.downed ? was.health : was.health - e.health;
+                // (small steps are the gas or bleeding out)
+                if (amount < (was.downed ? 6 : 3)) continue;
+                this.hits.push({ t, idx: e.idx, amount, x: e.x, y: e.y, layer: e.layer, kill: false });
+            }
+        }
+        if (SDK.disableBloodParticles()) return;
+        for (const hit of this.hits) {
+            const n = hit.kill ? 5 : Math.min(1 + Math.floor(hit.amount / 15), 4);
+            burst("bloodSplat", n, hit.t, hit, [1, 5], hit.layer);
+        }
     }
 
     buildPlayers() {
@@ -557,7 +846,7 @@ export class ReplayView {
             const p = new ReplayPlayer();
             p.root.zIndex = 18 * 1000 + 500 + i;
             p.root.visible = false;
-            this.world.addChild(p.root);
+            this.groups[0].addChild(p.root);
             this.players.push(p);
             const info = this.byId.get(h.ids[i]);
             const star = i === this.starIdx;
@@ -593,7 +882,7 @@ export class ReplayView {
             s.position.copyFrom(ReplayView.at(ev.x, ev.y));
             s.zIndex = 17 * 1000;
             s.visible = false;
-            this.world.addChild(s);
+            this.groups[ev.layer & 3].addChild(s);
             this.skulls.push(s);
         }
     }
@@ -627,6 +916,48 @@ export class ReplayView {
         this.starHud.addChild(this.starHealth, this.starText);
         this.hud.addChild(this.starHud);
         this.hud.addChildAt(this.bars, 0);
+
+        this.calloutBig.anchor.set(0.5, 0.5);
+        this.calloutSmall.anchor.set(0.5, 0);
+        this.calloutSmall.position.set(0, 20);
+        this.callout.addChild(this.calloutBig, this.calloutSmall);
+        this.callout.position.set(w / 2, 74);
+        this.callout.visible = false;
+        this.hud.addChild(this.callout);
+    }
+
+    nameOf(idx: number) {
+        return idx >= 0 ? this.byId.get(this.h.ids[idx])?.name ?? "?" : "";
+    }
+
+    weaponOf(type: number) {
+        return defOf<{ name?: string }>(this.h.strings[type])?.name ?? "";
+    }
+
+    /** Who's worth watching: the star, whoever got them, whoever they got, then anyone else with a kill. */
+    cast(): number[] {
+        const out = new Set([this.starIdx]);
+        for (const ev of this.h.events) if (ev.victim === this.starIdx) out.add(ev.killer);
+        for (const ev of this.h.events) if (ev.killer === this.starIdx) out.add(ev.victim);
+        for (const ev of this.h.events) out.add(ev.killer);
+        return [...out].filter((i) => i >= 0);
+    }
+
+    /** the player drawn at a point of the canvas (0-1 across and down), if there's one near enough */
+    playerAt(fx: number, fy: number): number | undefined {
+        let best: number | undefined;
+        let dist = 2.5;
+        for (let i = 0; i < this.players.length; i++) {
+            const root = this.players[i].root;
+            if (!root.visible) continue;
+            const p = this.world.toGlobal(root.position);
+            const d = Math.hypot(p.x - fx * WIDTH, p.y - fy * HEIGHT) / this.world.scale.x;
+            if (d < dist) {
+                dist = d;
+                best = i;
+            }
+        }
+        return best;
     }
 
     /** The two frames around replay time `t`, and how far between them. */
@@ -658,20 +989,28 @@ export class ReplayView {
         this.lastT = t;
         const { i: fi } = this.frameAt(t);
 
+        // who we're watching, and so which level (the whole fight is seen from the star's)
+        const watched = this.entryAt(t, this.followed);
+        const starPos = watched?.pos;
+        if (watched) this.setViewLayer(watched.e.layer);
+        else if (jumped) this.setViewLayer(h.layer);
+        this.drawLevels(realDt, jumped || this.cut, starPos);
+
         // players
-        let starPos: Vec2 | undefined;
         for (let idx = 0; idx < this.players.length; idx++) {
             const rp = this.players[idx];
             const at = this.entryAt(t, idx);
             const name = this.names[idx];
-            if (!at || at.e.layer !== h.layer) {
+            if (!at) {
                 rp.root.visible = false;
                 name.visible = false;
                 continue;
             }
             const e = at.e;
-            if (idx === this.starIdx) starPos = at.pos;
-            rp.root.visible = true;
+            rp.root.visible = this.sees(e.layer);
+            // on the same stairs (or coming down them): over the floor of both levels
+            const onStairs = !!(e.layer & 2) && (e.layer & 1) === (this.viewLayer & 1);
+            this.put(rp.root, onStairs ? this.groups[3] : this.groups[e.layer & 3]);
             rp.setLook(
                 h.strings[h.outfits[idx]] ?? "outfitBase",
                 h.strings[e.weapon] ?? "fists",
@@ -704,9 +1043,10 @@ export class ReplayView {
         }
 
         // camera: follows the star (or takes in everything), smoothly
-        const target = this.follow ? starPos ?? this.cam ?? v2.create(h.gas.x, h.gas.y) : this.overviewCenter();
-        if (!this.cam || jumped) this.cam = v2.copy(target);
+        const target = this.follow ? starPos ?? this.cam ?? this.overviewCenter() : this.overviewCenter();
+        if (!this.cam || jumped || this.cut) this.cam = v2.copy(target);
         else this.cam = v2.lerp(Math.min(1, realDt * 5), this.cam, target);
+        this.cut = false;
         const viewWidth = this.follow ? this.viewWidth : this.overviewWidth();
         const k = W / viewWidth;
         this.world.scale.set(k, k);
@@ -716,16 +1056,28 @@ export class ReplayView {
         if (!jumped && t > this.soundT) this.playSounds(this.soundT, t);
         this.soundT = t;
 
-        // what was destroyed by now
+        // what was destroyed by now, and how the doors are
         for (const s of this.scene) {
+            if (s.moves) {
+                let i = s.moves.length - 1;
+                while (i > 0 && s.moves[i].t > t) i--;
+                const to = s.moves[i];
+                const from = s.moves[Math.max(i - 1, 0)];
+                const k = i > 0 ? math.clamp((t - to.t) / s.doorTime!, 0, 1) : 1;
+                s.sprite.position.copyFrom(ReplayView.at(math.lerp(k, from.x, to.x), math.lerp(k, from.y, to.y)));
+                s.sprite.rotation = math.lerp(k, from.rot, to.rot);
+            }
             if (s.deadAt === undefined || !Number.isFinite(s.deadAt)) continue;
             const dead = t >= s.deadAt;
             s.sprite.texture = dead ? s.residue! : s.alive!;
             s.sprite.alpha = dead ? 0.75 : s.aliveAlpha!;
+            const size = dead ? s.deadScale! : 1;
+            s.sprite.scale.set(s.scale!.x * size, s.scale!.y * size);
         }
         // roofs: see-through over the star, like the game does for you
         for (const c of this.ceilings) {
             const inside = !!starPos
+                && this.sees(c.layer)
                 && c.regions.some((r) => coldet.testCircleAabb(starPos!, 1, r.min, r.max));
             const goal = inside ? 0 : 1;
             c.alpha = jumped ? goal : c.alpha + (goal - c.alpha) * Math.min(1, realDt * 8);
@@ -736,6 +1088,8 @@ export class ReplayView {
         this.drawExplosions(t);
         this.drawMuzzleFlashes(t);
         this.drawProps(t);
+        this.drawBits(t);
+        this.drawGas(t);
         for (let i = 0; i < this.skulls.length; i++) this.skulls[i].visible = h.events[i].frame <= fi;
 
         // names over heads
@@ -743,18 +1097,137 @@ export class ReplayView {
             const rp = this.players[idx];
             const name = this.names[idx];
             const show = rp.root.visible
-                && (idx === this.starIdx || h.ids[idx] === this.localId || h.ids.length <= 10 || this.follow);
+                && (idx === this.followed || h.ids[idx] === this.localId || h.ids.length <= 10 || this.follow);
             name.visible = show;
             if (!show) continue;
             const p = this.world.toGlobal(rp.root.position);
             name.position.set(p.x, p.y - k * 1.6);
         }
         this.drawHealthBars(t, k);
+        this.drawHits(t, k);
+        this.drawCallout(t);
         this.drawHud(t, fi);
         this.renderer.render(this.stage);
     }
 
     soundT = 0;
+
+    /** whose side it's seen from (the whole fight: the star's) */
+    get followed() {
+        return this.follow ? this.watching : this.starIdx;
+    }
+
+    /** Fades between above and below ground, like the game. */
+    drawLevels(realDt: number, jumped: boolean, pos: Vec2 | undefined) {
+        const step = (from: number, to: number) => {
+            const v = jumped ? to : from + (to - from) * Math.min(1, realDt * 12);
+            return Math.abs(v - to) < 0.01 ? to : v;
+        };
+        this.belowAlpha = step(this.belowAlpha, this.viewLayer > 0 ? 1 : 0);
+        // (nobody to watch any more: it stays as it was)
+        if (pos || jumped) this.darkAlpha = step(this.darkAlpha, pos && this.isUnderground(pos) ? 1 : 0);
+        this.groups[1].alpha = this.belowAlpha;
+        this.groups[1].visible = this.belowAlpha > 0;
+        this.dark.alpha = this.darkAlpha;
+        this.dark.visible = this.darkAlpha > 0;
+        this.groups[0].visible = this.darkAlpha < 1;
+    }
+
+    /** splinters and blood in the air */
+    drawBits(t: number) {
+        let used = 0;
+        for (const b of this.bits) {
+            const at = t - b.t;
+            if (at < 0 || at >= b.life || !this.sees(b.layer)) continue;
+            let s = this.bitSprites[used];
+            if (!s) {
+                s = sprite();
+                s.zIndex = 20 * 1000;
+                this.bitSprites.push(s);
+            }
+            used++;
+            const k = at / b.life;
+            // how far it has got, with the air slowing it down
+            const way = (1 - Math.exp(-b.drag * at)) / b.drag;
+            s.visible = true;
+            s.texture = b.texture;
+            s.tint = b.tint;
+            s.alpha = b.alpha * math.clamp((1 - k) / 0.2, 0, 1);
+            s.position.copyFrom(ReplayView.at(b.x + b.vx * way, b.y + b.vy * way));
+            s.rotation = b.rot + b.spin * way;
+            const scale = math.lerp(k, b.scale0, b.scale1) / PPU;
+            s.scale.set(scale, scale);
+            this.put(s, this.groups[b.layer & 3]);
+        }
+        for (let i = used; i < this.bitSprites.length; i++) this.bitSprites[i].visible = false;
+    }
+
+    /** damage numbers, popping off whoever got hurt */
+    drawHits(t: number, k: number) {
+        let used = 0;
+        const shown = new globalThis.Map<number, number>();
+        for (const hit of this.hits) {
+            const since = t - hit.t;
+            if (since < 0 || since > HIT_TIME || !this.sees(hit.layer)) continue;
+            let text = this.hitTexts[used];
+            if (!text) {
+                text = new PIXI.Text("", {
+                    fontFamily: "Arial",
+                    fontSize: 20,
+                    fontWeight: "900",
+                    fill: 0xffffff,
+                    stroke: 0x000000,
+                    strokeThickness: 4,
+                });
+                text.anchor.set(0.5, 0.5);
+                this.hud.addChildAt(text, 0);
+                this.hitTexts.push(text);
+            }
+            used++;
+            const label = String(Math.round(hit.amount));
+            if (text.text !== label) text.text = label;
+            // several at once fan out instead of covering each other
+            const nth = shown.get(hit.idx) ?? 0;
+            shown.set(hit.idx, nth + 1);
+            const side = nth % 2 ? -1 : 1;
+            const p = this.world.toGlobal(ReplayView.at(hit.x, hit.y));
+            const rise = 1 - Math.pow(1 - since / HIT_TIME, 2);
+            text.position.set(p.x + side * (k * 1.5 + 10 + (nth >> 1) * 22), p.y - 6 - rise * 34);
+            text.tint = hit.kill ? 0xff4b3a : hit.amount >= 40 ? 0xffb02e : 0xffffff;
+            const pop = since < 0.1 ? 1.35 - since * 3.5 : 1;
+            text.scale.set(pop * (hit.kill || hit.amount >= 40 ? 1.1 : 0.85));
+            text.alpha = math.clamp((HIT_TIME - since) / 0.3, 0, 1);
+            text.visible = true;
+        }
+        for (let i = used; i < this.hitTexts.length; i++) this.hitTexts[i].visible = false;
+    }
+
+    /** "DOUBLE KILL" across the top for the star's kills (or who got them) */
+    drawCallout(t: number) {
+        const h = this.h;
+        const death = h.kind === HighlightKind.Death;
+        let count = 0;
+        let current: (typeof h.events)[number] | undefined;
+        for (const ev of h.events) {
+            if ((death ? ev.victim : ev.killer) !== this.starIdx) continue;
+            if (ev.frame * h.frameDt > t) break;
+            count++;
+            current = ev;
+        }
+        const since = current ? t - current.frame * h.frameDt : Infinity;
+        this.callout.visible = !!current && since < CALLOUT_TIME;
+        if (!current || !this.callout.visible) return;
+        const weapon = this.weaponOf(current.weapon);
+        const by = this.nameOf(current.killer);
+        const big = death ? "KILLED" : count > 1 ? KILL_STREAKS[count] ?? `${count} KILLS` : "KILL";
+        const small = (death ? [by && `by ${by}`, weapon] : [this.nameOf(current.victim), weapon])
+            .filter(Boolean).join("  ·  ");
+        if (this.calloutBig.text !== big) this.calloutBig.text = big;
+        if (this.calloutSmall.text !== small) this.calloutSmall.text = small;
+        this.calloutBig.tint = death ? 0xff6a5a : 0xffd400;
+        this.calloutBig.scale.set(since < 0.14 ? 1.5 - (since / 0.14) * 0.5 : 1);
+        this.callout.alpha = math.clamp((CALLOUT_TIME - since) / 0.35, 0, 1);
+    }
 
     /** Plays everything that happened between replay times `from` and `to`, louder the closer to the camera. */
     playSounds(from: number, to: number) {
@@ -762,16 +1235,17 @@ export class ReplayView {
         const h = this.h;
         const cam = this.cam;
         if (!audio || !this.soundOn || !cam) return;
-        const near = (x: number, y: number) => {
+        const near = (x: number, y: number, layer: number) => {
             const d = v2.distance(cam, v2.create(x, y));
-            return { vol: Math.pow(1 - math.clamp(d / 70, 0, 1), 2), pan: (x - cam.x) / 45 };
+            // (quieter from the other level)
+            const through = this.sees(layer) ? 1 : 0.3;
+            return { vol: Math.pow(1 - math.clamp(d / 70, 0, 1), 2) * through, pan: (x - cam.x) / 45 };
         };
         const f0 = Math.floor(from / h.frameDt) + 1;
         const f1 = Math.floor(to / h.frameDt);
         for (let f = Math.max(f0, 0); f <= f1 && f < h.frames.length; f++) {
             for (const e of h.frames[f]) {
-                if (e.layer !== h.layer) continue;
-                const { vol, pan } = near(e.x, e.y);
+                const { vol, pan } = near(e.x, e.y, e.layer);
                 const weapon = defOf<GunDef | MeleeDef>(h.strings[e.weapon]);
                 if (e.fired && weapon?.type === "gun") audio.play(weapon.sound.shoot, vol, pan);
                 if (e.swung && weapon?.type === "melee") audio.play(weapon.sound.swing, vol * 0.8, pan);
@@ -780,15 +1254,27 @@ export class ReplayView {
             }
             for (const ev of h.events) {
                 if (ev.frame !== f) continue;
-                const { vol, pan } = near(ev.x, ev.y);
+                const { vol, pan } = near(ev.x, ev.y, ev.layer);
                 audio.play("player_bullet_hit_01", vol, pan);
             }
+        }
+        for (const o of h.obstacles) {
+            if (o.deadAt <= from || o.deadAt > to) continue;
+            const { vol, pan } = near(o.x, o.y, o.layer);
+            audio.play(defOf<ObstacleDef>(h.strings[o.type])?.sound.explode, vol, pan);
+        }
+        for (const d of h.doors) {
+            const o = h.obstacles[d.obstacle];
+            if (d.t <= from || d.t > to || !o) continue;
+            const sound = defOf<ObstacleDef>(h.strings[o.type])?.door?.sound;
+            const { vol, pan } = near(d.x, d.y, o.layer);
+            audio.play(d.open ? sound?.open : sound?.close, vol, pan);
         }
         for (const ex of h.explosions) {
             if (ex.t <= from || ex.t > to) continue;
             const def = defOf<ExplosionDef>(h.strings[ex.type]);
             const effect = def?.type === "explosion" ? ExplosionEffectDefs[def.explosionEffectType] : undefined;
-            const { vol, pan } = near(ex.x, ex.y);
+            const { vol, pan } = near(ex.x, ex.y, ex.layer);
             audio.play(effect?.burst.sound.grass, Math.min(1, vol * 1.5 + 0.1), pan);
         }
     }
@@ -825,6 +1311,7 @@ export class ReplayView {
         let g = 0;
         let sm = 0;
         for (const p of cur) {
+            if (!this.sees(p.layer)) continue;
             // the same thing a moment later: the closest of its kind in the next frame
             let n = p;
             let best = 4;
@@ -845,7 +1332,7 @@ export class ReplayView {
                     s = sprite(sm % 2 ? "part-smoke-03.img" : "part-smoke-02.img");
                     s.tint = 0xebebeb;
                     s.zIndex = 1000 * 1000 + sm;
-                    this.world.addChild(s);
+                    this.groups[3].addChild(s);
                     this.smokes.push(s);
                 }
                 sm++;
@@ -861,7 +1348,6 @@ export class ReplayView {
             let s = this.grenades[g];
             if (!s) {
                 s = sprite();
-                this.world.addChild(s);
                 this.grenades.push(s);
             }
             g++;
@@ -874,6 +1360,7 @@ export class ReplayView {
             s.position.copyFrom(ReplayView.at(x, y));
             s.rotation = t * (z > 0.05 ? 9 : 0);
             s.zIndex = (z < 0.25 ? 14 : 25) * 1000;
+            this.put(s, this.groups[p.layer & 3]);
         }
         for (let j = g; j < this.grenades.length; j++) this.grenades[j].visible = false;
         for (let j = sm; j < this.smokes.length; j++) this.smokes[j].visible = false;
@@ -932,7 +1419,7 @@ export class ReplayView {
                 max = v2.maxElems(max, v2.create(from.x, from.y));
             }
         }
-        if (!Number.isFinite(min.x)) min = max = v2.create(this.h.gas.x, this.h.gas.y);
+        if (!Number.isFinite(min.x)) min = max = v2.create(this.h.gas[0].x, this.h.gas[0].y);
         this._bounds = { min, max };
         return this._bounds;
     }
@@ -944,7 +1431,7 @@ export class ReplayView {
             const b = h.bullets[i];
             const since = t - b.t;
             // a moment after it lands the trail has caught up and it's gone
-            if (since < 0 || since > b.dur + 0.06) continue;
+            if (since < 0 || since > b.dur + 0.06 || !this.sees(b.layer)) continue;
             const def = defOf<{ type: string; tracerWidth: number; tracerLength: number; tracerColor: string }>(
                 h.strings[b.type],
             );
@@ -961,7 +1448,7 @@ export class ReplayView {
                 const trail = sprite("player-bullet-trail-02.img");
                 tr.addChild(trail);
                 tr.zIndex = 900 * 1000 - 1;
-                this.world.addChild(tr);
+                this.groups[3].addChild(tr);
                 this.tracers.push(tr);
             }
             used++;
@@ -986,7 +1473,7 @@ export class ReplayView {
         g.clear();
         for (const e of this.h.explosions) {
             const since = t - e.t;
-            if (since < 0 || since > 0.6) continue;
+            if (since < 0 || since > 0.6 || !this.sees(e.layer)) continue;
             const def = defOf<ExplosionDef>(this.h.strings[e.type]);
             const rad = def?.type === "explosion" ? def.rad.max : 5;
             const k = since / 0.6;
@@ -1011,14 +1498,15 @@ export class ReplayView {
         const lines: string[] = [];
         for (const ev of h.events) {
             if (ev.frame > fi || (fi - ev.frame) * h.frameDt > 4) continue;
-            const killer = ev.killer >= 0 ? this.byId.get(h.ids[ev.killer])?.name ?? "?" : "";
-            const victim = this.byId.get(h.ids[ev.victim])?.name ?? "?";
-            lines.push(killer ? `${killer} killed ${victim}` : `${victim} died`);
+            const killer = this.nameOf(ev.killer);
+            const victim = this.nameOf(ev.victim);
+            const weapon = this.weaponOf(ev.weapon);
+            lines.push((killer ? `${killer} killed ${victim}` : `${victim} died`) + (weapon ? `  ·  ${weapon}` : ""));
         }
         this.feed.text = lines.slice(-5).join("\n");
 
-        // the star's health and weapon, bottom centre like the game's
-        const star = this.entryAt(t, this.starIdx)?.e;
+        // the health and weapon of who we're watching, bottom centre like the game's
+        const star = this.entryAt(t, this.followed)?.e;
         this.starHud.visible = !!star;
         if (!star) return;
         const barW = Math.min(300, W * 0.4);
@@ -1030,8 +1518,8 @@ export class ReplayView {
         g.beginFill(0x000000, 0.45).drawRoundedRect(x - 3, y - 3, barW + 6, 18, 4).endFill();
         const color = star.downed ? 0xff3b3b : hp > 0.25 ? 0xffffff : hp > 0.15 ? 0xff8a8a : 0xff3b3b;
         g.beginFill(color).drawRect(x, y, barW * hp, 12).endFill();
-        const name = this.byId.get(h.starId)?.name ?? "";
-        const weapon = defOf<{ name?: string }>(h.strings[star.weapon])?.name ?? "";
+        const name = this.nameOf(this.followed);
+        const weapon = this.weaponOf(star.weapon);
         this.starText.text = weapon ? `${name}  ·  ${weapon}` : name;
         this.starText.position.set(W / 2, y - 6);
     }

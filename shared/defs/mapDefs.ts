@@ -168,6 +168,7 @@ export interface MapDef {
         // per-mode gas tweaks; modes without this use the default gas exactly
         gas?: {
             centerPull?: number; // 0..1, how far each new safe zone is pulled toward the map center
+            bunkerPull?: number; // same, but toward one of the map's bunkers, picked at random each game
             slowAfterClosures?: number; // number of closures before slowMult kicks in
             slowMult?: number; // multiplies the wait and move time of every later stage
         };

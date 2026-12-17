@@ -108,6 +108,11 @@ const mapDef: PartialMapDef = {
         factionMode: true,
         multiFactionMode: true,
         factions: 4,
+        gas: {
+            centerPull: 0.8,
+            slowAfterClosures: 2,
+            slowMult: 1.25,
+        },
     },
     /* STRIP_FROM_PROD_CLIENT:START */
     gameConfig: {
