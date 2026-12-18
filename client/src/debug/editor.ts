@@ -64,6 +64,8 @@ export class Editor {
 
     sendMsg = false;
 
+    private editorJustOpened = true;
+
     /** debugTabs: the Render and HUD tabs, which only do something in dev builds */
     constructor(config: ConfigManager, debugTabs = true) {
         this.config = config;
@@ -300,6 +302,29 @@ export class Editor {
                 this.config.set("debugTools", this.toolParams);
             });
         }
+
+        {
+            const folder = tools.addFolder({
+                title: "Revive",
+                expanded: false,
+            });
+            folder.addBinding(this.toolParams, "reviveDurationPlayer", {
+                label: "Player Reviver Duration",
+                min: 0.5,
+                max: 30,
+                step: 0.5,
+            });
+            folder.addBinding(this.toolParams, "reviveDurationBot", {
+                label: "Bot Reviver Duration",
+                min: 0.5,
+                max: 30,
+                step: 0.5,
+            });
+            folder.on("change", () => {
+                this.sendMsg = true;
+                this.config.set("debugTools", this.toolParams);
+            });
+        }
         //
         // Renderer
         //
@@ -395,7 +420,10 @@ export class Editor {
     setEnabled(e: boolean) {
         this.enabled = e;
         this.refreshUi();
-        if (e) this.sendMsg = true;
+        if (e) {
+            this.sendMsg = true;
+            this.editorJustOpened = true;
+        }
 
         this.toolParams.enabled = e;
         this.config.set("debugTools", this.toolParams);
@@ -467,6 +495,15 @@ export class Editor {
         msg.lakeCurrentSpeed = this.toolParams.lakeCurrentSpeed;
         msg.lakeCurrentTangential = this.toolParams.lakeCurrentTangential;
         msg.lakeCurrentInward = this.toolParams.lakeCurrentInward;
+
+        msg.reviveDurationPlayer = this.toolParams.reviveDurationPlayer;
+        msg.reviveDurationBot = this.toolParams.reviveDurationBot;
+
+        // Send autoFillStats once when editor opens, if enabled in main menu settings
+        if (this.editorJustOpened && this.config.get("editorAutoFillStats")) {
+            msg.autoFillStats = true;
+            this.editorJustOpened = false;
+        }
 
         return msg;
     }

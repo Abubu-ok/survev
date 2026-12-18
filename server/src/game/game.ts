@@ -128,6 +128,10 @@ export class Game {
     lakeCurrentTangential = 0.7;
     lakeCurrentInward = 0.3;
 
+    // revive duration (edit-mode only, mid-game tuning)
+    reviveDurationPlayer = 8;
+    reviveDurationBot = 8;
+
     constructor(id: string, config: ServerGameConfig) {
         const start = Date.now();
         this.id = id;
