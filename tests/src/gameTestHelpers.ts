@@ -12,5 +12,7 @@ export function createGame(teamMode: TeamMode, mapName: MapDefKey) {
     Config.logging.errorLogs = true;
 
     const game = new Game("test", { mapName, teamMode });
+    // only the players a test adds should be in the game
+    game.botFiller = undefined;
     return game;
 }

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { PerkProperties } from "../../shared/defs/gameObjects/perkDefs.ts";
 import { GameConfig, TeamMode } from "../../shared/gameConfig.ts";
 import { createGame } from "./gameTestHelpers.ts";
 
@@ -31,9 +32,18 @@ test("Leadership", () => {
 
     const player = game.playerBarn.addTestPlayer({});
     player.addPerk("leadership");
+    const { boostRegen } = PerkProperties.leadership;
 
+    // adrenaline builds up steadily instead of draining
+    player.boost = 50;
+    player.update(1);
+    expect(player.boost).toBe(50 + boostRegen);
+
+    // full adrenaline stays full and heals at the top rate
+    player.boost = 100;
     player.health = 1;
     player.update(1);
+    expect(player.boost).toBe(100);
     expect(player.health).toBe(1 + healAmounts[3]);
 });
 

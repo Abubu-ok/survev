@@ -23,6 +23,8 @@ const mapDef: PartialMapDef = {
             { name: "log_12", channel: "sfx" },
             { name: "egg_hit_01", channel: "hits" },
             { name: "egg_break_01", channel: "sfx" },
+            { name: "watering_01", channel: "sfx" },
+            { name: "log_05", channel: "sfx" },
         ],
         atlases: ["loadout", "shared", "main", "potato"],
     },

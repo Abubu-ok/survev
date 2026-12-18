@@ -29,6 +29,7 @@ import * as net from "../../../../shared/net/net.ts";
 import { ObjectType } from "../../../../shared/net/objectSerializeFns.ts";
 import { type Circle, coldet } from "../../../../shared/utils/coldet.ts";
 import { collider } from "../../../../shared/utils/collider.ts";
+import { customizableItems } from "../../../../shared/utils/loadout.ts";
 import { math } from "../../../../shared/utils/math.ts";
 import { assert, util } from "../../../../shared/utils/util.ts";
 import { v2, type Vec2 } from "../../../../shared/utils/v2.ts";
@@ -65,6 +66,8 @@ interface Emote {
      * "m870", "mosin", "1xscope", "762mm", etc
      */
     itemType: string;
+    /** only this faction sees it (e.g. where their comeback airdrop is headed) */
+    teamId?: number;
 }
 
 type FabricateThrowable = keyof typeof PerkProperties["fabricate"]["weights"];
@@ -89,7 +92,7 @@ export class PlayerBarn {
     newPlayers: Player[] = [];
     deletedPlayers: number[] = [];
     killedPlayers: Player[] = [];
-    groupIdAllocator = new IDAllocator(255);
+    groupIdAllocator = new IDAllocator(1023);
     aliveCountDirty = false;
 
     emotes: Emote[] = [];
@@ -148,9 +151,9 @@ export class PlayerBarn {
     ) {
         const result = this.getGroupAndTeam(joinData.groupData);
         const group = result?.group;
-        // solo 50v50 just chooses the smallest team everytime no matter what
+        // solo 50v50 just chooses the smallest team everytime no matter what (unless the join asks for a side)
         const team = this.game.map.factionMode && !this.game.isTeamMode
-            ? this.getSmallestTeam()
+            ? this.teamById(joinData.groupData.teamId) ?? this.getSmallestTeam()
             : result?.team;
 
         let pos: Vec2;
@@ -196,6 +199,8 @@ export class PlayerBarn {
             joinMsg.isMobile,
             joinData.quests,
         );
+        player.buffedRoles = joinMsg.buffedRoles;
+        player.paramedicRole = joinMsg.paramedicRole;
 
         this.activatePlayer(player, group, team);
         player.setLoadout(
@@ -309,6 +314,11 @@ export class PlayerBarn {
             }
         }
 
+        // paramedics carry their patient along once everyone has moved
+        for (let i = 0; i < this.players.length; i++) {
+            this.players[i].updateCarry();
+        }
+
         // doing this after updates ensures that gameover msgs sent are always accurate
         // if this was done in netsync, players could die while waiting for the next netsync call
         // then the gameover msgs would be inaccurate since theyre based on the current alive count
@@ -325,9 +335,17 @@ export class PlayerBarn {
                 this.scheduledRoles.splice(i, 1);
 
                 const fullAliveContext = this.game.modeManager.getAlivePlayersContext();
+                // opt-in roles (paramedic) only go to people who turned them on and to bots, picked at random
+                // from all of them (see below)
+                const optIn = !!GameObjectDefs.typeToDefSafe(scheduledRole.role)
+                    && GameObjectDefs.typeToDef(scheduledRole.role, "role").optIn;
+                // every bot that joined, alive or not
+                const botCount = optIn ? this.players.filter((p) => p.bot).length : 0;
                 for (let i = 0; i < fullAliveContext.length; i++) {
                     const promotablePlayers = fullAliveContext[i].filter(
-                        (p) => !p.disconnected && !p.downed && !p.role,
+                        (p) =>
+                            !p.disconnected && !p.downed && !p.role
+                            && (!optIn || p.wantsRole(scheduledRole.role) || p.bot),
                     );
                     if (promotablePlayers.length == 0) continue;
 
@@ -368,8 +386,36 @@ export class PlayerBarn {
 
                     if (!finalPlayers.length) continue;
 
-                    const randomPlayer = util.randomItem(finalPlayers);
-                    randomPlayer.promoteToRole(scheduledRole.role);
+                    // once any faction team is big enough, every team gets two of every role, except for the commander
+                    // counts everyone who joined the team, so early deaths don't take the second one away
+                    const teamSize = Math.max(0, ...this.teams.map((team) => team.players.length));
+                    const count = this.game.map.factionMode
+                            && scheduledRole.role !== "leader"
+                            && teamSize >= GameConfig.player.doubleRolesTeamSize
+                        ? 2
+                        : 1;
+
+                    const promote = (n: number, eligible: (p: Player) => boolean) => {
+                        const candidates = finalPlayers.filter(eligible);
+                        // possibly AFK players only get a role if there aren't enough active ones
+                        const backups = promotablePlayers.filter((p) => eligible(p) && !finalPlayers.includes(p));
+                        for (let j = 0; j < n; j++) {
+                            const pool = candidates.length ? candidates : backups;
+                            if (!pool.length) break;
+                            const randomPlayer = util.randomItem(pool);
+                            util.removeFrom(pool, randomPlayer);
+                            randomPlayer.promoteToRole(scheduledRole.role);
+                        }
+                    };
+
+                    if (optIn) {
+                        // opting in only puts you in the draw: it's picked at random from everyone who opted in
+                        // plus the team's bots. One per team, or two in big teams or big bot matches.
+                        const bigBotMatch = botCount >= GameConfig.player.doubleOptInRoleBots;
+                        promote(Math.max(count, bigBotMatch ? 2 : 1), () => true);
+                    } else {
+                        promote(count, () => true);
+                    }
                 }
             }
         }
@@ -472,13 +518,14 @@ export class PlayerBarn {
         return this.teams.filter((team) => team.livingPlayers.length > 0);
     }
 
+    /**
+     * The team with the fewest living players; ties are broken at random so the
+     * first player to join (e.g. the human in an offline bot match) doesn't always end up on red.
+     */
     getSmallestTeam() {
-        return this.teams.reduce((smallest, current) => {
-            if (current.livingPlayers.length < smallest.livingPlayers.length) {
-                return current;
-            }
-            return smallest;
-        }, this.teams[0]);
+        const min = Math.min(...this.teams.map((t) => t.livingPlayers.length));
+        const smallest = this.teams.filter((t) => t.livingPlayers.length === min);
+        return smallest[Math.floor(Math.random() * smallest.length)];
     }
 
     addTeam(teamId: number) {
@@ -497,7 +544,9 @@ export class PlayerBarn {
         if (!this.game.isTeamMode) return undefined;
 
         let group = this.groupsByHash.get(groupData.groupHashToJoin);
-        let team = this.game.map.factionMode ? this.getSmallestTeam() : undefined;
+        let team = this.game.map.factionMode
+            ? this.teamById(groupData.teamId) ?? this.getSmallestTeam()
+            : undefined;
 
         if (!group && groupData.autoFill) {
             const groups = team ? team.getGroups() : this.groups;
@@ -531,6 +580,11 @@ export class PlayerBarn {
         return { group, team };
     }
 
+    /** A faction side by its id, if there is one. */
+    teamById(id: number | undefined): Team | undefined {
+        return id ? this.teams.find((t) => t.id === id) : undefined;
+    }
+
     addGroup(autoFill: boolean) {
         // not using nodejs crypto because i want it to run in the browser too
         // and doesn't need to be cryptographically secure lol
@@ -558,13 +612,14 @@ export class PlayerBarn {
         });
     }
 
-    addMapPing(type: string, pos: Vec2, playerId = 0) {
+    addMapPing(type: string, pos: Vec2, playerId = 0, teamId?: number) {
         this.emotes.push({
             isPing: true,
             type,
             pos,
             playerId,
             itemType: "",
+            teamId,
         });
     }
 }
@@ -809,6 +864,27 @@ export class Player extends BaseGameObject {
     playerBeingRevived: Player | undefined;
     revivedBy: Player | undefined;
 
+    /** the downed teammates this paramedic is carrying, oldest first (at most MAX_CARRY) */
+    carryTargets: Player[] = [];
+    /** the paramedic carrying this downed player */
+    carriedBy: Player | undefined;
+
+    static readonly MAX_CARRY = 2;
+
+    // sent to clients so they can draw the carried player in the paramedic's arms
+    get isCarrying(): boolean {
+        return this.carryTargets.length > 0;
+    }
+
+    get carriedById(): number {
+        return this.carriedBy?.__id ?? 0;
+    }
+
+    /** which arm this player is held in (0 or 1), so clients don't draw two patients on top of each other */
+    get carrySlot(): number {
+        return this.carriedBy ? Math.max(0, this.carriedBy.carryTargets.indexOf(this)) : 0;
+    }
+
     animType: Anim = GameConfig.Anim.None;
     animSeq = 0;
     private _animTicker = 0;
@@ -874,6 +950,38 @@ export class Player extends BaseGameObject {
 
     timeInsideGas = 0;
 
+    private commanderCheckTicker = 0;
+
+    /**
+     * "Buffed Roles": a commander (or the captain who took over) gets Indomitable Spirit while their team is
+     * 10 or more players behind the biggest other team, and keeps it until their team is the biggest one left
+     * (more living players than every other team; a tie isn't enough).
+     */
+    updateBuffedCommander(dt: number) {
+        if (!this.buffedRoles || !this.game.map.factionMode) return;
+        if ((this.commanderCheckTicker -= dt) > 0) return;
+        this.commanderCheckTicker = 1;
+        const commander = this.role === "leader" || this.role === "captain";
+        const has = this.perks.find((p) => p.type === "lifeline");
+        if (!commander) return;
+        const teams = this.game.playerBarn.teams;
+        const mine = this.team?.livingPlayers.length ?? 0;
+        const best = Math.max(0, ...teams.filter((t) => t !== this.team).map((t) => t.livingPlayers.length));
+        const behind = best - mine;
+        if (!has && behind >= 10) {
+            this.addPerk("lifeline", false, undefined, true);
+            this.setDirty();
+        } else if (has?.isFromRole && behind < 0) {
+            this.removePerk("lifeline");
+            this.setDirty();
+        }
+    }
+
+    /** for opt-in roles: did this player turn the role on from the home page */
+    wantsRole(role: string): boolean {
+        return (role === "paramedic" || role === "lone_nukr") && this.paramedicRole;
+    }
+
     promoteToRole(role: string) {
         let roleDef = GameObjectDefs.typeToDef(role, "role");
 
@@ -901,6 +1009,7 @@ export class Player extends BaseGameObject {
         }
 
         this.role = role;
+        this.hiddenPerks = roleDef.hiddenPerks ?? [];
         this.inventoryDirty = true;
         this.setDirty();
 
@@ -923,6 +1032,7 @@ export class Player extends BaseGameObject {
                 }
                 break;
             case "last_man":
+            case "lone_nukr":
                 this.health = 100;
                 this.boost = 100;
                 this.giveHaste(GameConfig.HasteType.Windwalk, 5);
@@ -942,18 +1052,20 @@ export class Player extends BaseGameObject {
                 newPerks.add(newPerk);
             }
         } else if (roleDef.perks) {
-            // client can only show 4 perks in the UI
-            // if this role has 4 or more perks, drop all our droppable perks
-            if (roleDef.perks.length >= 4) {
-                for (const perk of this.perks) {
-                    if (perk.droppable) {
-                        this.dropLoot(perk.type);
-                        this.removePerk(perk.type);
-                    }
-                }
+            const rolePerks = (this.buffedRoles && roleDef.buffedPerks) || roleDef.perks;
+            // the client can only show so many perks in the UI
+            // drop the droppable ones that won't fit next to the role's (the old role's perks go away below)
+            const kept = this.perks.filter((perk) => !perk.isFromRole);
+            let excess = kept.length + rolePerks.length - GameConfig.player.maxPerks;
+            for (const perk of kept) {
+                if (excess <= 0) break;
+                if (!perk.droppable) continue;
+                this.dropLoot(perk.type);
+                this.removePerk(perk.type);
+                excess--;
             }
-            for (let i = 0; i < roleDef.perks.length; i++) {
-                const perkOrPerkFunc = roleDef.perks[i];
+            for (let i = 0; i < rolePerks.length; i++) {
+                const perkOrPerkFunc = rolePerks[i];
                 const perkType = typeof perkOrPerkFunc === "string"
                     ? perkOrPerkFunc
                     : perkOrPerkFunc();
@@ -985,14 +1097,15 @@ export class Player extends BaseGameObject {
 
         if (roleDef.defaultItems) {
             // for non faction modes where teamId > 2, just cycles between blue and red teamId
-            const clampedTeamId = ((this.teamId - 1) % 2) + 1;
+            const clampedTeamId = ((this.teamId - 1) % 4) + 1; // code used to have % 2 but it broke multifactions so i changed it
 
             // give backpack before heals/ammos
-            if (roleDef.defaultItems.backpack) {
+            const rolePack = (this.buffedRoles && roleDef.buffedBackpack) || roleDef.defaultItems.backpack;
+            if (rolePack) {
                 if (this.backpack) {
                     this.dropBackPackCopy(this.backpack);
                 }
-                this.backpack = roleDef.defaultItems.backpack;
+                this.backpack = rolePack;
             }
 
             // inventory and scope
@@ -1040,7 +1153,8 @@ export class Player extends BaseGameObject {
 
             // weapons
             for (let i = 0; i < roleDef.defaultItems.weapons.length; i++) {
-                const weaponOrWeaponFunc = roleDef.defaultItems.weapons[i];
+                const weaponOrWeaponFunc = (this.buffedRoles && roleDef.buffedWeapons?.[i])
+                    || roleDef.defaultItems.weapons[i];
                 const trueWeapon = weaponOrWeaponFunc instanceof Function
                     ? weaponOrWeaponFunc(clampedTeamId)
                     : weaponOrWeaponFunc;
@@ -1105,6 +1219,7 @@ export class Player extends BaseGameObject {
     removeRole(): void {
         if (!this.role) return;
         this.role = "";
+        this.hiddenPerks = [];
         if (this.hasRoleHelmet) {
             this.hasRoleHelmet = false;
             this.helmet = "";
@@ -1251,8 +1366,11 @@ export class Player extends BaseGameObject {
         this.recalculateMinBoost();
     }
 
+    /** the role's hidden perks: work like any other perk but aren't sent to anyone's perk bar */
+    hiddenPerks: string[] = [];
+
     hasPerk(type: string) {
-        return this._perkTypes.includes(type);
+        return this._perkTypes.includes(type) || this.hiddenPerks.includes(type);
     }
 
     hasActivePan() {
@@ -1298,6 +1416,10 @@ export class Player extends BaseGameObject {
 
     name: string;
     isMobile: boolean;
+    /** picked the stronger Lone Survivr on the home page */
+    buffedRoles = false;
+    /** "Paramedic + Nukr" on the home page: may be promoted to paramedic or Lone Nukr */
+    paramedicRole = false;
 
     bot: boolean;
 
@@ -1475,6 +1597,8 @@ export class Player extends BaseGameObject {
             }
         }
 
+        this.updateBuffedCommander(dt);
+
         if (this.role === "leader" && !this.hasFiredFlare && this.flareTimer > 0) {
             this.flareTimer -= dt;
             if (this.flareTimer <= 0) {
@@ -1521,6 +1645,9 @@ export class Player extends BaseGameObject {
         // Boost logic
         //
         if (!this.downed) {
+            // Leadership: adrenaline builds up steadily instead of draining
+            const leading = this.hasPerk("leadership");
+            if (leading) this.boost += PerkProperties.leadership.boostRegen * dt;
             this.boost = math.clamp(this.boost, this.minBoost, 100);
 
             if (this.boost > 0) {
@@ -1531,7 +1658,7 @@ export class Player extends BaseGameObject {
 
                 this.health += healAmount!.heal * dt;
 
-                if (this.boost > this.minBoost) {
+                if (this.boost > this.minBoost && !leading) {
                     if (this.hasPerk("lifeline")) {
                         this.boost -= GameConfig.player.boostDecay
                             * PerkProperties.lifeline.decayMult
@@ -1722,7 +1849,13 @@ export class Player extends BaseGameObject {
                         target.downed = false;
                         target.downedBy = undefined;
                         target.downedDamageTicker = 0;
-                        target.health = GameConfig.player.reviveHealth;
+                        // paramedics (Trauma Care) get people back up in better shape
+                        if (this.hasPerk("trauma_care")) {
+                            target.health = PerkProperties.trauma_care.reviveHealth;
+                            target.boost = math.min(100, target.boost + PerkProperties.trauma_care.reviveBoost);
+                        } else {
+                            target.health = GameConfig.player.reviveHealth;
+                        }
 
                         // checks 2 conditions in one, player has pan AND has it selected
                         if (target.weapons[target.curWeapIdx].type === "pan") {
@@ -2411,6 +2544,14 @@ export class Player extends BaseGameObject {
         if (this.debug.godMode) return;
         if (this._health < 0) this._health = 0;
         if (this.dead) return;
+        // being carried by a paramedic: only bleeding out and the gas still hurt
+        if (
+            this.carriedBy
+            && params.damageType !== GameConfig.DamageType.Bleeding
+            && params.damageType !== GameConfig.DamageType.Gas
+        ) {
+            return;
+        }
         if (this.downed && this.downedDamageTicker > 0) return;
         // cobalt players on role picker menu
         if (this.game.map.perkMode && !this.role) return;
@@ -2476,7 +2617,12 @@ export class Player extends BaseGameObject {
             }
 
             if (this.hasPerk("steelskin")) {
-                reduceDamage(PerkProperties.steelskin.damageReduction);
+                // a Lone Nukr's explosives get through it better (the Lone Survivr's one weakness)
+                reduceDamage(
+                    params.isExplosion && playerSource?.role === "lone_nukr"
+                        ? PerkProperties.steelskin.nukrBlastReduction
+                        : PerkProperties.steelskin.damageReduction,
+                );
             }
 
             const chest = GameObjectDefs.typeToDefSafe(this.chest) as ChestDef | undefined;
@@ -2574,6 +2720,8 @@ export class Player extends BaseGameObject {
                 spectator.sendMsg(net.MsgType.GameOver, gameOverMsg);
             }
         }
+        // everyone's stats so far, and the replays (how you died...): also while your side plays on without you
+        this.game.matchRecorder.sendTo(this);
     }
 
     downedBy: Player | undefined;
@@ -2626,7 +2774,7 @@ export class Player extends BaseGameObject {
         this.game.clientBarn.broadcastMsg(net.MsgType.Kill, downedMsg);
 
         // lone survivr can be given on knock or kill
-        if (this.game.map.factionMode) {
+        if (this.game.map.factionMode || this.game.map.multiFactionMode) {
             this.team!.checkAndApplyLastMan();
             this.team!.checkAndApplyCaptain();
         }
@@ -2686,6 +2834,12 @@ export class Player extends BaseGameObject {
         const killCreditSource = params.killCreditSource
             ? params.killCreditSource
             : params.source;
+        this.game.matchRecorder.onKill(
+            killCreditSource?.__type === ObjectType.Player ? killCreditSource : undefined,
+            this,
+            params.weaponSourceType || params.gameSourceType || "",
+            params.damageType,
+        );
         if (killCreditSource?.__type === ObjectType.Player) {
             this.killedBy = killCreditSource;
 
@@ -2816,15 +2970,18 @@ export class Player extends BaseGameObject {
             );
         }
 
-        if (this.game.map.factionMode) {
+        if (this.game.map.factionMode || this.game.map.multiFactionMode) {
             // lone survivr can be given on knock or kill
             this.team!.checkAndApplyLastMan();
             this.team!.checkAndApplyCaptain();
 
-            // golden airdrops depend on alive counts, so we only do this logic on kill
-            if (this.game.planeBarn.isOneTeamWinning()) {
-                this.game.planeBarn.helpLosingTeam();
-            }
+            // comeback airdrops depend on alive counts, so we only do this logic on kill
+            this.game.planeBarn.checkComeback();
+            // if (this.game.planeBarn.isOneTeamWinning() && (this.game.map.factionMode && !this.game.map.multiFactionMode)) {
+            //     this.game.planeBarn.helpLosingTeam();
+            // } else if (this.game.planeBarn.isOneTeamWinningMF() && (this.game.map.multiFactionMode && !this.game.map.factionMode)) {
+            //     this.game.planeBarn.helpLosingTeam();
+            // }
         }
 
         // params.gameSourceType check ensures player didnt die by bleeding out
@@ -3161,7 +3318,9 @@ export class Player extends BaseGameObject {
                     && obj.teamId == this.teamId
                     && obj.downed
                     // can't revive someone already being revived or self reviving (medic)
-                    && obj.actionType != GameConfig.Action.Revive,
+                    && obj.actionType != GameConfig.Action.Revive
+                    // or someone another paramedic is carrying (your own patients are fine)
+                    && (!obj.carriedBy || obj.carriedBy === this),
             );
 
         let playerToRevive: Player | undefined;
@@ -3178,6 +3337,122 @@ export class Player extends BaseGameObject {
         }
 
         return playerToRevive;
+    }
+
+    //
+    // Paramedic carrying
+    //
+
+    canCarry(): boolean {
+        return this.role === "paramedic" && !this.dead && !this.downed && !this.disconnected;
+    }
+
+    /** the closest downed teammate that nobody is reviving or carrying, if this player can carry them */
+    getPlayerToCarry(): Player | undefined {
+        if (!this.canCarry() || this.carryTargets.length >= Player.MAX_CARRY) return undefined;
+        if (this.actionType !== GameConfig.Action.None) return undefined;
+
+        let best: Player | undefined;
+        let bestDist = Number.MAX_VALUE;
+        const nearby = this.game.grid.intersectCollider(
+            collider.createCircle(this.pos, GameConfig.player.reviveRange),
+        );
+        for (const obj of nearby) {
+            if (obj.__type !== ObjectType.Player || obj === this) continue;
+            if (obj.teamId !== this.teamId || !obj.downed || obj.dead) continue;
+            if (obj.carriedBy) continue;
+            // can't be carried while someone is reviving them (or they're reviving themselves)
+            if (obj.actionType === GameConfig.Action.Revive || obj.isBeingRevived()) continue;
+            if (!util.sameLayer(this.layer, obj.layer)) continue;
+            const dist = v2.distance(this.pos, obj.pos);
+            if (dist <= GameConfig.player.reviveRange && dist < bestDist) {
+                best = obj;
+                bestDist = dist;
+            }
+        }
+        return best;
+    }
+
+    startCarry(target: Player) {
+        if (this.carryTargets.includes(target) || this.carryTargets.length >= Player.MAX_CARRY) return;
+        // hands go to the patients
+        this.cancelAction();
+        if (this.weaponManager.cookingThrowable) {
+            this.weaponManager.throwThrowable(true);
+        }
+        target.cancelAction();
+
+        this.carryTargets.push(target);
+        target.carriedBy = this;
+        target.moveLeft =
+            target.moveRight =
+            target.moveUp =
+            target.moveDown =
+                false;
+        target.touchMoveActive = false;
+        target.shootHold = target.shootStart = false;
+
+        this.syncCarried();
+        this.setDirty();
+        target.setDirty();
+    }
+
+    /**
+     * Put a patient down (the most recently picked up one by default) right where the
+     * paramedic stands, under/over them and never in front, so never inside a wall.
+     */
+    stopCarry(target = this.carryTargets[this.carryTargets.length - 1]) {
+        if (!target) return;
+        const idx = this.carryTargets.indexOf(target);
+        if (idx === -1) return;
+        this.syncCarried();
+        this.carryTargets.splice(idx, 1);
+        target.carriedBy = undefined;
+        this.setDirty();
+        target.setDirty();
+        // the other patient may have moved to the first arm
+        for (const other of this.carryTargets) other.setDirty();
+    }
+
+    stopCarryAll() {
+        while (this.carryTargets.length) this.stopCarry();
+    }
+
+    /** keeps the carried players in the paramedic's arms; runs after every player has moved this tick */
+    updateCarry() {
+        if (this.carryTargets.length) {
+            if (!this.canCarry()) {
+                this.stopCarryAll();
+            } else {
+                // drop anyone who got revived, died or left
+                for (const target of [...this.carryTargets]) {
+                    if (target.dead || !target.downed || target.destroyed) {
+                        this.stopCarry(target);
+                    }
+                }
+                this.syncCarried();
+            }
+        }
+        // the paramedic left the game or was removed
+        if (this.carriedBy && (this.carriedBy.destroyed || !this.carriedBy.carryTargets.includes(this))) {
+            this.carriedBy = undefined;
+            this.setDirty();
+        }
+    }
+
+    private syncCarried() {
+        for (let i = 0; i < this.carryTargets.length; i++) {
+            const target = this.carryTargets[i];
+            v2.set(target.pos, this.pos);
+            // lying across the paramedic's arms, one each side
+            target.dir = v2.rotate(this.dir, i === 0 ? -1 : 1);
+            if (target.layer !== this.layer) {
+                target.layer = this.layer;
+                target.setDirty();
+            }
+            this.game.grid.updateObject(target);
+            target.setPartDirty();
+        }
     }
 
     revive(playerToRevive: Player | undefined) {
@@ -3249,6 +3524,7 @@ export class Player extends BaseGameObject {
             || this.actionType == GameConfig.Action.UseItem
             || this.actionType == GameConfig.Action.Revive
             || this.weaponManager.cookingThrowable
+            || this.carryTargets.length
         ) {
             return;
         }
@@ -3299,6 +3575,7 @@ export class Player extends BaseGameObject {
             this.actionType == GameConfig.Action.UseItem
             || this.actionType == GameConfig.Action.Revive
             || this.weaponManager.cookingThrowable
+            || this.carryTargets.length
         ) {
             return;
         }
@@ -3350,6 +3627,8 @@ export class Player extends BaseGameObject {
     handleInput(msg: net.InputMsg): void {
         if (this.dead) return;
         if (this.game.map.perkMode && !this.role) return;
+        // carried by a paramedic: can't move, turn, act or wriggle free
+        if (this.carriedBy) return;
 
         this.dirNew = v2.normalizeSafe(msg.toMouseDir);
 
@@ -3475,6 +3754,18 @@ export class Player extends BaseGameObject {
                 case GameConfig.Input.Revive: {
                     const playerToRevive = this.getPlayerToRevive();
                     this.revive(playerToRevive);
+                    break;
+                }
+                case GameConfig.Input.Carry: {
+                    // pick up another patient if there's room and someone in reach,
+                    // otherwise put everyone down (dropping one at a time would just
+                    // pick them straight back up on the next press)
+                    const playerToCarry = this.getPlayerToCarry();
+                    if (playerToCarry) {
+                        this.startCarry(playerToCarry);
+                    } else {
+                        this.stopCarryAll();
+                    }
                     break;
                 }
                 case GameConfig.Input.Loot: {
@@ -3942,16 +4233,17 @@ export class Player extends BaseGameObject {
                 );
                 const perkSlotType = perkSlots[0]?.type;
 
-                // The client can only show 4 perks in the UI.
-                // If the player already has 4 or more perks, they cannot pick up a new one.
-                if (!perkSlotType && this.perks.length >= 4) {
+                // The client can only show so many perks in the UI.
+                // If the player is already at the limit, they cannot pick up a new one.
+                if (!perkSlotType && this.perks.length >= GameConfig.player.maxPerks) {
                     amountLeft = 1;
                     pickupMsg.type = net.PickupMsgType.MaxPerks;
                     break;
                 }
                 if (
                     perkSlotType
-                    && perkSlots.length >= (GameObjectDefs.typeToDef(this.backpack, "backpack").maxPerks ?? 1)
+                    && (perkSlots.length >= (GameObjectDefs.typeToDef(this.backpack, "backpack").maxPerks ?? 1)
+                        || this.perks.length >= GameConfig.player.maxPerks)
                 ) {
                     amountLeft = 1;
                     lootToAdd = isMistery ? "" : perkSlotType;
@@ -4038,7 +4330,7 @@ export class Player extends BaseGameObject {
     /** just used in potato mode, swaps oldWeapon with a random weapon of the same type (mosin -> m9) */
     randomWeaponSwap(params: DamageParams): void {
         if (this.dead) return;
-        if (this.role === "last_man") return;
+        if (this.role === "last_man" || this.role === "lone_nukr") return;
         const oldWeapon = params.weaponSourceType || params.gameSourceType;
         if (!oldWeapon) return;
 
@@ -4286,13 +4578,14 @@ export class Player extends BaseGameObject {
         }
     }
 
-    setLoadout(loadout: net.JoinMsg["loadout"], useDefaultUnlocks?: boolean) {
-        const defaltUnlocks = UnlockDefs.unlock_default.unlocks;
+    setLoadout(loadout: net.JoinMsg["loadout"], _useDefaultUnlocks?: boolean) {
+        const defaltUnlocks = new Set([...UnlockDefs.unlock_default.unlocks, ...customizableItems()]);
         /**
          * Checks if an item is present in the player's loadout
          */
         const isItemInLoadout = (item: string, category: string) => {
-            if (useDefaultUnlocks && !defaltUnlocks.includes(item)) return false;
+            // checked for everyone, also logged in players whose saved loadout predates an item being taken out
+            if (!defaltUnlocks.has(item)) return false;
 
             const def = GameObjectDefs.typeToDefSafe(item);
             if (!def || def.type !== category) return false;
@@ -4549,6 +4842,12 @@ export class Player extends BaseGameObject {
             if (player.teamId == GameConfig.FactionTeam.Blue && player.__id != this.__id) {
                 this.game.playerBarn.addEmote("emote_bugle_final_blue", player.__id);
             }
+            if (player.teamId == GameConfig.FactionTeam.Green && player.__id != this.__id) {
+                this.game.playerBarn.addEmote("emote_bugle_final_green", player.__id);
+            }
+            if (player.teamId == GameConfig.FactionTeam.Orange && player.__id != this.__id) {
+                this.game.playerBarn.addEmote("emote_bugle_final_orange", player.__id);
+            }
             player.recalculateScale();
         }
     }
@@ -4568,10 +4867,13 @@ export class Player extends BaseGameObject {
                 this.game.playerBarn.addEmote("emote_bugle_inspiration_red", player.__id);
             }
             if (player.teamId == GameConfig.FactionTeam.Blue && player.__id != this.__id) {
-                this.game.playerBarn.addEmote(
-                    "emote_bugle_inspiration_blue",
-                    player.__id,
-                );
+                this.game.playerBarn.addEmote("emote_bugle_inspiration_blue", player.__id);
+            }
+            if (player.teamId == GameConfig.FactionTeam.Green && player.__id != this.__id) {
+                this.game.playerBarn.addEmote("emote_bugle_inspiration_green", player.__id);
+            }
+            if (player.teamId == GameConfig.FactionTeam.Orange && player.__id != this.__id) {
+                this.game.playerBarn.addEmote("emote_bugle_inspiration_orange", player.__id);
             }
         }
     }

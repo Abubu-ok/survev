@@ -13,7 +13,7 @@ import { DebugHUD } from "./debug/debugHUD.ts";
 import { debugLines } from "./debug/debugLines.ts";
 
 /* STRIP_FROM_PROD_CLIENT:START */
-import { Editor } from "./debug/editor.ts";
+import type { Editor } from "./debug/editor.ts";
 /* STRIP_FROM_PROD_CLIENT:END */
 
 import { GameObjectDefs } from "../../shared/defs/register.ts";
@@ -43,10 +43,12 @@ import { type Player, PlayerBarn } from "./objects/player.ts";
 import { ProjectileBarn } from "./objects/projectile.ts";
 import { ShotBarn } from "./objects/shot.ts";
 import { SmokeBarn } from "./objects/smoke.ts";
+import { isOfflineUrl, WorkerConnection } from "./offline/workerConnection.ts";
 import { Renderer } from "./renderer.ts";
 import type { ResourceManager } from "./resources.ts";
 import { SDK } from "./sdk/sdk.ts";
 import type { Localization } from "./ui/localization.ts";
+import { matchSummaryUi } from "./ui/matchSummary.ts";
 import { Touch } from "./ui/touch.ts";
 import { UiManager } from "./ui/ui.ts";
 import { UiManager2 } from "./ui/ui2.ts";
@@ -113,7 +115,11 @@ export class Game {
     m_debugZoom!: number;
     m_useDebugZoom!: boolean;
 
-    editor!: Editor;
+    /** created on first use: always in dev builds, in bot matches when the setting is on */
+    editor?: Editor;
+    private editorLoading = false;
+    /** this match runs in the browser against bots */
+    offline = false;
     debugHUD!: DebugHUD;
 
     seq!: number;
@@ -137,9 +143,26 @@ export class Game {
         public onJoin: () => void,
         public onQuit: (err?: GameWsDisconnectReason) => void,
     ) {
-        if (IS_DEV) {
-            this.editor = new Editor(this.m_config);
-        }
+        if (IS_DEV) this.loadEditor();
+    }
+
+    /** The editor can cheat, so outside of dev builds it only works in bot matches, and only if the player turned it on */
+    get editorAllowed() {
+        return IS_DEV || (this.offline && !!this.m_config.get("editorInBotMatches"));
+    }
+
+    /** the editor and its UI library are only downloaded when someone first opens it */
+    private loadEditor(open = false) {
+        if (this.editor || this.editorLoading) return;
+        this.editorLoading = true;
+        import("./debug/editor.ts").then(({ Editor }) => {
+            this.editor = new Editor(this.m_config, IS_DEV);
+            if (open) this.editor.setEnabled(true);
+        }).catch((err) => {
+            console.error("Failed to load the editor:", err);
+        }).finally(() => {
+            this.editorLoading = false;
+        });
     }
 
     tryJoinGame(url: string, joinToken: string, onConnectFail: () => void) {
@@ -152,11 +175,19 @@ export class Game {
 
         this.connecting = true;
         this.connected = false;
+        this.offline = isOfflineUrl(url);
+        // the editor stays shut in matches where it isn't allowed
+        if (!this.editorAllowed && this.editor?.enabled) this.editor.setEnabled(false);
         try {
-            this.m_connection = new WebsocketConnection(url);
+            this.m_connection = isOfflineUrl(url)
+                ? new WorkerConnection(url, joinToken)
+                : new WebsocketConnection(url);
             this.m_connection.onError = () => {
                 this.m_connection?.close();
             };
+            if (this.m_connection instanceof WorkerConnection) {
+                this.m_connection.onTakeOver = (playerId) => this.onTakeOver(playerId);
+            }
             this.m_connection.onOpen = () => {
                 this.connecting = false;
                 this.connected = true;
@@ -168,6 +199,8 @@ export class Game {
                 joinMessage.useTouch = device.touch;
                 joinMessage.isMobile = device.mobile || window.mobile!;
                 joinMessage.bot = false;
+                joinMessage.buffedRoles = !!this.m_config.get("buffedRoles");
+                joinMessage.paramedicRole = !!this.m_config.get("paramedicRole");
                 joinMessage.loadout = this.m_config.get("loadout")!;
                 this.m_sendMessage(net.MsgType.Join, joinMessage, 8192);
             };
@@ -204,6 +237,21 @@ export class Game {
             this.connected = false;
             onConnectFail();
         }
+    }
+
+    /** Offline, after dying: ask to play on as the teammate bot being spectated. */
+    requestTakeOver() {
+        if (this.m_connection instanceof WorkerConnection) this.m_connection.takeOver(this.m_activeId);
+    }
+
+    /** Offline: the worker handed us a bot; we're its player from now on. */
+    onTakeOver(playerId: number) {
+        this.m_localId = playerId;
+        this.m_spectating = false;
+        this.m_uiManager.endSpectating();
+        this.m_touch.display = true;
+        // playing again: the stats board comes back with the next death, or the end of the match
+        matchSummaryUi.reset();
     }
 
     init() {
@@ -338,6 +386,7 @@ export class Game {
     }
 
     free() {
+        matchSummaryUi.reset();
         if (this.m_connection) {
             this.m_connection.resetAndClose();
             this.m_connection = null;
@@ -383,11 +432,12 @@ export class Game {
     update(dt: number) {
         this.debugHUD.m_update(dt, this);
 
-        if (IS_DEV) {
+        if (this.editorAllowed) {
             if (this.m_input.keyPressed(Key.Tilde)) {
-                this.editor.setEnabled(!this.editor.enabled);
+                if (this.editor) this.editor.setEnabled(!this.editor.enabled);
+                else this.loadEditor(true);
             }
-            if (this.editor.enabled) {
+            if (this.editor?.enabled) {
                 this.editor.m_update(this.m_input);
             }
         }
@@ -395,11 +445,11 @@ export class Game {
         let debug: DebugRendererOpts;
         if (IS_DEV) {
             debug = this.m_config.get("debugRenderer")!;
-            dt *= this.editor.toolParams.gameSpeedEnabled
-                ? this.editor.toolParams.gameSpeed
-                : 1;
         } else {
             debug = {} as DebugRendererOpts;
+        }
+        if (this.editorAllowed && this.editor?.toolParams.gameSpeedEnabled) {
+            dt *= this.editor.toolParams.gameSpeed;
         }
 
         const smokeParticles = this.m_smokeBarn.m_particles;
@@ -579,6 +629,7 @@ export class Game {
                 Input.EquipPrevScope,
                 Input.EquipNextScope,
                 Input.StowWeapons,
+                Input.Carry,
             ];
             for (let i = 0; i < checkInputs.length; i++) {
                 const input = checkInputs[i];
@@ -623,6 +674,9 @@ export class Game {
             if (this.m_uiManager.interactionTouched) {
                 inputMsg.addInput(Input.Interact);
                 inputMsg.addInput(Input.Cancel);
+            }
+            if (this.m_uiManager.carryTouched) {
+                inputMsg.addInput(Input.Carry);
             }
 
             // Process 'use' actions trigger from the ui
@@ -725,6 +779,7 @@ export class Game {
 
         this.m_uiManager.reloadTouched = false;
         this.m_uiManager.interactionTouched = false;
+        this.m_uiManager.carryTouched = false;
         this.m_uiManager.swapWeapSlots = false;
         this.m_uiManager.roleSelected = "";
 
@@ -761,7 +816,7 @@ export class Game {
         if (diff || this.m_inputMsgTimeout < 0) {
             if (!this.seqInFlight) {
                 this.seq = (this.seq + 1) % 256;
-                this.seqSendTime = Date.now();
+                this.seqSendTime = performance.now();
                 this.seqInFlight = true;
                 inputMsg.seq = this.seq;
             }
@@ -773,7 +828,7 @@ export class Game {
         // Clear cached data
         this.m_ui2Manager.flushInput();
 
-        if (IS_DEV && this.editor.enabled && this.editor.sendMsg) {
+        if (this.editorAllowed && this.editor?.enabled && this.editor.sendMsg) {
             var msg = this.editor.getMsg();
             this.m_sendMessage(net.MsgType.Edit, msg);
             this.editor.postSerialization();
@@ -1054,12 +1109,40 @@ export class Game {
         this.m_renderer.resize(this.m_map, this.m_camera);
     }
 
+    /**
+     * Killfeed line when a death wipes out a whole team: the faction in 50v50 / 25v25v25v25,
+     * the squad (or duo) in normal team modes. Solo deaths are already in the feed.
+     */
+    addEliminationFeed(targetId: number, activeTeamId: number, killerTeamId: number) {
+        const wiped = this.m_playerBarn.recordKill(targetId);
+        const t = (key: string, fallback: string) => this.m_localization.translate(key) || fallback;
+        if (this.m_map.factionMode) {
+            if (wiped.teamId === undefined) return;
+            const teamKey =
+                ["game-red-team", "game-blue-team", "game-green-team", "game-orange-team"][wiped.teamId - 1];
+            const teamName = (teamKey && this.m_localization.translate(teamKey)) || `Team ${wiped.teamId}`;
+            const text = t("game-feed-team-eliminated", "{team} was eliminated").replace("{team}", teamName);
+            const color = helpers.colorToHexString(this.m_playerBarn.getTeamColor(wiped.teamId));
+            this.m_ui2Manager.addKillFeedMessage(text, color);
+        } else if (this.teamMode > TeamMode.Solo && wiped.groupId !== undefined) {
+            const ids = this.m_playerBarn.groupInfo[wiped.groupId]?.playerIds ?? [targetId];
+            const name = helpers.htmlEscape(this.m_playerBarn.getPlayerName(ids[0], this.m_activeId, true));
+            const text = (this.teamMode == TeamMode.Duo
+                ? t("game-feed-duo-eliminated", "{name}'s duo was eliminated")
+                : t("game-feed-squad-eliminated", "{name}'s squad was eliminated"))
+                .replace("{name}", name);
+            const targetTeamId = this.m_playerBarn.getPlayerInfo(targetId).teamId;
+            const color = this.m_ui2Manager.getKillFeedColor(activeTeamId, targetTeamId, killerTeamId, false);
+            this.m_ui2Manager.addKillFeedMessage(text, color);
+        }
+    }
+
     m_processGameUpdate(msg: net.UpdateMsg) {
         // Latency determination
         // calculate this before the rest of this function
         // so client-side lag caused by the rest of the code wont count
         // on the server latency and update interval measurements
-        const now = Date.now();
+        const now = performance.now();
         this.m_updateRecvCount++;
         if (msg.ack == this.seq && this.seqInFlight) {
             this.seqInFlight = false;
@@ -1069,7 +1152,7 @@ export class Game {
         }
         if (this.lastUpdateTime > 0) {
             const interval = now - this.lastUpdateTime;
-            this.m_camera.m_interpInterval = interval / 1000;
+            this.m_camera.m_addUpdateInterval(interval / 1000);
             this.debugHUD.updateIntervalGraph.addEntry(interval);
             this.updateIntervals.push(interval);
         }
@@ -1159,6 +1242,15 @@ export class Game {
             );
             this.m_touch.hideAll();
         }
+        if (this.offline) {
+            // a living, standing teammate (every other player is a bot offline) can be taken over
+            const watched = this.m_activePlayer.m_netData;
+            const sameSide = this.m_playerBarn.getPlayerInfo(this.m_activeId)?.teamId
+                === this.m_playerBarn.getPlayerInfo(this.m_localId)?.teamId;
+            this.m_uiManager.setTakeOverVisible(
+                this.m_spectating && !this.m_gameOver && sameSide && !watched.m_dead && !watched.m_downed,
+            );
+        }
         this.m_activePlayer.layer = this.m_activePlayer.m_netData.m_layer;
         this.m_renderer.setActiveLayer(this.m_activePlayer.layer);
         this.m_audioManager.activeLayer = this.m_activePlayer.layer;
@@ -1191,7 +1283,7 @@ export class Game {
         // Create explosions
         for (let i = 0; i < msg.explosions.length; i++) {
             const e = msg.explosions[i];
-            this.m_explosionBarn.addExplosion(e.type, e.pos, e.layer);
+            this.m_explosionBarn.addExplosion(e.type, e.pos, e.layer, e.quake);
         }
 
         // Create emotes and pings
@@ -1254,10 +1346,8 @@ export class Game {
                         channel: "ui",
                     });
                 }
-                if (IS_DEV) {
-                    if (this.editor.enabled) {
-                        this.editor.sendMsg = true;
-                    }
+                if (this.editorAllowed && this.editor?.enabled) {
+                    this.editor.sendMsg = true;
                 }
 
                 SDK.gamePlayStart();
@@ -1294,7 +1384,7 @@ export class Game {
                     this.m_uiManager.setRoleMenuActive(false);
                 }
 
-                if (IS_DEV) {
+                if (this.editor) {
                     this.editor.toolParams.mapSeed = msg.seed;
                     this.editor.pane.refresh();
                 }
@@ -1377,9 +1467,16 @@ export class Game {
                 }
 
                 // Add killfeed entry for this kill
+                // 50v50 / 25v25v25v25: each name in its faction's colour, so you can tell who's winning at a glance
+                const teamColored = (name: string, teamId: number) =>
+                    this.m_map.factionMode && name
+                        ? `<span style="color:${
+                            helpers.colorToHexString(this.m_playerBarn.getTeamColor(teamId))
+                        }">${name}</span>`
+                        : name;
                 const killText = this.m_ui2Manager.getKillFeedText(
-                    targetName,
-                    killfeedKillerInfo.teamId ? killfeedKillerName : "",
+                    teamColored(targetName, targetInfo.teamId),
+                    killfeedKillerInfo.teamId ? teamColored(killfeedKillerName, killfeedKillerInfo.teamId) : "",
                     sourceType,
                     msg.damageType,
                     msg.downed && !msg.killed,
@@ -1392,6 +1489,7 @@ export class Game {
                 );
                 this.m_ui2Manager.addKillFeedMessage(killText, killColor);
                 if (msg.killed) {
+                    this.addEliminationFeed(msg.targetId, activeTeamId, killerInfo.teamId);
                     this.m_playerBarn.addDeathEffect(
                         msg.targetId,
                         msg.killerId,
@@ -1464,6 +1562,7 @@ export class Game {
                             playerInfo.teamId,
                         );
                         this.m_uiManager.displayAnnouncement(assignText.toUpperCase());
+                        this.m_uiManager.showRoleTip(msg.role);
                     }
                 } else if (msg.killed) {
                     if (roleDef.killFeed?.dead) {
@@ -1581,14 +1680,28 @@ export class Game {
                 this.m_updatePassDelay = 0;
                 break;
             }
+            case net.MsgType.MatchSummary: {
+                const msg = new net.MatchSummaryMsg();
+                msg.deserialize(stream);
+                matchSummaryUi.receive(msg, this.m_localId, this.m_map, this.m_audioManager);
+                break;
+            }
             case net.MsgType.AliveCounts: {
                 const msg = new net.AliveCountsMsg();
                 msg.deserialize(stream);
                 if (msg.teamAliveCounts.length == 1) {
                     this.m_uiManager.updatePlayersAlive(msg.teamAliveCounts[0]);
-                } else if (msg.teamAliveCounts.length >= 2) {
+                } else if (msg.teamAliveCounts.length == 2) {
                     this.m_uiManager.updatePlayersAliveRed(msg.teamAliveCounts[0]);
                     this.m_uiManager.updatePlayersAliveBlue(msg.teamAliveCounts[1]);
+                    // after the updates: they toggle counter visibility, this picks the right layout
+                    this.m_uiManager.setFactionCounterMode(2);
+                } else if (msg.teamAliveCounts.length == 4) {
+                    this.m_uiManager.updatePlayersAliveRed(msg.teamAliveCounts[0]);
+                    this.m_uiManager.updatePlayersAliveBlue(msg.teamAliveCounts[1]);
+                    this.m_uiManager.updatePlayersAliveGreen(msg.teamAliveCounts[2]);
+                    this.m_uiManager.updatePlayersAliveOrange(msg.teamAliveCounts[3]);
+                    this.m_uiManager.setFactionCounterMode(4);
                 }
                 break;
             }

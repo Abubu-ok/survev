@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@taufik-nurrohman/color-picker": "1.4.2",
+    "@vercel/analytics": "^2.0.1",
     "bootstrap": "^4.6.2",
     "ejs": "^4.0.1",
     "hono": "^4.13.20",

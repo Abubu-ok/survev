@@ -57,6 +57,14 @@ export interface RoleDef {
     };
     defaultItems?: DefaultItems;
     perks?: (string | (() => string))[];
+    // "Buffed Roles" on the home page: these replace the normal perks / backpack / weapons (by slot)
+    buffedPerks?: (string | (() => string))[];
+    /** perks the role always has that never show in the perk bar (and don't take a perk slot) */
+    hiddenPerks?: string[];
+    buffedBackpack?: string;
+    buffedWeapons?: Partial<Record<number, BasicRoleWeapon>>;
+    /** only handed to players who turned this role on from the home page */
+    optIn?: boolean;
     mapIndicator?: MapIndicatorDef;
     visorImg?: {
         baseSprite: string;
@@ -122,6 +130,8 @@ export const RoleDefs: Record<string, RoleDef> = {
             dead: "skull-leader.img",
         },
         perks: ["leadership"],
+        // (plus Indomitable Spirit while the team is losing badly, see Player.updateBuffedCommander)
+        buffedWeapons: { 1: { type: "flare_gun_dual", ammo: 2 } },
         defaultItems: createDefaultItems({
             weapons: [
                 (teamcolor: FactionTeam) =>
@@ -129,6 +139,8 @@ export const RoleDefs: Record<string, RoleDef> = {
                         {
                             [FactionTeam.Red]: { type: "m1014", ammo: 8, fillInv: true },
                             [FactionTeam.Blue]: { type: "an94", ammo: 45, fillInv: true },
+                            [FactionTeam.Green]: { type: "aek972", ammo: 30, fillInv: true },
+                            [FactionTeam.Orange]: { type: "ar19", ammo: 35, fillInv: true },
                         },
                         teamcolor,
                     ),
@@ -138,6 +150,8 @@ export const RoleDefs: Record<string, RoleDef> = {
                         {
                             [FactionTeam.Red]: { type: "machete_taiga", ammo: 0 },
                             [FactionTeam.Blue]: { type: "kukri_trad", ammo: 0 },
+                            [FactionTeam.Green]: { type: "cutlass_covert", ammo: 0 },
+                            [FactionTeam.Orange]: { type: "falchion_woodland", ammo: 0 },
                         },
                         teamcolor,
                     ),
@@ -150,6 +164,8 @@ export const RoleDefs: Record<string, RoleDef> = {
                 ({
                     [FactionTeam.Red]: "outfitRedLeader",
                     [FactionTeam.Blue]: "outfitBlueLeader",
+                    [FactionTeam.Green]: "outfitGreenLeader",
+                    [FactionTeam.Orange]: "outfitOrangeLeader",
                 })[teamcolor],
             noDropOutfit: true,
             inventory: {
@@ -166,8 +182,9 @@ export const RoleDefs: Record<string, RoleDef> = {
         sound: { assign: "captain_assigned_01" },
         mapIcon: {
             alive: "player-captain.img",
+            dead: "skull-captain.img",
         },
-        perks: ["assume_leadership", "firepower"],
+        perks: ["assume_leadership", "firepower", "underpressure"],
         defaultItems: createDefaultItems({
             weapons: [
                 { type: "", ammo: 0 },
@@ -182,6 +199,8 @@ export const RoleDefs: Record<string, RoleDef> = {
                 ({
                     [FactionTeam.Red]: "outfitRedLeader",
                     [FactionTeam.Blue]: "outfitBlueLeader",
+                    [FactionTeam.Green]: "outfitGreenLeader",
+                    [FactionTeam.Orange]: "outfitOrangeLeader",
                 })[teamcolor],
             noDropOutfit: true,
             inventory: {
@@ -197,7 +216,17 @@ export const RoleDefs: Record<string, RoleDef> = {
         announce: true,
         killFeed: { assign: true },
         sound: { assign: "lt_assigned_01" },
-        perks: ["firepower"],
+        perks: ["firepower", "underpressure"],
+        buffedPerks: [
+            "firepower",
+            "underpressure",
+            () =>
+                util.weightedRandom([
+                    { type: "bonus_assault", weight: 0.85 },
+                    { type: "ap_rounds", weight: 0.15 },
+                ]).type,
+        ],
+        buffedBackpack: "backpack04",
         defaultItems: createDefaultItems({
             weapons: [
                 { type: "", ammo: 0 },
@@ -206,6 +235,8 @@ export const RoleDefs: Record<string, RoleDef> = {
                         {
                             [FactionTeam.Red]: { type: "m4a1", ammo: 40, fillInv: true },
                             [FactionTeam.Blue]: { type: "grozas", ammo: 40, fillInv: true },
+                            [FactionTeam.Green]: { type: "scar", ammo: 30, fillInv: true },
+                            [FactionTeam.Orange]: { type: "vss", ammo: 30, fillInv: true },
                         },
                         teamcolor,
                     ),
@@ -230,9 +261,11 @@ export const RoleDefs: Record<string, RoleDef> = {
         sound: { assign: "medic_assigned_01" },
         mapIcon: {
             alive: "player-medic.img",
-            dead: "skull-leader.img",
+            dead: "skull-medic.img",
         },
         perks: ["aoe_heal", "self_revive"],
+        buffedPerks: ["aoe_heal", "self_revive", "field_medic"],
+        buffedBackpack: "backpack04",
         defaultItems: createDefaultItems({
             weapons: [
                 { type: "", ammo: 0 },
@@ -253,12 +286,49 @@ export const RoleDefs: Record<string, RoleDef> = {
             },
         }),
     },
+    /**
+     * Opt-in role ("Paramedic Role" on the home page). Carries downed teammates out of the fight:
+     * next to a downed teammate they can Revive or Carry (the Carry key, H by default).
+     */
+    paramedic: {
+        type: "role",
+        announce: true,
+        optIn: true,
+        killFeed: { assign: true },
+        sound: { assign: "medic_assigned_01" },
+        perks: ["trauma_care", "windwalk"],
+        defaultItems: createDefaultItems({
+            weapons: [
+                // the primary slot is left alone: whatever they carry, or free to pick something up
+                { type: "", ammo: 0 },
+                { type: "p30l_paramedic", ammo: 15, fillInv: true },
+                { type: "", ammo: 0 },
+                { type: "", ammo: 0 },
+            ],
+            backpack: "backpack03",
+            helmet: "helmet04_paramedic",
+            chest: "chest03",
+            inventory: {
+                "4xscope": 1,
+                bandage: 15,
+                healthkit: 2,
+            },
+        }),
+    },
     marksman: {
         type: "role",
         announce: true,
         killFeed: { assign: true },
         sound: { assign: "marksman_assigned_01" },
         perks: ["targeting"],
+        buffedPerks: [
+            "targeting",
+            () =>
+                util.weightedRandom([
+                    { type: "chambered", weight: 1 },
+                    { type: "high_velocity", weight: 1 },
+                ]).type,
+        ],
         defaultItems: createDefaultItems({
             weapons: [
                 { type: "", ammo: 0 },
@@ -271,6 +341,14 @@ export const RoleDefs: Record<string, RoleDef> = {
                             ]),
                             [FactionTeam.Blue]: util.weightedRandom([
                                 { type: "svd", ammo: 10, fillInv: true, weight: 0.9 },
+                                { type: "scarssr", ammo: 10, fillInv: true, weight: 0.1 },
+                            ]),
+                            [FactionTeam.Green]: util.weightedRandom([
+                                { type: "mk14ebr", ammo: 20, fillInv: true, weight: 0.9 },
+                                { type: "scarssr", ammo: 10, fillInv: true, weight: 0.1 },
+                            ]),
+                            [FactionTeam.Orange]: util.weightedRandom([
+                                { type: "sr25", ammo: 20, fillInv: true, weight: 0.9 },
                                 { type: "scarssr", ammo: 10, fillInv: true, weight: 0.1 },
                             ]),
                         },
@@ -294,6 +372,8 @@ export const RoleDefs: Record<string, RoleDef> = {
         killFeed: { assign: true },
         sound: { assign: "recon_assigned_01" },
         perks: ["small_arms"],
+        buffedPerks: ["small_arms", "tree_climbing"],
+        buffedWeapons: { 1: { type: "p30l_dual", ammo: 30, fillInv: true } },
         defaultItems: createDefaultItems({
             weapons: [
                 { type: "", ammo: 0 },
@@ -317,6 +397,14 @@ export const RoleDefs: Record<string, RoleDef> = {
         killFeed: { assign: true },
         sound: { assign: "grenadier_assigned_01" },
         perks: ["flak_jacket"],
+        buffedPerks: [
+            "flak_jacket",
+            () =>
+                util.weightedRandom([
+                    { type: "fabricate", weight: 1 },
+                    { type: "amped_explosives", weight: 1 },
+                ]).type,
+        ],
         defaultItems: createDefaultItems({
             weapons: [
                 { type: "", ammo: 0 },
@@ -341,6 +429,7 @@ export const RoleDefs: Record<string, RoleDef> = {
         killFeed: { assign: true },
         sound: { assign: "bugler_assigned_01" },
         perks: ["inspiration", "final_bugle"],
+        buffedPerks: ["inspiration", "final_bugle", "endless_ammo"],
         defaultItems: createDefaultItems({
             weapons: [
                 { type: "", ammo: 0 },
@@ -364,6 +453,7 @@ export const RoleDefs: Record<string, RoleDef> = {
         sound: { assign: "last_man_assigned_01" },
         mapIcon: {
             alive: "player-last-man.img",
+            dead: "skull-last-man.img",
         },
         perks: [
             "steelskin",
@@ -379,6 +469,9 @@ export const RoleDefs: Record<string, RoleDef> = {
                     { type: "field_medic", weight: 1 },
                 ]).type,
         ],
+        buffedPerks: ["steelskin", "ap_rounds", "splinter", "takedown", "windwalk", "field_medic", "lifeline"],
+        // Belt Fed: an automatic that's run its mag dry keeps firing straight out of the backpack
+        hiddenPerks: ["belt_fed"],
         defaultItems: createDefaultItems({
             weapons: [
                 { type: "", ammo: 0 },
@@ -393,24 +486,83 @@ export const RoleDefs: Record<string, RoleDef> = {
                                 { type: "m249", ammo: 100, fillInv: true, weight: 1 },
                                 { type: "pkp", ammo: 200, fillInv: true, weight: 1 },
                             ]),
+                            [FactionTeam.Green]: util.weightedRandom([
+                                { type: "m249", ammo: 100, fillInv: true, weight: 1 },
+                                { type: "pkp", ammo: 200, fillInv: true, weight: 1 },
+                            ]),
+                            [FactionTeam.Orange]: util.weightedRandom([
+                                { type: "m249", ammo: 100, fillInv: true, weight: 1 },
+                                { type: "pkp", ammo: 200, fillInv: true, weight: 1 },
+                            ]),
                         },
                         teamcolor,
                     ),
                 { type: "", ammo: 0 },
                 { type: "mirv", ammo: 8 },
             ],
-            backpack: "backpack03",
+            backpack: "backpack04",
             helmet: (teamcolor: FactionTeam) =>
                 getTeamHelmet(
                     {
                         [FactionTeam.Red]: "helmet04_last_man_red",
                         [FactionTeam.Blue]: "helmet04_last_man_blue",
+                        [FactionTeam.Green]: "helmet04_last_man_green",
+                        [FactionTeam.Orange]: "helmet04_last_man_orange",
                     },
                     teamcolor,
                 ),
             chest: "chest04",
             inventory: {
                 mirv: 8,
+                "8xscope": 1,
+                bandage: 10,
+                healthkit: 1,
+                soda: 2,
+            },
+        }),
+    },
+    // the other half of the last two standing: no Cast Ironskin and no machine gun, but explosives that never run out
+    lone_nukr: {
+        type: "role",
+        announce: true,
+        killFeed: { assign: true },
+        sound: { assign: "last_man_assigned_01" },
+        mapIcon: {
+            alive: "player-lone-nukr.img",
+            dead: "skull-lone-nukr.img",
+        },
+        perks: ["takedown", "flak_jacket", "amped_explosives", "fabricate", "windwalk"],
+        buffedPerks: [
+            "takedown",
+            "flak_jacket",
+            "amped_explosives",
+            "fabricate",
+            "windwalk",
+            "field_medic",
+            "lifeline",
+        ],
+        defaultItems: createDefaultItems({
+            weapons: [
+                { type: "", ammo: 0 },
+                { type: "usas", ammo: 10, fillInv: true },
+                { type: "", ammo: 0 },
+                { type: "mirv", ammo: 8 },
+            ],
+            backpack: "backpack04",
+            helmet: (teamcolor: FactionTeam) =>
+                getTeamHelmet(
+                    {
+                        [FactionTeam.Red]: "helmet04_lone_nukr_red",
+                        [FactionTeam.Blue]: "helmet04_lone_nukr_blue",
+                        [FactionTeam.Green]: "helmet04_lone_nukr_green",
+                        [FactionTeam.Orange]: "helmet04_lone_nukr_orange",
+                    },
+                    teamcolor,
+                ),
+            chest: "chest04",
+            inventory: {
+                mirv: 8,
+                frag: 12,
                 "8xscope": 1,
                 bandage: 10,
                 healthkit: 1,

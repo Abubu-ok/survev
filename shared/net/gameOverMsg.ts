@@ -10,10 +10,10 @@ export class GameOverMsg implements AbstractMsg {
 
     serialize(s: BitStream) {
         /* STRIP_FROM_PROD_CLIENT:START */
-        s.writeUint8(this.teamId);
-        s.writeUint8(this.teamRank);
+        s.writeUint16(this.teamId);
+        s.writeUint16(this.teamRank);
         s.writeUint8(this.gameOver ? 1 : 0);
-        s.writeUint8(this.winningTeamId);
+        s.writeUint16(this.winningTeamId);
 
         s.writeArray(this.playerStats, 8, (stats) => {
             const statsMsg = new PlayerStatsMsg();
@@ -24,10 +24,10 @@ export class GameOverMsg implements AbstractMsg {
     }
 
     deserialize(s: BitStream) {
-        this.teamId = s.readUint8();
-        this.teamRank = s.readUint8();
+        this.teamId = s.readUint16();
+        this.teamRank = s.readUint16();
         this.gameOver = !!s.readUint8();
-        this.winningTeamId = s.readUint8();
+        this.winningTeamId = s.readUint16();
 
         this.playerStats = s.readArray(8, () => {
             const statsMsg = new PlayerStatsMsg();

@@ -3,6 +3,7 @@ import { BeachAtlas } from "./defs/beach.ts";
 import { CobaltAtlas } from "./defs/cobalt.ts";
 import { DesertAtlas } from "./defs/desert.ts";
 import { FactionAtlas } from "./defs/faction.ts";
+import { MultiFactionAtlas } from "./defs/multiFaction.ts";
 import { HalloweenAtlas } from "./defs/halloween.ts";
 import { LoadoutAtlas } from "./defs/loadout.ts";
 import { MainAtlas } from "./defs/main.ts";
@@ -17,12 +18,22 @@ export interface AtlasDef {
     images: string[];
 }
 
+/** `atlas` without the sprites `loadedWith` already has, for maps that load both. */
+function without(atlas: AtlasDef, loadedWith: AtlasDef): AtlasDef {
+    const have = new Set(loadedWith.images);
+    return { images: atlas.images.filter((img) => !have.has(img)) };
+}
+
 export const Atlases: Record<Atlas, AtlasDef> = {
     loadout: LoadoutAtlas,
     shared: SharedAtlas,
     main: MainAtlas,
     desert: DesertAtlas,
     faction: FactionAtlas,
+    multifaction: MultiFactionAtlas,
+    // 25v25v25v25 spring loads main + multifaction, the snow one multifaction + snow
+    multifaction_no_main: without(MultiFactionAtlas, MainAtlas),
+    snow_no_multifaction: without(SnowAtlas, MultiFactionAtlas),
     halloween: HalloweenAtlas,
     potato: PotatoAtlas,
     snow: SnowAtlas,

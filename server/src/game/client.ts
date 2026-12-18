@@ -17,7 +17,7 @@ import type { Game, JoinTokenData, SpectateTokenData } from "./game.ts";
 import type { GameObject } from "./objects/gameObject.ts";
 import type { MapIndicator } from "./objects/mapIndicator.ts";
 import type { Player } from "./objects/player.ts";
-import type { ClientSocket } from "./socket.ts";
+import { type ClientSocket, NoOpSocket } from "./socket.ts";
 
 export class ClientBarn {
     clients: Client[] = [];
@@ -31,6 +31,11 @@ export class ClientBarn {
     game: Game;
     constructor(game: Game) {
         this.game = game;
+    }
+
+    /** Connected people, including spectators; bots are not counted */
+    get humanCount(): number {
+        return this.clients.filter((c) => !(c.socket instanceof NoOpSocket) && !c.socket.closed()).length;
     }
 
     update(dt: number) {
@@ -52,7 +57,8 @@ export class ClientBarn {
     }
 
     addClientWithPlayer(socket: ClientSocket<Client>, joinData: JoinTokenData, joinMsg: net.JoinMsg) {
-        if (Config.rateLimitsEnabled) {
+        // bots made by the server itself (NoOpSocket) all share one empty address, so skip them
+        if (Config.rateLimitsEnabled && !(socket instanceof NoOpSocket)) {
             const count = this.clients.filter(
                 (c) => {
                     return c.ip === socket.ip()
@@ -579,6 +585,9 @@ export class Client {
         }
 
         const shouldSendEmote = (emote: Emote) => {
+            // meant for one faction only
+            if (emote.teamId !== undefined) return emote.teamId === player.teamId;
+
             const emotePlayer = game.objectRegister.getById(emote.playerId) as
                 | Player
                 | undefined;
@@ -609,7 +618,8 @@ export class Client {
                 if (
                     (emotePlayer.role === "leader"
                         || emotePlayer.role === "captain"
-                        || emotePlayer.role === "last_man")
+                        || emotePlayer.role === "last_man"
+                        || emotePlayer.role === "lone_nukr")
                     && emotePlayer.teamId === player.teamId
                 ) {
                     return true;
@@ -714,6 +724,7 @@ export class Client {
     }
 
     handleMsg(type: net.MsgType, msg: net.Msg) {
+        if (!this.game.antiCheat.onMsg(this, type, msg)) return;
         const player = this.player;
         switch (type) {
             case net.MsgType.Input: {

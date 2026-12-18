@@ -91,6 +91,8 @@ export enum Input {
     Fullscreen,
     HideUI,
     TeamPingSingle,
+    /** paramedic: pick up / put down a downed teammate */
+    Carry,
     Count,
 }
 
@@ -106,11 +108,14 @@ export enum MapId {
     Birthday = 8,
     Beach = 9,
     FactionPotato = 10,
+    MultiFaction = 11,
+    Remnant = 12,
 }
 
 export enum Plane {
     Airdrop,
     Airstrike,
+    AirstrikeMega,
 }
 
 export enum WeaponSlot {
@@ -139,6 +144,8 @@ export enum TeamMode {
 export enum FactionTeam {
     Red = 1,
     Blue = 2,
+    Green = 3,
+    Orange = 4,
 }
 
 export interface TracerColors {
@@ -155,7 +162,7 @@ export const GameConfig = {
     // the protocol we originated from was 78
     // remember to bump this every time a serialization function is changed
     // or a definition item added, removed or moved
-    protocolVersion: 1029,
+    protocolVersion: 1037,
     Action,
     Anim,
     DamageType,
@@ -226,6 +233,9 @@ export const GameConfig = {
         killLeaderMinKills: 3,
         minSpawnRad: 25,
         perkModeRoleSelectDuration: 20,
+        maxPerks: 8, // index.html needs a ui-perk box for each, and net.ts can send 15 at most
+        doubleRolesTeamSize: 50, // once a faction team is this big, all teams get 2 of every role besides the leader
+        doubleOptInRoleBots: 200, // opt-in roles (paramedic): each team gets 2 bot ones once the match has this many bots
 
         /* STRIP_FROM_PROD_CLIENT:START */
         defaultItems: {
@@ -296,6 +306,21 @@ export const GameConfig = {
         bombOffset: 2,
         bombVel: 3,
         bombCount: 20,
+        bombType: "bomb_iron",
+        planeVel: 350,
+        planeRad: 120,
+        soundRangeMult: 18,
+        soundRangeDelta: 18,
+        soundRangeMax: 48,
+        fallOff: 1.25,
+    },
+    airstrike_mega: {
+        actionOffset: 0,
+        bombJitter: 4,
+        bombOffset: 4,
+        bombVel: 3,
+        bombCount: 1,
+        bombType: "bomb_iron_red",
         planeVel: 350,
         planeRad: 120,
         soundRangeMult: 18,
@@ -304,7 +329,7 @@ export const GameConfig = {
         fallOff: 1.25,
     },
     groupColors: [0xffff00, 0xff00ff, 0xffff, 0xff5400],
-    teamColors: [0xcc0000, 0x7eff],
+    teamColors: [0xcc0000, 0x7eff, 0x00a90e, 0xFFA500], // faction colors
     bullet: {
         maxReflect: 3,
         reflectDistDecay: 1.5,

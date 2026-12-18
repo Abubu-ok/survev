@@ -5,11 +5,44 @@ import type { EmoteDef } from "../defs/gameObjects/emoteDefs.ts";
 import type { HealEffectDef } from "../defs/gameObjects/healEffectDefs.ts";
 import type { MeleeDef } from "../defs/gameObjects/meleeDefs.ts";
 import type { OutfitDef } from "../defs/gameObjects/outfitDefs.ts";
+import { PassDefs } from "../defs/gameObjects/passDefs.ts";
 import { UnlockDefs } from "../defs/gameObjects/unlockDefs.ts";
 import { GameObjectDefs } from "../defs/register.ts";
 import { GameConfig } from "../gameConfig.ts";
 import type { loadoutSchema } from "../types/api.ts";
 import { deepEqual } from "./deepEqual.js";
+
+const CUSTOMIZABLE_TYPES = new Set(["outfit", "melee", "emote", "heal_effect", "boost_effect", "crosshair"]);
+/** Kept out of loadouts because they change how the game plays, not just how you look. */
+const NOT_CUSTOMIZABLE = new Set(["outfitGhillie"]);
+let customizable: Set<string> | undefined;
+
+/**
+ * Every cosmetic a player may put in their loadout: anything with a rarity, every unlock and pass
+ * reward, and every other outfit. Everyone has all of these (no account or unlocking needed).
+ * Left out: melees only found as loot in game, prop costumes (barrel, bush, ...), the ghillie suit
+ * (it hides you in bushes and grass), and the outfits handed out by roles (leader outfits, the role
+ * "Basic Outfit"s).
+ */
+export function customizableItems(): Set<string> {
+    if (customizable) return customizable;
+    const fromUnlocks = new Set([
+        ...Object.values(UnlockDefs).flatMap((u) => u.unlocks),
+        ...Object.values(PassDefs).flatMap((p) => p.items.map((i) => i.item)),
+    ]);
+    customizable = new Set(
+        GameObjectDefs.getAllTypes().filter((type) => {
+            const def = GameObjectDefs.typeToDefSafe(type) as
+                | { type: string; rarity?: number; noDrop?: boolean; obstacleType?: string }
+                | undefined;
+            if (!def || !CUSTOMIZABLE_TYPES.has(def.type)) return false;
+            if (def.type === "outfit" && (def.obstacleType || NOT_CUSTOMIZABLE.has(type))) return false;
+            if (def.rarity !== undefined || fromUnlocks.has(type)) return true;
+            return def.type === "outfit" && !def.noDrop;
+        }),
+    );
+    return customizable;
+}
 
 export type Item = {
     type: string;
@@ -34,7 +67,9 @@ export const loadout = {
     validate: (userLoadout: Loadout): Loadout => {
         const getGameType = (type: string, gameType: string, defaultValue: string) => {
             const def = GameObjectDefs.typeToDefSafe(gameType);
-            if (def && def.type == type) {
+            // anything no longer allowed (a loot melee, a prop costume, ...) falls back to the default,
+            // which also clears it out of loadouts saved before it was taken out
+            if (def && def.type == type && customizableItems().has(gameType)) {
                 return gameType;
             }
             return defaultValue;
@@ -89,6 +124,7 @@ export const loadout = {
         const unlockedItems = new Set([
             ...(userItems?.map((item) => item.type) || []),
             ...UnlockDefs.unlock_default.unlocks,
+            ...customizableItems(),
         ]);
         const checkTypeExists = (type: string) => {
             if (type && unlockedItems.has(type)) {
@@ -135,6 +171,17 @@ export const loadout = {
         }
         for (let i = 0; i < heroItems.length; i++) {
             items.push(heroItems[i]);
+        }
+        // everything else is open to everyone too
+        const have = new Set(items.map((x) => x.type));
+        for (const type of customizableItems()) {
+            if (have.has(type)) continue;
+            items.push({
+                type,
+                source: "unlock_default",
+                timeAcquired: 0,
+                status: loadout.ItemStatus.Ackd,
+            });
         }
         return items;
     },

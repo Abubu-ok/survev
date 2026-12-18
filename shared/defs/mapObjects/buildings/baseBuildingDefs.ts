@@ -2260,7 +2260,14 @@ export function createCabin(
     return util.mergeDeep(baseDef, overrides);
 }
 
-function createClub(overrides: DeepPartial<BuildingDef>): BuildingDef {
+function createClub(
+    overrides: DeepPartial<BuildingDef>,
+    params: {
+        backroom_crate?: BuildingChildObjType;
+        backroom_vault?: BuildingChildObjType;
+        groundTintDk?: number;
+    },
+): BuildingDef {
     const baseDef: BuildingDef = {
         type: "building",
         map: {
@@ -2387,7 +2394,7 @@ function createClub(overrides: DeepPartial<BuildingDef>): BuildingDef {
                     v2.create(15, 5),
                     v2.create(20, 30),
                 ),
-                color: 0x733818,
+                color: params.groundTintDk || 0x733818,
                 roughness: 0.05,
                 offsetDist: 0.5,
             },
@@ -3115,7 +3122,7 @@ function createClub(overrides: DeepPartial<BuildingDef>): BuildingDef {
                 ignoreMapSpawnReplacement: true,
             },
             {
-                type: "club_vault",
+                type: params.backroom_vault || "club_vault",
                 pos: v2.create(-1.5, 30.5),
                 scale: 1,
                 ori: 0,
@@ -3155,7 +3162,7 @@ function createClub(overrides: DeepPartial<BuildingDef>): BuildingDef {
                 ori: 0,
             },
             {
-                type: "crate_02",
+                type: params.backroom_crate || "crate_02",
                 pos: v2.create(10.75, 23),
                 scale: 0.75,
                 ori: 0,
@@ -3325,6 +3332,49 @@ function createClub(overrides: DeepPartial<BuildingDef>): BuildingDef {
                 type: "decal_oil_03",
                 pos: v2.create(-26, 11.5),
                 scale: 0.5,
+                ori: 1,
+            },
+        ],
+    };
+    return util.mergeDeep(baseDef, overrides);
+}
+function createClubComplex(overrides: DeepPartial<BuildingDef>, params: {
+    club_structure?: BuildingChildObjType;
+}): BuildingDef {
+    const baseDef: BuildingDef = {
+        type: "building",
+        map: { display: true, shapes: [] },
+        terrain: {
+            grass: true,
+            beach: false,
+            spawnPriority: 10,
+        },
+        mapObstacleBounds: [
+            collider.createAabbExtents(v2.create(-16, 15), v2.create(19, 6)),
+            collider.createAabbExtents(v2.create(-8, -15.5), v2.create(26.5, 27.5)),
+            collider.createAabbExtents(v2.create(-2, -47), v2.create(10, 5)),
+            collider.createAabbExtents(v2.create(-37, -26), v2.create(4, 5)),
+            collider.createAabbExtents(v2.create(23, -7), v2.create(8, 10)),
+            collider.createAabbExtents(v2.create(22, -29), v2.create(6, 12)),
+            collider.createAabbExtents(v2.create(-8, -23), v2.create(28, 21)),
+            collider.createAabbExtents(v2.create(2, 0), v2.create(16, 12)),
+            collider.createAabbExtents(v2.create(-16, 0), v2.create(4, 4)),
+            collider.createAabbExtents(v2.create(-28.5, 12.5), v2.create(3.5, 3.5)),
+        ],
+        mapGroundPatches: [],
+        floor: { surfaces: [], imgs: [] },
+        ceiling: { zoomRegions: [], imgs: [] },
+        mapObjects: [
+            {
+                type: params.club_structure || "club_structure_01",
+                pos: v2.create(0, 0),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "shack_01",
+                pos: v2.create(22, -10),
+                scale: 1,
                 ori: 1,
             },
         ],
@@ -6092,6 +6142,731 @@ export function createTeaHouseComplex(
     return util.mergeDeep(baseDef, overrides);
 }
 
+export function createWarehouseComplex(
+    overrides: DeepPartial<BuildingDef>,
+    params: {
+    },
+): BuildingDef {
+    const baseDef: BuildingDef = {
+        type: "building",
+        map: {
+            display: true,
+            shapes: [
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(26, 70.5),
+                        v2.create(47, 7.5),
+                    ),
+                    color: 0x595959,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(15.5, 52.5),
+                        v2.create(57.5, 10.5),
+                    ),
+                    color: 0x595959,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(33, 11),
+                        v2.create(75, 31),
+                    ),
+                    color: 0x595959,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(5, -30),
+                        v2.create(47, 10),
+                    ),
+                    color: 0x595959,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(-39.75, 11.25),
+                        v2.create(2, 51),
+                    ),
+                    color: 0xf5d000,
+                },
+                {
+                    collider: collider.createCircle(v2.create(-39, 55), 1.25),
+                    color: 0x604a40,
+                },
+                {
+                    collider: collider.createCircle(v2.create(-39, 20.5), 1.25),
+                    color: 0x604a40,
+                },
+                {
+                    collider: collider.createCircle(v2.create(-39, 2), 1.25),
+                    color: 0x604a40,
+                },
+                {
+                    collider: collider.createCircle(v2.create(-39, -31.5), 1.25),
+                    color: 0x604a40,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(-28, -30),
+                        v2.create(2, 2),
+                    ),
+                    color: 0x663300,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(-23, -33),
+                        v2.create(2, 2),
+                    ),
+                    color: 0x663300,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(7, 70),
+                        v2.create(2, 2),
+                    ),
+                    color: 0x663300,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(12, 72),
+                        v2.create(2, 2),
+                    ),
+                    color: 0x663300,
+                },
+                {
+                    collider: collider.createCircle(v2.create(-26.5, 54.75), 1.75),
+                    color: 0x7a7a7a,
+                },
+                {
+                    collider: collider.createCircle(v2.create(-23.5, 57), 1.75),
+                    color: 0x7a7a7a,
+                },
+                {
+                    collider: collider.createCircle(v2.create(84, -15.5), 1.75),
+                    color: 0x7a7a7a,
+                },
+                {
+                    collider: collider.createCircle(v2.create(40, -35), 1.5),
+                    color: 0x7a7a7a,
+                },
+                {
+                    collider: collider.createCircle(v2.create(65, 61), 1.5),
+                    color: 0x7a7a7a,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(44.5, -25),
+                        v2.create(1.4, 3.1),
+                    ),
+                    color: 0xca9c63,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(58, 47.5),
+                        v2.create(1.4, 3.1),
+                    ),
+                    color: 0xca9c63,
+                },
+            ],
+        },
+        terrain: {
+            waterEdge: {
+                dir: v2.create(-1, 0),
+                distMin: 72,
+                distMax: 72,
+            },
+        },
+        mapObstacleBounds: [
+            collider.createAabbExtents(v2.create(26, 70.5), v2.create(47, 7.5)),
+            collider.createAabbExtents(v2.create(15.5, 52.5), v2.create(57.5, 10.5)),
+            collider.createAabbExtents(v2.create(33, 11), v2.create(75, 31)),
+            collider.createAabbExtents(v2.create(5, -30), v2.create(47, 10)),
+        ],
+        mapGroundPatches: [
+            {
+                bound: collider.createAabbExtents(v2.create(26, 60), v2.create(47, 18)),
+                color: 0x8e8573,
+                order: 1,
+            },
+            {
+                bound: collider.createAabbExtents(
+                    v2.create(5, 11.5),
+                    v2.create(47, 51.5),
+                ),
+                color: 0x8e8573,
+                order: 1,
+            },
+            {
+                bound: collider.createAabbExtents(v2.create(80, 11), v2.create(28, 31)),
+                color: 0x8e8573,
+                order: 1,
+            },
+            {
+                bound: collider.createAabbExtents(v2.create(26, 58), v2.create(46, 19)),
+                color: 0x595959,
+                order: 1,
+            },
+            {
+                bound: collider.createAabbExtents(
+                    v2.create(5, 11.5),
+                    v2.create(46, 50.5),
+                ),
+                color: 0x595959,
+                order: 1,
+            },
+            {
+                bound: collider.createAabbExtents(v2.create(78, 11), v2.create(29, 30)),
+                color: 0x595959,
+                order: 1,
+            },
+            {
+                bound: collider.createAabbExtents(
+                    v2.create(-37.5, 38),
+                    v2.create(4.5, 10),
+                ),
+                color: 0x8e8573,
+                order: 1,
+            },
+            {
+                bound: collider.createAabbExtents(
+                    v2.create(-37.5, -15),
+                    v2.create(4.5, 10),
+                ),
+                color: 0x8e8573,
+                order: 1,
+            },
+            {
+                bound: collider.createAabbExtents(
+                    v2.create(-37.5, 38),
+                    v2.create(3.5, 9),
+                ),
+                color: 0x595959,
+                order: 1,
+            },
+            {
+                bound: collider.createAabbExtents(
+                    v2.create(-37.5, -15),
+                    v2.create(3.5, 9),
+                ),
+                color: 0x595959,
+                order: 1,
+            },
+        ],
+        floor: {
+            surfaces: [
+                {
+                    type: "asphalt",
+                    collision: [
+                        collider.createAabbExtents(v2.create(26, 60), v2.create(47, 18)),
+                        collider.createAabbExtents(
+                            v2.create(5, 11.5),
+                            v2.create(47, 51.5),
+                        ),
+                        collider.createAabbExtents(v2.create(80, 11), v2.create(28, 31)),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-complex-warehouse-floor-01.img",
+                    pos: v2.create(-39.2, 55),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-complex-warehouse-floor-02.img",
+                    pos: v2.create(-39.2, 11.5),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-complex-warehouse-floor-03.img",
+                    pos: v2.create(-39.2, -32),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: { zoomRegions: [], imgs: [] },
+        mapObjects: [
+            {
+                type: "warehouse_02",
+                pos: v2.create(5, 0),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "warehouse_02",
+                pos: v2.create(70, 0),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "warehouse_02",
+                pos: v2.create(18, 55),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "bollard_01",
+                pos: v2.create(-39, 55),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: randomObstacleType({
+                    container_01: 1,
+                    container_02: 1,
+                    container_03: 1,
+                    container_06: 0.08,
+                }),
+                pos: v2.create(-37.5, 38),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "bollard_01",
+                pos: v2.create(-39, 20.5),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "bollard_01",
+                pos: v2.create(-39, 2),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: randomObstacleType({
+                    container_01: 1,
+                    container_02: 1,
+                    container_03: 1,
+                    container_06: 0.08,
+                }),
+                pos: v2.create(-37.5, -15),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "bollard_01",
+                pos: v2.create(-39, -31.5),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-28, -30),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-23, -33),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "container_04",
+                pos: v2.create(-11.5, -26.575),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({
+                    container_01: 1,
+                    container_02: 1,
+                    container_03: 1,
+                    container_05: 2,
+                    container_06: 0.08,
+                    "": 0.75,
+                }),
+                pos: v2.create(-6, -29),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({
+                    container_01: 1,
+                    container_02: 1,
+                    container_03: 1,
+                    container_05: 2,
+                    container_06: 0.08,
+                    "": 0.75,
+                }),
+                pos: v2.create(9.5, -29),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "container_04",
+                pos: v2.create(15, -26.575),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "shack_02",
+                pos: v2.create(37, -30),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "sandbags_01",
+                pos: v2.create(44.5, -25),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(84, -15.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({
+                    container_01: 1,
+                    container_02: 1,
+                    container_03: 1,
+                    container_05: 2,
+                    container_06: 0.08,
+                    "": 0.75,
+                }),
+                pos: v2.create(-3, 22),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "container_04",
+                pos: v2.create(-5.425, 27.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: randomObstacleType({
+                    container_01: 1,
+                    container_02: 1,
+                    container_03: 1,
+                    container_05: 2,
+                    container_06: 0.08,
+                    "": 0.75,
+                }),
+                pos: v2.create(-3, 33),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "container_04",
+                pos: v2.create(28, 22),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "container_04",
+                pos: v2.create(28, 27.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "container_04",
+                pos: v2.create(28, 33),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: randomObstacleType({
+                    container_01: 1,
+                    container_02: 1,
+                    container_03: 1,
+                    container_05: 2,
+                    container_06: 0.08,
+                    "": 0.75,
+                }),
+                pos: v2.create(53, 22),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "container_04",
+                pos: v2.create(55.425, 27.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: randomObstacleType({
+                    container_01: 1,
+                    container_02: 1,
+                    container_03: 1,
+                    container_05: 2,
+                    container_06: 0.08,
+                    "": 0.75,
+                }),
+                pos: v2.create(53, 33),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "container_04",
+                pos: v2.create(84, 22),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: randomObstacleType({
+                    container_01: 1,
+                    container_02: 1,
+                    container_03: 1,
+                    container_05: 2,
+                    container_06: 0.08,
+                    "": 0.75,
+                }),
+                pos: v2.create(86.425, 27.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-26.5, 54.75),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-23.5, 57),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(7, 70),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(12, 72),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "shack_02",
+                pos: v2.create(60, 58),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "sandbags_01",
+                pos: v2.create(58, 47.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "decal_oil_01",
+                pos: v2.create(-37.5, 59.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_02",
+                pos: v2.create(-29.5, 52.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_03",
+                pos: v2.create(-16.5, 61.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_04",
+                pos: v2.create(-15.5, 73.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_05",
+                pos: v2.create(2.5, 72.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_04",
+                pos: v2.create(33.5, 74),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "decal_oil_06",
+                pos: v2.create(62.5, 69),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_04",
+                pos: v2.create(105, 34),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_05",
+                pos: v2.create(101.5, 23),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_01",
+                pos: v2.create(84.5, 36),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "decal_oil_03",
+                pos: v2.create(73.5, 30),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "decal_oil_03",
+                pos: v2.create(56.5, 39),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "decal_oil_06",
+                pos: v2.create(60.5, 14),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "decal_oil_02",
+                pos: v2.create(40, 42),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "decal_oil_05",
+                pos: v2.create(41.5, 20),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_01",
+                pos: v2.create(35.5, 9),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "decal_oil_02",
+                pos: v2.create(38.5, -5),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "decal_oil_05",
+                pos: v2.create(36.5, -22),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "decal_oil_03",
+                pos: v2.create(83, -16),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_04",
+                pos: v2.create(28.5, -37),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_01",
+                pos: v2.create(22.5, -24),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_03",
+                pos: v2.create(7.5, -13.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_04",
+                pos: v2.create(6.5, -21),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_06",
+                pos: v2.create(-2.5, -32),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_05",
+                pos: v2.create(-22.5, -24),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "decal_oil_03",
+                pos: v2.create(-37.5, -29.75),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "decal_oil_04",
+                pos: v2.create(-37.25, 9.5),
+                scale: 0.75,
+                ori: 1,
+            },
+            {
+                type: "decal_oil_02",
+                pos: v2.create(-25.5, 15.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "decal_oil_04",
+                pos: v2.create(-12.5, 22.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "decal_oil_05",
+                pos: v2.create(-14.5, 33.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "decal_oil_03",
+                pos: v2.create(-26.5, 40.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "decal_oil_06",
+                pos: v2.create(3.5, 28.5),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "decal_oil_02",
+                pos: v2.create(15.5, 38.5),
+                scale: 1,
+                ori: 2,
+            },
+        ],
+        teamId: 2,
+    };
+    return util.mergeDeep(baseDef, overrides);
+}
+
 export function createPoliceStation(overrides: DeepPartial<BuildingDef>): BuildingDef {
     const baseDef: BuildingDef = {
         type: "building",
@@ -8698,6 +9473,646 @@ export function createWarehouse3(
     return util.mergeDeep(baseDef, overrides);
 }
 
+export function createWarehouse4(
+    overrides: DeepPartial<BuildingDef>,
+    params: {
+        loot_tier_side?: BuildingChildObjType;
+        loot_tier_center?: BuildingChildObjType;
+        decoration_01?: BuildingChildObjType;
+    },
+): BuildingDef {
+    const baseDef: BuildingDef = {
+        type: "building",
+        map: {
+            display: true,
+            shapes: [
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(25, 0),
+                        v2.create(3, 12.25),
+                    ),
+                    color: 0x999999,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(-25, 0),
+                        v2.create(3, 12.25),
+                    ),
+                    color: 0x999999,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(0, 0),
+                        v2.create(22.5, 12.25),
+                    ),
+                    color: 2240064,
+                },
+            ],
+        },
+        zIdx: 1,
+        terrain: { grass: true, beach: false },
+        floor: {
+            surfaces: [
+                {
+                    type: "warehouse",
+                    collision: [
+                        collider.createAabbExtents(
+                            v2.create(0, 0),
+                            v2.create(27.5, 12.5),
+                        ),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-building-warehouse-floor-02.img",
+                    pos: v2.create(-13.72, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                    rot: 0,
+                },
+                {
+                    sprite: "map-building-warehouse-floor-02.img",
+                    pos: v2.create(13.72, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                    rot: 2,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(0, 0),
+                        v2.create(22, 12.25),
+                    ),
+                    zoomOut: collider.createAabbExtents(
+                        v2.create(0, 0),
+                        v2.create(27.5, 12.5),
+                    ),
+                },
+            ],
+            vision: { dist: 8, width: 5 },
+            imgs: [
+                {
+                    sprite: "map-building-warehouse-ceiling-02.img",
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        mapObjects: [
+            {
+                type: "metal_wall_ext_43",
+                pos: v2.create(0, 12),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_8",
+                pos: v2.create(-21.9, 8.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_8",
+                pos: v2.create(21.9, 8.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_43",
+                pos: v2.create(0, -12),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_8",
+                pos: v2.create(-21.9, -8.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_8",
+                pos: v2.create(21.9, -8.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
+                pos: v2.create(18.75, -8.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
+                pos: v2.create(-18.75, -8.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(14.5, -8.75),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_04: 2, 
+                    "": 1,
+                }),
+                pos: v2.create(13.5, -3.5),
+                scale: 1,
+                ori: 1,
+                inheritOri: false,
+            },
+            {
+                type: params.decoration_01 || "",
+                pos: v2.create(13.5, 2),
+                scale: 1,
+                ori: 1,
+                inheritOri: false,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(-14.5, -8.75),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_04: 2, 
+                    "": 1,
+                }),
+                pos: v2.create(-13.5, -3.5),
+                scale: 1,
+                ori: 1,
+                inheritOri: false,
+            },
+            {
+                type: params.decoration_01 || "",
+                pos: v2.create(-13.5, 2),
+                scale: 1,
+                ori: 1,
+                inheritOri: false,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_08: 20, 
+                    crate_09: 1, 
+                    crate_26: 4,
+                }),
+                pos: v2.create(10, -9),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_08: 20, 
+                    crate_09: 1, 
+                    crate_26: 4,
+                }),
+                pos: v2.create(-10, -9),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
+                pos: v2.create(1, -9),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
+                pos: v2.create(4, -4),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: params.decoration_01 || "",
+                pos: v2.create(-2, -5),
+                scale: 1,
+                ori: 1,
+                inheritOri: false,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(5.5, -9),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-9, -3),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(-13.5, 8.5),
+                scale: 1,
+                ori: 1,
+                inheritOri: false,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-18.75, 8.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    mil_crate_02: 2,
+                    mil_crate_04: 3,
+                    mil_crate_06: 1,
+                    "": 2, 
+                }),
+                pos: v2.create(-7.5, 9.5),
+                scale: 1,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    mil_crate_02: 2,
+                    mil_crate_04: 3,
+                    mil_crate_06: 1,
+                    "": 2, 
+                }),
+                pos: v2.create(-1, 9.5),
+                scale: 1,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(5, 8.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: params.loot_tier_side || "loot_tier_1",
+                pos: v2.create(13, 7),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(19, 9),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: params.loot_tier_center || "loot_tier_guns",
+                pos: v2.create(-4.5, 2),
+                scale: 1,
+                ori: 0,
+            },
+        ],
+    };
+    return util.mergeDeep(baseDef, overrides);
+}
+
+export function createWarehouse4Desert(
+    overrides: DeepPartial<BuildingDef>,
+    params: {
+        loot_tier_side?: BuildingChildObjType;
+        loot_tier_center?: BuildingChildObjType;
+    },
+): BuildingDef {
+    const baseDef: BuildingDef = {
+        type: "building",
+        map: {
+            display: true,
+            shapes: [
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(25, 0),
+                        v2.create(3, 12.25),
+                    ),
+                    color: 0x999999,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(-25, 0),
+                        v2.create(3, 12.25),
+                    ),
+                    color: 0x999999,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(0, 0),
+                        v2.create(22.5, 12.25),
+                    ),
+                    color: 2240064,
+                },
+            ],
+        },
+        zIdx: 1,
+        terrain: { grass: true, beach: false },
+        floor: {
+            surfaces: [
+                {
+                    type: "warehouse",
+                    collision: [
+                        collider.createAabbExtents(
+                            v2.create(0, 0),
+                            v2.create(27.5, 12.5),
+                        ),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-building-warehouse-floor-02.img",
+                    pos: v2.create(-13.72, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                    rot: 0,
+                },
+                {
+                    sprite: "map-building-warehouse-floor-02.img",
+                    pos: v2.create(13.72, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                    rot: 2,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(0, 0),
+                        v2.create(22, 12.25),
+                    ),
+                    zoomOut: collider.createAabbExtents(
+                        v2.create(0, 0),
+                        v2.create(27.5, 12.5),
+                    ),
+                },
+            ],
+            vision: { dist: 8, width: 5 },
+            imgs: [
+                {
+                    sprite: "map-building-warehouse-ceiling-02.img",
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        mapObjects: [
+            {
+                type: "metal_wall_ext_43",
+                pos: v2.create(0, 12),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_8",
+                pos: v2.create(-21.9, 8.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_8",
+                pos: v2.create(21.9, 8.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_43",
+                pos: v2.create(0, -12),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_8",
+                pos: v2.create(-21.9, -8.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_8",
+                pos: v2.create(21.9, -8.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
+                pos: v2.create(18.75, -8.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
+                pos: v2.create(-18.75, -8.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(14.5, -8.75),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_04: 2, 
+                    "": 1,
+                }),
+                pos: v2.create(13.5, -3.5),
+                scale: 1,
+                ori: 1,
+                inheritOri: false,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(-14.5, -8.75),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_04: 2, 
+                    "": 1,
+                }),
+                pos: v2.create(-13.5, -3.5),
+                scale: 1,
+                ori: 1,
+                inheritOri: false,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_08: 15, 
+                    crate_18: 5, 
+                }),
+                pos: v2.create(10, -9),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_08: 15, 
+                    crate_18: 5,
+                }),
+                pos: v2.create(-10, -9),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
+                pos: v2.create(1, -9),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
+                pos: v2.create(4, -4),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(5.5, -9),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-9, -3),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(-13.5, 8.5),
+                scale: 1,
+                ori: 1,
+                inheritOri: false,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-18.75, 8.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    mil_crate_02: 2,
+                    mil_crate_04: 3,
+                    mil_crate_06: 1,
+                    "": 2, 
+                }),
+                pos: v2.create(-7.5, 9.5),
+                scale: 1,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    mil_crate_02: 2,
+                    mil_crate_04: 3,
+                    mil_crate_06: 1,
+                    "": 2, 
+                }),
+                pos: v2.create(-1, 9.5),
+                scale: 1,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(5, 8.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: params.loot_tier_side || "loot_tier_1",
+                pos: v2.create(13, 7),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(19, 9),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: params.loot_tier_center || "loot_tier_guns",
+                pos: v2.create(-4.5, 2),
+                scale: 1,
+                ori: 0,
+            },
+        ],
+    };
+    return util.mergeDeep(baseDef, overrides);
+}
+
 export const BaseBuildingDefs: Record<string, BuildingDef> = {
     bank_01: createBank({ teamId: 1 }, {}),
     barn_basement_stairs_01: {
@@ -8793,7 +10208,7 @@ export const BaseBuildingDefs: Record<string, BuildingDef> = {
         ],
     },
     barn_01: createBarn({}, { bonus_door: "house_door_02" }),
-    barn_02: createBarn({ map: { displayType: "barn_01" } }, {
+    barn_02: createBarn({ map: { displayType: "barn_01" }, teamId: 4 }, {
         bonus_room: "barn_basement_structure_01",
         bonus_door: "",
     }),
@@ -8976,7 +10391,16 @@ export const BaseBuildingDefs: Record<string, BuildingDef> = {
         ],
     },
     cabin_01: createCabin({}, {}),
-    club_01: createClub({}),
+    club_01: createClub({}, {}),
+    club_01f: createClub({}, {
+        backroom_crate: "crate_22",
+        backroom_vault: "club_vault_factions",
+    }),
+    club_01fx: createClub({}, {
+        backroom_crate: "crate_22",
+        backroom_vault: "club_vault_factions",
+        groundTintDk: 0x4D4D4D,
+    }),
     club_vault: {
         type: "building",
         map: { display: false, color: 0x665a4e, scale: 1 },
@@ -9024,44 +10448,60 @@ export const BaseBuildingDefs: Record<string, BuildingDef> = {
             },
         ],
     },
-    club_complex_01: {
+    club_vault_factions: {
         type: "building",
-        map: { display: true, shapes: [] },
-        terrain: {
-            grass: true,
-            beach: false,
-            spawnPriority: 10,
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 2,
+        floor: {
+            surfaces: [
+                {
+                    type: "container",
+                    collision: [
+                        collider.createAabbExtents(v2.create(0, 0), v2.create(3, 4)),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "",
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
         },
-        mapObstacleBounds: [
-            collider.createAabbExtents(v2.create(-16, 15), v2.create(19, 6)),
-            collider.createAabbExtents(v2.create(-8, -15.5), v2.create(26.5, 27.5)),
-            collider.createAabbExtents(v2.create(-2, -47), v2.create(10, 5)),
-            collider.createAabbExtents(v2.create(-37, -26), v2.create(4, 5)),
-            collider.createAabbExtents(v2.create(23, -7), v2.create(8, 10)),
-            collider.createAabbExtents(v2.create(22, -29), v2.create(6, 12)),
-            collider.createAabbExtents(v2.create(-8, -23), v2.create(28, 21)),
-            collider.createAabbExtents(v2.create(2, 0), v2.create(16, 12)),
-            collider.createAabbExtents(v2.create(-16, 0), v2.create(4, 4)),
-            collider.createAabbExtents(v2.create(-28.5, 12.5), v2.create(3.5, 3.5)),
-        ],
-        mapGroundPatches: [],
-        floor: { surfaces: [], imgs: [] },
-        ceiling: { zoomRegions: [], imgs: [] },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(0, 0), v2.create(3, 4)),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-building-club-vault-ceiling.img",
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+        },
         mapObjects: [
             {
-                type: "club_structure_01",
+                type: "loot_tier_armor",
                 pos: v2.create(0, 0),
                 scale: 1,
                 ori: 0,
             },
-            {
-                type: "shack_01",
-                pos: v2.create(22, -10),
-                scale: 1,
-                ori: 1,
-            },
         ],
     },
+    club_complex_01: createClubComplex({}, {}),
+    club_complex_01f: createClubComplex({ teamId: 2 }, {
+        club_structure: "club_structure_01f",
+    }),
+    club_complex_01fx: createClubComplex({ teamId: 2 }, {
+        club_structure: "club_structure_01fx",
+    }),
     container_01: createContainer({
         open: false,
         tint: 0x29414e,
@@ -9139,6 +10579,22 @@ export const BaseBuildingDefs: Record<string, BuildingDef> = {
         ceilingSprite: "map-building-container-ceiling-01.img",
         loot_spawner_01: "loot_tier_sv98",
         loot_spawner_02: "loot_tier_scopes_sniper",
+        mapDisplayType: "container_01",
+    }),
+    container_07: createContainer({
+        open: false,
+        tint: 0x3b7a2e, //0x00ba1f,//0x0E4200,
+        ceilingSprite: "map-building-container-ceiling-01.img",
+        loot_spawner_01: "loot_tier_container_7_weapon",
+        loot_spawner_02: "loot_tier_container_7_pack",
+        mapDisplayType: "container_01",
+    }),
+    container_08: createContainer({
+        open: false,
+        tint: 0x7a2e2e,
+        ceilingSprite: "map-building-container-ceiling-01.img",
+        loot_spawner_01: "loot_tier_container_8_weapon",
+        loot_spawner_02: "loot_tier_armor",
         mapDisplayType: "container_01",
     }),
     dock_01: {
@@ -9751,8 +11207,8 @@ export const BaseBuildingDefs: Record<string, BuildingDef> = {
             ],
         },
     }),
-    teahouse_01: createTeahouse({}, {}),
-    teahouse_complex_01s: createTeaHouseComplex({}, {}),
+    teahouse_01: createTeahouse({ teamId: 4 }, {}),
+    teahouse_complex_01s: createTeaHouseComplex({ teamId: 4 }, {}),
     warehouse_01: createWarehouse({}, {
         topLeftObs: "crate_01",
         topRightObs: "crate_01",
@@ -9761,722 +11217,46 @@ export const BaseBuildingDefs: Record<string, BuildingDef> = {
     }),
     warehouse_02: createWarehouse2({}),
     warehouse_03: createWarehouse3({}, {}),
-    warehouse_complex_01: {
-        type: "building",
-        map: {
-            display: true,
-            shapes: [
-                {
-                    collider: collider.createAabbExtents(
-                        v2.create(26, 70.5),
-                        v2.create(47, 7.5),
-                    ),
-                    color: 0x595959,
-                },
-                {
-                    collider: collider.createAabbExtents(
-                        v2.create(15.5, 52.5),
-                        v2.create(57.5, 10.5),
-                    ),
-                    color: 0x595959,
-                },
-                {
-                    collider: collider.createAabbExtents(
-                        v2.create(33, 11),
-                        v2.create(75, 31),
-                    ),
-                    color: 0x595959,
-                },
-                {
-                    collider: collider.createAabbExtents(
-                        v2.create(5, -30),
-                        v2.create(47, 10),
-                    ),
-                    color: 0x595959,
-                },
-                {
-                    collider: collider.createAabbExtents(
-                        v2.create(-39.75, 11.25),
-                        v2.create(2, 51),
-                    ),
-                    color: 0xf5d000,
-                },
-                {
-                    collider: collider.createCircle(v2.create(-39, 55), 1.25),
-                    color: 0x604a40,
-                },
-                {
-                    collider: collider.createCircle(v2.create(-39, 20.5), 1.25),
-                    color: 0x604a40,
-                },
-                {
-                    collider: collider.createCircle(v2.create(-39, 2), 1.25),
-                    color: 0x604a40,
-                },
-                {
-                    collider: collider.createCircle(v2.create(-39, -31.5), 1.25),
-                    color: 0x604a40,
-                },
-                {
-                    collider: collider.createAabbExtents(
-                        v2.create(-28, -30),
-                        v2.create(2, 2),
-                    ),
-                    color: 0x663300,
-                },
-                {
-                    collider: collider.createAabbExtents(
-                        v2.create(-23, -33),
-                        v2.create(2, 2),
-                    ),
-                    color: 0x663300,
-                },
-                {
-                    collider: collider.createAabbExtents(
-                        v2.create(7, 70),
-                        v2.create(2, 2),
-                    ),
-                    color: 0x663300,
-                },
-                {
-                    collider: collider.createAabbExtents(
-                        v2.create(12, 72),
-                        v2.create(2, 2),
-                    ),
-                    color: 0x663300,
-                },
-                {
-                    collider: collider.createCircle(v2.create(-26.5, 54.75), 1.75),
-                    color: 0x7a7a7a,
-                },
-                {
-                    collider: collider.createCircle(v2.create(-23.5, 57), 1.75),
-                    color: 0x7a7a7a,
-                },
-                {
-                    collider: collider.createCircle(v2.create(84, -15.5), 1.75),
-                    color: 0x7a7a7a,
-                },
-                {
-                    collider: collider.createCircle(v2.create(40, -35), 1.5),
-                    color: 0x7a7a7a,
-                },
-                {
-                    collider: collider.createCircle(v2.create(65, 61), 1.5),
-                    color: 0x7a7a7a,
-                },
-                {
-                    collider: collider.createAabbExtents(
-                        v2.create(44.5, -25),
-                        v2.create(1.4, 3.1),
-                    ),
-                    color: 0xca9c63,
-                },
-                {
-                    collider: collider.createAabbExtents(
-                        v2.create(58, 47.5),
-                        v2.create(1.4, 3.1),
-                    ),
-                    color: 0xca9c63,
-                },
-            ],
-        },
-        terrain: {
-            waterEdge: {
-                dir: v2.create(-1, 0),
-                distMin: 72,
-                distMax: 72,
-            },
-        },
-        mapObstacleBounds: [
-            collider.createAabbExtents(v2.create(26, 70.5), v2.create(47, 7.5)),
-            collider.createAabbExtents(v2.create(15.5, 52.5), v2.create(57.5, 10.5)),
-            collider.createAabbExtents(v2.create(33, 11), v2.create(75, 31)),
-            collider.createAabbExtents(v2.create(5, -30), v2.create(47, 10)),
-        ],
-        mapGroundPatches: [
-            {
-                bound: collider.createAabbExtents(v2.create(26, 60), v2.create(47, 18)),
-                color: 0x8e8573,
-                order: 1,
-            },
-            {
-                bound: collider.createAabbExtents(
-                    v2.create(5, 11.5),
-                    v2.create(47, 51.5),
-                ),
-                color: 0x8e8573,
-                order: 1,
-            },
-            {
-                bound: collider.createAabbExtents(v2.create(80, 11), v2.create(28, 31)),
-                color: 0x8e8573,
-                order: 1,
-            },
-            {
-                bound: collider.createAabbExtents(v2.create(26, 58), v2.create(46, 19)),
-                color: 0x595959,
-                order: 1,
-            },
-            {
-                bound: collider.createAabbExtents(
-                    v2.create(5, 11.5),
-                    v2.create(46, 50.5),
-                ),
-                color: 0x595959,
-                order: 1,
-            },
-            {
-                bound: collider.createAabbExtents(v2.create(78, 11), v2.create(29, 30)),
-                color: 0x595959,
-                order: 1,
-            },
-            {
-                bound: collider.createAabbExtents(
-                    v2.create(-37.5, 38),
-                    v2.create(4.5, 10),
-                ),
-                color: 0x8e8573,
-                order: 1,
-            },
-            {
-                bound: collider.createAabbExtents(
-                    v2.create(-37.5, -15),
-                    v2.create(4.5, 10),
-                ),
-                color: 0x8e8573,
-                order: 1,
-            },
-            {
-                bound: collider.createAabbExtents(
-                    v2.create(-37.5, 38),
-                    v2.create(3.5, 9),
-                ),
-                color: 0x595959,
-                order: 1,
-            },
-            {
-                bound: collider.createAabbExtents(
-                    v2.create(-37.5, -15),
-                    v2.create(3.5, 9),
-                ),
-                color: 0x595959,
-                order: 1,
-            },
-        ],
-        floor: {
-            surfaces: [
-                {
-                    type: "asphalt",
-                    collision: [
-                        collider.createAabbExtents(v2.create(26, 60), v2.create(47, 18)),
-                        collider.createAabbExtents(
-                            v2.create(5, 11.5),
-                            v2.create(47, 51.5),
-                        ),
-                        collider.createAabbExtents(v2.create(80, 11), v2.create(28, 31)),
-                    ],
-                },
-            ],
+    warehouse_04: createWarehouse4({}, {}),
+    warehouse_04d: createWarehouse4Desert({}, {}),
+    warehouse_04x: createWarehouse4({
+        ceiling: {
             imgs: [
                 {
-                    sprite: "map-complex-warehouse-floor-01.img",
-                    pos: v2.create(-39.2, 55),
+                    sprite: "map-building-warehouse-ceiling-02.img",
                     scale: 1,
                     alpha: 1,
                     tint: 0xffffff,
                 },
                 {
-                    sprite: "map-complex-warehouse-floor-02.img",
-                    pos: v2.create(-39.2, 11.5),
+                    sprite: "map-snow-04.img",
+                    pos: v2.create(0, 4),
                     scale: 1,
                     alpha: 1,
                     tint: 0xffffff,
+                    rot: 0,
                 },
                 {
-                    sprite: "map-complex-warehouse-floor-03.img",
-                    pos: v2.create(-39.2, -32),
-                    scale: 1,
+                    sprite: "map-snow-06.img",
+                    pos: v2.create(20.25, -9.75),
+                    scale: 0.75,
                     alpha: 1,
                     tint: 0xffffff,
+                    rot: 1,
+                },
+                {
+                    sprite: "map-snow-06.img",
+                    pos: v2.create(-20.25, 9.75),
+                    scale: 0.75,
+                    alpha: 1,
+                    tint: 0xffffff,
+                    rot: 3,
                 },
             ],
         },
-        ceiling: { zoomRegions: [], imgs: [] },
-        mapObjects: [
-            {
-                type: "warehouse_02",
-                pos: v2.create(5, 0),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "warehouse_02",
-                pos: v2.create(70, 0),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "warehouse_02",
-                pos: v2.create(18, 55),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "bollard_01",
-                pos: v2.create(-39, 55),
-                scale: 1,
-                ori: 2,
-            },
-            {
-                type: randomObstacleType({
-                    container_01: 1,
-                    container_02: 1,
-                    container_03: 1,
-                    container_06: 0.08,
-                }),
-                pos: v2.create(-37.5, 38),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "bollard_01",
-                pos: v2.create(-39, 20.5),
-                scale: 1,
-                ori: 2,
-            },
-            {
-                type: "bollard_01",
-                pos: v2.create(-39, 2),
-                scale: 1,
-                ori: 2,
-            },
-            {
-                type: randomObstacleType({
-                    container_01: 1,
-                    container_02: 1,
-                    container_03: 1,
-                    container_06: 0.08,
-                }),
-                pos: v2.create(-37.5, -15),
-                scale: 1,
-                ori: 2,
-            },
-            {
-                type: "bollard_01",
-                pos: v2.create(-39, -31.5),
-                scale: 1,
-                ori: 2,
-            },
-            {
-                type: "crate_01",
-                pos: v2.create(-28, -30),
-                scale: 1,
-                ori: 0,
-                inheritOri: false,
-            },
-            {
-                type: "crate_01",
-                pos: v2.create(-23, -33),
-                scale: 1,
-                ori: 0,
-                inheritOri: false,
-            },
-            {
-                type: "container_04",
-                pos: v2.create(-11.5, -26.575),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: randomObstacleType({
-                    container_01: 1,
-                    container_02: 1,
-                    container_03: 1,
-                    container_05: 2,
-                    container_06: 0.08,
-                    "": 0.75,
-                }),
-                pos: v2.create(-6, -29),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: randomObstacleType({
-                    container_01: 1,
-                    container_02: 1,
-                    container_03: 1,
-                    container_05: 2,
-                    container_06: 0.08,
-                    "": 0.75,
-                }),
-                pos: v2.create(9.5, -29),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "container_04",
-                pos: v2.create(15, -26.575),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "shack_02",
-                pos: v2.create(37, -30),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "sandbags_01",
-                pos: v2.create(44.5, -25),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "barrel_01",
-                pos: v2.create(84, -15.5),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: randomObstacleType({
-                    container_01: 1,
-                    container_02: 1,
-                    container_03: 1,
-                    container_05: 2,
-                    container_06: 0.08,
-                    "": 0.75,
-                }),
-                pos: v2.create(-3, 22),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "container_04",
-                pos: v2.create(-5.425, 27.5),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: randomObstacleType({
-                    container_01: 1,
-                    container_02: 1,
-                    container_03: 1,
-                    container_05: 2,
-                    container_06: 0.08,
-                    "": 0.75,
-                }),
-                pos: v2.create(-3, 33),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "container_04",
-                pos: v2.create(28, 22),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "container_04",
-                pos: v2.create(28, 27.5),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "container_04",
-                pos: v2.create(28, 33),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: randomObstacleType({
-                    container_01: 1,
-                    container_02: 1,
-                    container_03: 1,
-                    container_05: 2,
-                    container_06: 0.08,
-                    "": 0.75,
-                }),
-                pos: v2.create(53, 22),
-                scale: 1,
-                ori: 3,
-            },
-            {
-                type: "container_04",
-                pos: v2.create(55.425, 27.5),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: randomObstacleType({
-                    container_01: 1,
-                    container_02: 1,
-                    container_03: 1,
-                    container_05: 2,
-                    container_06: 0.08,
-                    "": 0.75,
-                }),
-                pos: v2.create(53, 33),
-                scale: 1,
-                ori: 3,
-            },
-            {
-                type: "container_04",
-                pos: v2.create(84, 22),
-                scale: 1,
-                ori: 3,
-            },
-            {
-                type: randomObstacleType({
-                    container_01: 1,
-                    container_02: 1,
-                    container_03: 1,
-                    container_05: 2,
-                    container_06: 0.08,
-                    "": 0.75,
-                }),
-                pos: v2.create(86.425, 27.5),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "barrel_01",
-                pos: v2.create(-26.5, 54.75),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "barrel_01",
-                pos: v2.create(-23.5, 57),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "crate_01",
-                pos: v2.create(7, 70),
-                scale: 1,
-                ori: 0,
-                inheritOri: false,
-            },
-            {
-                type: "crate_01",
-                pos: v2.create(12, 72),
-                scale: 1,
-                ori: 0,
-                inheritOri: false,
-            },
-            {
-                type: "shack_02",
-                pos: v2.create(60, 58),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "sandbags_01",
-                pos: v2.create(58, 47.5),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "decal_oil_01",
-                pos: v2.create(-37.5, 59.5),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_02",
-                pos: v2.create(-29.5, 52.5),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_03",
-                pos: v2.create(-16.5, 61.5),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_04",
-                pos: v2.create(-15.5, 73.5),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_05",
-                pos: v2.create(2.5, 72.5),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_04",
-                pos: v2.create(33.5, 74),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "decal_oil_06",
-                pos: v2.create(62.5, 69),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_04",
-                pos: v2.create(105, 34),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_05",
-                pos: v2.create(101.5, 23),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_01",
-                pos: v2.create(84.5, 36),
-                scale: 1,
-                ori: 3,
-            },
-            {
-                type: "decal_oil_03",
-                pos: v2.create(73.5, 30),
-                scale: 1,
-                ori: 3,
-            },
-            {
-                type: "decal_oil_03",
-                pos: v2.create(56.5, 39),
-                scale: 1,
-                ori: 3,
-            },
-            {
-                type: "decal_oil_06",
-                pos: v2.create(60.5, 14),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "decal_oil_02",
-                pos: v2.create(40, 42),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "decal_oil_05",
-                pos: v2.create(41.5, 20),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_01",
-                pos: v2.create(35.5, 9),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "decal_oil_02",
-                pos: v2.create(38.5, -5),
-                scale: 1,
-                ori: 2,
-            },
-            {
-                type: "decal_oil_05",
-                pos: v2.create(36.5, -22),
-                scale: 1,
-                ori: 3,
-            },
-            {
-                type: "decal_oil_03",
-                pos: v2.create(83, -16),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_04",
-                pos: v2.create(28.5, -37),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_01",
-                pos: v2.create(22.5, -24),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_03",
-                pos: v2.create(7.5, -13.5),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_04",
-                pos: v2.create(6.5, -21),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_06",
-                pos: v2.create(-2.5, -32),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_05",
-                pos: v2.create(-22.5, -24),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "decal_oil_03",
-                pos: v2.create(-37.5, -29.75),
-                scale: 1,
-                ori: 0,
-            },
-            {
-                type: "decal_oil_04",
-                pos: v2.create(-37.25, 9.5),
-                scale: 0.75,
-                ori: 1,
-            },
-            {
-                type: "decal_oil_02",
-                pos: v2.create(-25.5, 15.5),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "decal_oil_04",
-                pos: v2.create(-12.5, 22.5),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "decal_oil_05",
-                pos: v2.create(-14.5, 33.5),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "decal_oil_03",
-                pos: v2.create(-26.5, 40.5),
-                scale: 1,
-                ori: 1,
-            },
-            {
-                type: "decal_oil_06",
-                pos: v2.create(3.5, 28.5),
-                scale: 1,
-                ori: 2,
-            },
-            {
-                type: "decal_oil_02",
-                pos: v2.create(15.5, 38.5),
-                scale: 1,
-                ori: 2,
-            },
-        ],
-        teamId: 2,
-    },
+    }, {
+        decoration_01: "candle_lit_01",
+    }),
+    warehouse_complex_01: createWarehouseComplex({ teamId: 2 }, {}),
     vault_01: createBankVault({}, {}),
 };

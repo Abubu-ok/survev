@@ -9,6 +9,8 @@ export interface GameData {
     mapName: MapDefKey;
     canJoin: boolean;
     aliveCount: number;
+    /** connected people, including spectators; bots are not counted */
+    humanCount: number;
     startedTime: number;
     stopped: boolean;
     timeRunning: number;

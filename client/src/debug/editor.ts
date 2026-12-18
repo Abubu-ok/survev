@@ -64,7 +64,8 @@ export class Editor {
 
     sendMsg = false;
 
-    constructor(config: ConfigManager) {
+    /** debugTabs: the Render and HUD tabs, which only do something in dev builds */
+    constructor(config: ConfigManager, debugTabs = true) {
         this.config = config;
         this.config.addModifiedListener(this.onConfigModified.bind(this));
 
@@ -91,12 +92,7 @@ export class Editor {
                 {
                     title: "Tools",
                 },
-                {
-                    title: "Render",
-                },
-                {
-                    title: "HUD",
-                },
+                ...(debugTabs ? [{ title: "Render" }, { title: "HUD" }] : []),
             ],
         });
         const [tools, render, HUD] = tabs.pages;
@@ -314,25 +310,29 @@ export class Editor {
                 }
             }
         };
-        addObject(
-            debugRendererConfig,
-            this.rendererParams,
-            this.rendererParams,
-            render,
-            "debugRenderer",
-        );
+        if (debugTabs) {
+            addObject(
+                debugRendererConfig,
+                this.rendererParams,
+                this.rendererParams,
+                render,
+                "debugRenderer",
+            );
+        }
 
         //
         // HUD
         //
 
-        addObject(
-            debugHUDConfig,
-            this.debugHUDParams,
-            this.debugHUDParams,
-            HUD,
-            "debugHUD",
-        );
+        if (debugTabs) {
+            addObject(
+                debugHUDConfig,
+                this.debugHUDParams,
+                this.debugHUDParams,
+                HUD,
+                "debugHUD",
+            );
+        }
 
         // we dont want to focus buttons because they can mess with keybinds
         // like if you click on "toggle layer" and dont click on anything else

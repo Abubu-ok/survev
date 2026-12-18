@@ -30,9 +30,10 @@ import type { Obstacle } from "../objects/obstacle.ts";
 import type { Player, PlayerBarn } from "../objects/player.ts";
 import type { Localization } from "./localization.ts";
 
-const maxKillFeedLines = 6;
+// phones keep fewer lines so the feed stays clear of the touch controls
+const maxKillFeedLines = device.mobile ? 6 : 10;
 const touchHoldDuration = 0.75 * 1000;
-const perkUiCount = 4;
+const perkUiCount = GameConfig.player.maxPerks;
 
 enum InteractionType {
     None,
@@ -48,6 +49,9 @@ const WeaponSlotToBind = {
     [GameConfig.WeaponSlot.Melee]: Input.EquipMelee,
     [GameConfig.WeaponSlot.Throwable]: Input.EquipThrowable,
 };
+
+/** how many downed teammates a paramedic can carry at once (matches the server) */
+const MAX_CARRY = 2;
 
 function domElemById(id: string) {
     return document.getElementById(id)!;
@@ -783,6 +787,7 @@ export class UiManager2 {
             if (
                 activePlayer.m_action.type == Action.None
                 && (!activePlayer.m_netData.m_downed || canSelfRevive)
+                && !activePlayer.m_netData.m_carriedById
             ) {
                 const ourTeamId = playerBarn.getPlayerInfo(activePlayer.__id).teamId;
                 const players = playerBarn.playerPool.m_getPool();
@@ -797,6 +802,9 @@ export class UiManager2 {
                             && player.m_netData.m_downed
                             && !player.m_netData.m_dead
                             && player.m_action.type != Action.Revive
+                            // your own patients can be revived while you carry them
+                            && (!player.m_netData.m_carriedById
+                                || player.m_netData.m_carriedById == activePlayer.__id)
                         ) {
                             const dist = v2.length(
                                 v2.sub(player.m_netData.m_pos, activePlayer.m_netData.m_pos),
@@ -843,6 +851,8 @@ export class UiManager2 {
         );
         state.interaction.key = this.getInteractionKey(interactionType);
         state.interaction.usable = interactionUsable && !spectating;
+
+        this.updateCarryPrompt(activePlayer, playerBarn, spectating, state.touch);
 
         function updateAnimationWidth(item: { ticker: number; width: number }, duration: number) {
             if (device.mobile) {
@@ -1510,10 +1520,25 @@ export class UiManager2 {
         return helpers.colorToHexString(playerBarn.getTeamColor(teamId));
     }
 
+    // getRoleTranslation(role: string, teamId: number) {
+    //     let roleTxt = `game-${role}`;
+    //     if (role == "leader") {
+    //         roleTxt = teamId == GameConfig.FactionTeam.Red ? "game-red-leader" : "game-blue-leader";
+    //     }
+    //     return this.localization.translate(roleTxt);
+    // }
     getRoleTranslation(role: string, teamId: number) {
         let roleTxt = `game-${role}`;
-        if (role == "leader") {
-            roleTxt = teamId == GameConfig.FactionTeam.Red ? "game-red-leader" : "game-blue-leader";
+
+        if (role === "leader") {
+            const leaderKeys: Record<number, string> = {
+                [GameConfig.FactionTeam.Red]: "game-red-leader",
+                [GameConfig.FactionTeam.Blue]: "game-blue-leader",
+                [GameConfig.FactionTeam.Green]: "game-green-leader",
+                [GameConfig.FactionTeam.Orange]: "game-orange-leader",
+            };
+
+            roleTxt = leaderKeys[teamId] ?? "game-red-leader";
         }
         return this.localization.translate(roleTxt);
     }
@@ -1706,6 +1731,82 @@ export class UiManager2 {
             return bind.toString();
         }
         return "<Unbound>";
+    }
+
+    carryDom = {
+        div: domElemById("ui-carry-interaction"),
+        key: domElemById("ui-carry-press"),
+        text: domElemById("ui-carry-description"),
+    };
+    carryPromptCache = { visible: false, text: "", key: "" };
+
+    /**
+     * Paramedic carry prompt. Shown beside the normal interaction prompt so a
+     * paramedic next to a downed teammate sees both "Revive" and "Carry".
+     */
+    updateCarryPrompt(
+        activePlayer: Player,
+        playerBarn: PlayerBarn,
+        spectating: boolean,
+        touch: boolean,
+    ) {
+        let text = "";
+        const net = activePlayer.m_netData;
+        if (!spectating && !net.m_dead && !net.m_downed && net.m_role == "paramedic") {
+            // mirrors the server: pick up another patient if there's room and someone
+            // in reach, otherwise put everyone down
+            const ourTeamId = playerBarn.getPlayerInfo(activePlayer.__id).teamId;
+            const players = playerBarn.playerPool.m_getPool();
+            let carried = 0;
+            let canPickUp = false;
+            for (let i = 0; i < players.length; i++) {
+                const player = players[i];
+                if (!player.active || player.__id == activePlayer.__id) continue;
+                if (player.m_netData.m_carriedById == activePlayer.__id) {
+                    carried++;
+                } else if (
+                    !canPickUp
+                    && activePlayer.m_action.type == Action.None
+                    && player.m_netData.m_downed
+                    && !player.m_netData.m_dead
+                    && !player.m_netData.m_carriedById
+                    && player.m_action.type != Action.Revive
+                    && playerBarn.getPlayerInfo(player.__id).teamId == ourTeamId
+                    && util.sameLayer(player.layer, activePlayer.layer)
+                    && v2.distance(player.m_netData.m_pos, net.m_pos)
+                        < GameConfig.player.reviveRange
+                ) {
+                    canPickUp = true;
+                }
+            }
+            if (canPickUp && carried < MAX_CARRY) {
+                text = this.localization.translate("game-carry") || "Carry";
+            } else if (carried > 0 || net.m_isCarrying) {
+                text = this.localization.translate("game-put-down") || "Put Down";
+            }
+        }
+
+        const visible = text != "";
+        const bind = this.inputBinds.getBind(Input.Carry);
+        const key = touch ? "" : bind ? bind.toString() : "<Unbound>";
+        const cache = this.carryPromptCache;
+        if (!this.carryDom.div) return;
+        if (cache.visible != visible) {
+            cache.visible = visible;
+            this.carryDom.div.style.display = visible ? "flex" : "none";
+        }
+        if (cache.text != text) {
+            cache.text = text;
+            this.carryDom.text.innerHTML = text;
+        }
+        if (cache.key != key) {
+            cache.key = key;
+            this.carryDom.key.innerHTML = key;
+            this.carryDom.key.style.backgroundImage = touch ? "url('img/gui/tap.svg')" : "none";
+            this.carryDom.key.className = key.length > 1
+                ? "ui-interaction-small"
+                : "ui-interaction-large";
+        }
     }
 }
 

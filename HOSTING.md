@@ -1,6 +1,45 @@
 # Hosting your own survev server
 Looking to host your own survev server to mess around or play against friends? This is the place for you.
 
+## Quick option: Vercel (client) + Render (server)
+
+**Client on Vercel.** Set the Vercel project's *Root Directory* to `client`; `vercel.json` then builds the client. Without any configuration, the site works fully offline:
+every match runs in the player's browser against bots (see `client/src/offline/`).
+There's also a "Play vs Bots (offline)" button that is always available.
+
+**Or: client on Cloudflare Workers.** Requests for the site's files are free and unlimited there, while Vercel's free plan pauses the site
+after 1,000,000 requests. In Cloudflare: *Workers & Pages → Create → connect this repo*, then set:
+
+| Setting | Value |
+|---|---|
+| Root directory | `client` |
+| Build command | `npx --yes pnpm@12.23.0 install --frozen-lockfile && npx --yes pnpm@12.23.0 run build` |
+| Deploy command | `npx wrangler deploy` |
+| Build variable `SKIP_DEPENDENCY_INSTALL` | `1` |
+
+Also add the two variables from "Connect them" below as build variables. `client/wrangler.jsonc` tells Cloudflare which folder to serve
+(its `name` should match the Cloudflare project), and `client/public/_headers` has the caching rules.
+
+**Multiplayer server on Render (free tier).** `render.yaml` + `Dockerfile` run the API server, the game server
+and nginx in one container on a single port (game connections use `wss://host/play/<port>`).
+In Render: *New → Blueprint →* select this repo. Once deployed, note the URL (e.g. `survev4teams.onrender.com`).
+
+**Connect them.** In the Vercel project settings, add these environment variables, then redeploy:
+
+| Variable | Example |
+|---|---|
+| `SURVEV_API_URL` | `https://survev4teams.onrender.com` |
+| `SURVEV_GAME_ADDRESS` | `survev4teams.onrender.com` |
+
+The Vercel site then finds real multiplayer games on the server. If the server can't be reached
+(e.g. Render's free tier is still waking up), the player is dropped into an offline match vs bots instead.
+
+Notes: free Render instances sleep after ~15 minutes idle and take up to a minute to wake.
+Accounts/stats need PostgreSQL. Set `DATABASE_HOST`, `DATABASE_USER`, `DATABASE_PASSWORD` and `DATABASE_NAME` on the
+Render service to enable them.
+
+The rest of this guide covers a classic VPS setup.
+
 ## Prerequisites
 Before diving into the setup instructions, make sure you have the correct tools for the job. Hosting a dedicated survev server requires two things:
  * SSH access to a VPS (or some other form of dedicated hosting)

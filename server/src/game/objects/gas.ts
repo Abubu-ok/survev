@@ -214,6 +214,9 @@ export class Gas {
 
     mapSize: number;
 
+    /** Where the zones are pulled to and how strongly (0..1), picked when the first one is placed */
+    pull?: { amount: number; target: Vec2 };
+
     constructor(readonly game: Game) {
         const map = game.map;
         this.mapSize = (map.width + map.height) / 2;
@@ -221,7 +224,7 @@ export class Gas {
         this.posNew = v2.copy(this.posOld);
         this.currentPos = v2.copy(this.posOld);
 
-        const stage = this._getStageData();
+        const stage = this._getStageData()!;
         this.radOld = 0.85 * this.mapSize;
         this.radNew = this.currentRad = stage.rad * this.mapSize;
         this.duration = stage.duration;
@@ -276,10 +279,24 @@ export class Gas {
         if (this.mode === GasMode.Waiting) {
             this.posOld = v2.copy(this.posNew);
 
-            this.posNew = v2.add(
-                this.posNew,
-                util.randomPointInCircle(this.radOld - this.radNew),
-            );
+            const maxOffset = this.radOld - this.radNew;
+            this.posNew = v2.add(this.posNew, util.randomPointInCircle(maxOffset));
+
+            // optional per-mode pull toward the map center or a bunker: blend the random spot with
+            // the closest spot to the target that still keeps the new zone inside the old one
+            this.pull ??= this._getPull();
+            if (this.pull.amount > 0) {
+                const toTarget = v2.sub(this.pull.target, this.posOld);
+                const len = v2.length(toTarget);
+                const towardTarget = len > maxOffset
+                    ? v2.add(this.posOld, v2.mul(toTarget, maxOffset / len))
+                    : this.pull.target;
+                this.posNew = v2.lerp(this.pull.amount, this.posNew, towardTarget);
+                // never leave a far target (a bunker in a corner) outside the zone, it couldn't be reached later
+                if (len > maxOffset && v2.distance(this.posNew, this.pull.target) > this.radNew) {
+                    this.posNew = towardTarget;
+                }
+            }
 
             const rad = this.radNew * 0.75; // ensure at least 75% of the safe zone will be inside map bounds
             this.posNew = math.v2Clamp(
@@ -317,8 +334,33 @@ export class Gas {
         this.game.updateData();
     }
 
-    private _getStageData() {
-        return GasStages[this.stage];
+    private _getPull() {
+        const { map } = this.game;
+        const cfg = map.mapDef.gameMode.gas;
+
+        if (cfg?.bunkerPull) {
+            const bunkers = map.structures.filter(s => s.type.startsWith("bunker_structure"));
+            if (bunkers.length) {
+                const { pos, bounds } = bunkers[util.randomInt(0, bunkers.length - 1)];
+                const middle = v2.mul(v2.add(bounds.min, bounds.max), 0.5);
+                return { amount: cfg.bunkerPull, target: v2.add(pos, middle) };
+            }
+        }
+
+        return {
+            amount: cfg?.centerPull ?? 0,
+            target: v2.create(map.width / 2, map.height / 2),
+        };
+    }
+
+    private _getStageData(): StageData | undefined {
+        const stage = GasStages[this.stage];
+        const cfg = this.game.map.mapDef.gameMode.gas;
+        // stage 2 is the 1st closure, stage 4 the 2nd, ... so later stages start at 2n + 1
+        if (!stage || !cfg?.slowMult || this.stage < 2 * (cfg.slowAfterClosures ?? 0) + 1) {
+            return stage;
+        }
+        return { ...stage, duration: stage.duration * cfg.slowMult };
     }
 
     isInGas(pos: Vec2) {

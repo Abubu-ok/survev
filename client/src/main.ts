@@ -1,3 +1,4 @@
+import { inject as injectAnalytics } from "@vercel/analytics";
 import $ from "jquery";
 import * as PIXI from "pixi.js-legacy";
 import { GameConfig } from "../../shared/gameConfig.ts";
@@ -21,11 +22,22 @@ import { Game } from "./game.ts";
 import { helpers } from "./helpers.ts";
 import { InputHandler } from "./input.ts";
 import { InputBinds, InputBindUi } from "./inputBinds.ts";
+import { BALANCED_BOT_LEVEL, BOT_MATCH_MODES, defaultBotsFor, LAG_WARNING_BOTS } from "./offline/offlineModes.ts";
+import {
+    cleanCustomBots,
+    cleanLevelCounts,
+    CUSTOM_SQUADS,
+    CUSTOM_TEAM,
+    type CustomBot,
+    makeOfflineUrl,
+    MAX_LEVEL_BOX_BOTS,
+} from "./offline/workerConnection.ts";
 import { PingTest } from "./pingTest.ts";
 import { proxy } from "./proxy.ts";
 import { ResourceManager } from "./resources.ts";
 import { SDK } from "./sdk/sdk.ts";
-import { SiteInfo } from "./siteInfo.ts";
+import { OFFLINE_MODES, SiteInfo } from "./siteInfo.ts";
+import { initGithubChangelog } from "./ui/githubChangelog.ts";
 import { LoadoutMenu } from "./ui/loadoutMenu.ts";
 import { Localization } from "./ui/localization.ts";
 import Menu from "./ui/menu.ts";
@@ -42,6 +54,7 @@ export class Application {
     playMode0Btn = $("#btn-start-mode-0");
     playMode1Btn = $("#btn-start-mode-1");
     playMode2Btn = $("#btn-start-mode-2");
+    playOfflineBtn = $("#btn-start-offline");
     muteBtns = $(".btn-sound-toggle");
     aimLineBtn = $("#btn-game-aim-line");
     masterSliders = $<HTMLInputElement>(".sl-master-volume");
@@ -159,6 +172,10 @@ export class Application {
             this.localization.populateLanguageSelect();
             this.startPingTest();
             this.siteInfo.load();
+            // keep the player count fresh while someone is looking at the menu
+            setInterval(() => {
+                if (this.active && !document.hidden) this.siteInfo.refreshPops();
+            }, 30000);
             this.localization.localizeIndex();
             this.account.init();
 
@@ -178,6 +195,32 @@ export class Application {
                 SDK.requestMidGameAd(() => {
                     this.tryQuickStartGame(2);
                 });
+            });
+            this.initBotMatchMenu();
+            this.initCustomBotsMenu();
+            const buffedRoles = $<HTMLInputElement>("#buffed-roles-checkbox");
+            buffedRoles.prop("checked", !!this.config.get("buffedRoles"));
+            buffedRoles.on("change", () => {
+                this.config.set("buffedRoles", buffedRoles.prop("checked"));
+            });
+            const paramedicRole = $<HTMLInputElement>("#paramedic-role-checkbox");
+            paramedicRole.prop("checked", !!this.config.get("paramedicRole"));
+            paramedicRole.on("change", () => {
+                this.config.set("paramedicRole", paramedicRole.prop("checked"));
+            });
+            this.playOfflineBtn.on("click", () => {
+                if (this.quickPlayPendingModeIdx !== -1) return;
+                this.errorMessage = "";
+                this.quickPlayPendingModeIdx = 0;
+                this.setConfigFromDOM();
+                this.refreshUi();
+                const mode = BOT_MATCH_MODES[this.config.get("botModeIdx")!] ?? BOT_MATCH_MODES[0];
+                this.launchOfflineGame(
+                    mode.teamMode,
+                    mode.mapName,
+                    this.getBotCount(mode.mapName, mode.teamMode),
+                    true,
+                );
             });
 
             this.serverSelect.on("change", () => {
@@ -293,6 +336,7 @@ export class Application {
                 }
                 this.newsDisplayed = !this.newsDisplayed;
             });
+            initGithubChangelog();
             const lastSeenNewsTime = this.config.get("lastNewsTimestamp")!;
             if (currentNewsTime > lastSeenNewsTime) {
                 $(".news-toggle").find(".account-alert").css("display", "block");
@@ -667,6 +711,12 @@ export class Application {
             this.setConfigFromDOM();
             this.refreshUi();
 
+            // No game servers configured for this build (e.g. a static-only deploy): play vs bots in the browser
+            if (Object.keys(GAME_REGIONS).length === 0) {
+                this.startOfflineGame(gameModeIdx);
+                return;
+            }
+
             // Wait some amount of time if we've recently attempted to
             // find a game to prevent spamming the server
             let delay = 0;
@@ -708,6 +758,12 @@ export class Application {
                 this.waitOnAccount(() => {
                     this.findGame(matchArgs, {
                         error: (err) => {
+                            // Servers unreachable or down: fall back to an offline match vs bots
+                            if (err === "find_game_failed") {
+                                console.warn("Game servers unreachable, starting offline match vs bots");
+                                this.startOfflineGame(gameModeIdx);
+                                return;
+                            }
                             this.onJoinGameError(err);
                         },
                         success: (data) => {
@@ -732,6 +788,291 @@ export class Application {
         }
     }
 
+    /** Starts a match against bots that runs entirely in this browser (see offline/offlineWorker.ts). */
+    startOfflineGame(gameModeIdx: number) {
+        // site info may not have loaded (e.g. API server unreachable), fall back to the offline defaults
+        const mode = this.siteInfo.info.modes?.[gameModeIdx] ?? OFFLINE_MODES[gameModeIdx] ?? OFFLINE_MODES[0];
+        // (the bot level boxes count here too)
+        this.launchOfflineGame(mode.teamMode, mode.mapName, this.getBotCount(mode.mapName, mode.teamMode), true);
+    }
+
+    launchOfflineGame(teamMode: number, mapName: string, botCount = 0, useLevelBoxes = false) {
+        // empty level boxes: the mode's usual number of bots, at mixed levels
+        const levels = useLevelBoxes ? this.levelCounts() : undefined;
+        const botLevel = useLevelBoxes ? BALANCED_BOT_LEVEL : this.config.get("botLevel")!;
+        this.joinGame({
+            urls: [makeOfflineUrl(teamMode, mapName, botCount, botLevel, this.customBots(), levels)],
+            joinToken: `offline-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        });
+    }
+
+    /** The "bots per level" boxes (10 numbers, adding up to 400 at most). */
+    levelCounts(): number[] {
+        return cleanLevelCounts(this.config.get("botLevelCounts"));
+    }
+
+    /**
+     * How many bots the match gets when the level boxes are all empty: the mode's usual number (never fewer than the
+     * player's own bots, so they all get in). With the boxes filled in, they decide it (see planBots).
+     */
+    getBotCount(mapName: string, teamMode: number) {
+        const count = Math.max(defaultBotsFor(mapName, teamMode), this.customBots().length);
+        return Math.min(count, MAX_LEVEL_BOX_BOTS);
+    }
+
+    /** The player's own named bots, if they're switched on. */
+    customBots(): CustomBot[] {
+        return this.config.get("customBotsOn") ? cleanCustomBots(this.config.get("customBots")) : [];
+    }
+
+    /** The "Custom Bots" window: the player's own bot names, each with its own level. */
+    initCustomBotsMenu() {
+        const modal = new MenuModal($("#modal-custom-bots"));
+        const list = $("#custom-bots-list");
+        const nameInput = $<HTMLInputElement>("#custom-bot-name");
+        const levelSelect = $<HTMLSelectElement>("#custom-bot-level");
+        const teamSelect = $<HTMLSelectElement>("#custom-bot-team");
+        const error = $("#custom-bots-error");
+        const onToggle = $<HTMLInputElement>("#custom-bots-on");
+        const maxBots = 400;
+
+        const LEVEL_NAMES: Record<number, string> = {
+            1: "Beginner",
+            3: "Casual",
+            5: "Average",
+            7: "Skilled",
+            9: "Expert",
+            10: "Hardest",
+        };
+        const levelOptions = (select: JQuery<HTMLSelectElement>, value: number) => {
+            select.empty();
+            select.append($("<option>").val("0").text("Match level"));
+            for (let l = 1; l <= 10; l++) {
+                select.append($("<option>").val(`${l}`).text(LEVEL_NAMES[l] ? `${l} - ${LEVEL_NAMES[l]}` : `${l}`));
+            }
+            select.val(`${value}`);
+        };
+        const teamOptions = (select: JQuery<HTMLSelectElement>, value: number) => {
+            select.empty();
+            select.append($("<option>").val(`${CUSTOM_TEAM.random}`).text("Random"));
+            select.append($("<option>").val(`${CUSTOM_TEAM.mine}`).text("My team"));
+            select.append($("<option>").val(`${CUSTOM_TEAM.enemy}`).text("Enemy"));
+            for (let s = 1; s <= CUSTOM_SQUADS; s++) select.append($("<option>").val(`${s}`).text(`Squad ${s}`));
+            select.val(`${value}`);
+        };
+
+        const saved = () => cleanCustomBots(this.config.get("customBots"));
+        const save = (bots: CustomBot[]) => {
+            this.config.set("customBots", bots);
+            render();
+        };
+
+        const summary = () => {
+            const bots = saved();
+            const on = !!this.config.get("customBotsOn");
+            $("#custom-bots-count").text(bots.length ? `(${on ? bots.length : "off"})` : "");
+            $("#custom-bots-total").text(
+                bots.length ? `${bots.length} bot${bots.length === 1 ? "" : "s"}${on ? "" : " (switched off)"}` : "",
+            );
+            $("#custom-bots-empty").css("display", bots.length ? "none" : "block");
+            // the bot count slider never goes below the custom bots, so it reflects the change
+            $("#bot-mode-select").trigger("change");
+        };
+
+        const render = () => {
+            const bots = saved();
+            list.empty();
+            bots.forEach((bot, i) => {
+                const row = $("<div>").addClass("custom-bot-row");
+                const name = $<HTMLInputElement>("<input>")
+                    .attr({ type: "text", maxLength: net.Constants.PlayerNameMaxLen, spellcheck: "false" })
+                    .val(bot.name);
+                name.on("change", () => {
+                    const next = saved();
+                    const value = String(name.val()).trim();
+                    const clash = next.some((b, j) => j !== i && b.name.toLowerCase() === value.toLowerCase());
+                    if (!value || clash) {
+                        error.text(!value ? "A bot needs a name." : `There's already a bot called "${value}".`);
+                        name.val(next[i].name);
+                        return;
+                    }
+                    error.text("");
+                    next[i].name = value;
+                    save(next);
+                });
+                const level = $<HTMLSelectElement>("<select>");
+                levelOptions(level, bot.level);
+                level.on("change", () => {
+                    const next = saved();
+                    next[i].level = Number(level.val());
+                    save(next);
+                });
+                const team = $<HTMLSelectElement>("<select>").addClass("custom-bot-team");
+                teamOptions(team, bot.team);
+                team.on("change", () => {
+                    const next = saved();
+                    next[i].team = Number(team.val());
+                    save(next);
+                });
+                const remove = $("<button>").addClass("custom-bot-remove").attr("title", "Remove").text("\u2715");
+                remove.on("click", () => {
+                    const next = saved();
+                    next.splice(i, 1);
+                    save(next);
+                });
+                row.append(name, level, team, remove);
+                list.append(row);
+            });
+            summary();
+        };
+
+        const add = () => {
+            const bots = saved();
+            const level = Number(levelSelect.val()) || 0;
+            const team = Number(teamSelect.val()) || 0;
+            const names = String(nameInput.val()).split(",").map((n) => n.trim()).filter(Boolean);
+            if (!names.length) {
+                error.text("Type a name first.");
+                return;
+            }
+            const skipped: string[] = [];
+            for (const raw of names) {
+                const name = raw.slice(0, net.Constants.PlayerNameMaxLen);
+                if (bots.length >= maxBots) {
+                    skipped.push(name);
+                } else if (bots.some((b) => b.name.toLowerCase() === name.toLowerCase())) {
+                    skipped.push(name);
+                } else {
+                    bots.push({ name, level, team });
+                }
+            }
+            error.text(skipped.length ? `Skipped (already there or list full): ${skipped.join(", ")}` : "");
+            nameInput.val("");
+            save(bots);
+            list.scrollTop(list.prop("scrollHeight"));
+            nameInput.trigger("focus");
+        };
+
+        // typing a name mustn't set off menu hotkeys
+        list.on("keydown", "input", (e) => e.stopPropagation());
+        levelOptions(levelSelect, 0);
+        teamOptions(teamSelect, CUSTOM_TEAM.random);
+        onToggle.prop("checked", !!this.config.get("customBotsOn"));
+        onToggle.on("change", () => {
+            this.config.set("customBotsOn", onToggle.prop("checked"));
+            summary();
+        });
+        $("#btn-custom-bot-add").on("click", add);
+        nameInput.on("keydown", (e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") add();
+        });
+        $("#btn-custom-bots-clear").on("click", () => {
+            if (saved().length && window.confirm("Remove all your custom bots?")) save([]);
+        });
+        $("#btn-custom-bots").on("click", () => {
+            error.text("");
+            modal.show();
+        });
+        render();
+    }
+
+    /** Sets up the "Play vs Bots" menu: mode select and a box per bot level for how many bots of it. */
+    initBotMatchMenu() {
+        const modeSelect = $<HTMLSelectElement>("#bot-mode-select");
+        const grid = $("#bot-level-grid");
+        const total = $("#bot-total");
+        const lagWarning = $("#bot-count-warning");
+
+        modeSelect.empty();
+        BOT_MATCH_MODES.forEach((mode, i) => {
+            modeSelect.append($("<option>").val(`${i}`).text(mode.label));
+        });
+
+        const modeIdx = Math.min(Math.max(this.config.get("botModeIdx")!, 0), BOT_MATCH_MODES.length - 1);
+        modeSelect.val(`${modeIdx}`);
+
+        // first time with the boxes: carry over what the old sliders were set to
+        if (!Array.isArray(this.config.get("botLevelCounts")) || this.config.get("botLevelCounts")!.length !== 10) {
+            const counts = cleanLevelCounts([]);
+            const oldCount = this.config.get("botCount")!;
+            const oldLevel = this.config.get("botLevel")!;
+            if (oldCount > 0 && oldLevel >= 1 && oldLevel <= 10) {
+                counts[oldLevel - 1] = Math.min(oldCount, MAX_LEVEL_BOX_BOTS);
+            }
+            this.config.set("botLevelCounts", counts);
+        }
+
+        const refreshTotal = () => {
+            const counts = this.levelCounts();
+            const sum = counts.reduce((a, b) => a + b, 0);
+            const custom = this.customBots();
+            let shown: number;
+            if (sum > 0) {
+                // custom bots with a level that has no box spot left come on top
+                const pool = counts.slice();
+                let extra = 0;
+                for (const c of custom) {
+                    // (same as planBots: its own level's spot, or any spot for "Match level")
+                    const i = c.level ? c.level - 1 : pool.findIndex((n) => n > 0);
+                    if (i >= 0 && pool[i] > 0) pool[i]--;
+                    else extra++;
+                }
+                shown = Math.min(sum + extra, MAX_LEVEL_BOX_BOTS);
+                total.text(`${shown} / ${MAX_LEVEL_BOX_BOTS}`);
+                total.attr("title", extra ? `${sum} from the boxes + ${extra} custom` : "");
+            } else {
+                const mode = BOT_MATCH_MODES[Number(modeSelect.val())] ?? BOT_MATCH_MODES[0];
+                shown = this.getBotCount(mode.mapName, mode.teamMode);
+                total.text(`${shown} mixed`);
+                total.attr("title", "All boxes empty: the mode's usual number of bots, at mixed levels");
+            }
+            lagWarning.css("display", shown > LAG_WARNING_BOTS ? "block" : "none");
+        };
+
+        grid.empty();
+        const start = this.levelCounts();
+        for (let lvl = 1; lvl <= 10; lvl++) {
+            const box = $("<label>").addClass("bot-level-box").attr("data-level", `${lvl}`);
+            const input = $<HTMLInputElement>("<input>").attr({
+                type: "number",
+                min: 0,
+                max: MAX_LEVEL_BOX_BOTS,
+                step: 1,
+                inputmode: "numeric",
+                placeholder: "0",
+                "aria-label": `Number of level ${lvl} bots`,
+            });
+            input.val(start[lvl - 1] ? `${start[lvl - 1]}` : "");
+            // typing a number mustn't set off menu hotkeys
+            input.on("keydown", (e) => e.stopPropagation());
+            input.on("input change", () => {
+                const counts = this.levelCounts();
+                const others = counts.reduce((a, b) => a + b, 0) - counts[lvl - 1];
+                const raw = String(input.val()).trim();
+                const typed = Math.max(0, Math.floor(Number(raw) || 0));
+                // the whole match holds 400 bots at most: this box can have what the others leave
+                const n = Math.min(typed, MAX_LEVEL_BOX_BOTS - others);
+                counts[lvl - 1] = n;
+                this.config.set("botLevelCounts", counts);
+                if (n !== typed || (raw !== "" && raw !== `${n}`)) input.val(n ? `${n}` : "");
+                refreshTotal();
+            });
+            input.on("blur", () => {
+                const n = this.levelCounts()[lvl - 1];
+                input.val(n ? `${n}` : "");
+            });
+            box.append($("<span>").text(`Lv ${lvl}`), input);
+            grid.append(box);
+        }
+        refreshTotal();
+
+        modeSelect.on("change", () => {
+            this.config.set("botModeIdx", Number(modeSelect.val()));
+            refreshTotal();
+        });
+    }
+
     findGame(
         matchArgs: FindGameBody,
         cbs: {
@@ -740,9 +1081,11 @@ export class Application {
             ban: (data: FindGameResponse & { type: "banned" }) => void;
         },
     ) {
+        let networkFailed = false;
         const findGameImpl = (iter: number, maxAttempts: number, token: string) => {
             if (iter >= maxAttempts) {
-                cbs.error("full");
+                // couldn't even reach the API server
+                cbs.error(networkFailed ? "find_game_failed" : "full");
                 return;
             }
             const retry = () => {
@@ -774,6 +1117,7 @@ export class Application {
                     cbs.success(data.res);
                 }
             }).catch(() => {
+                networkFailed = true;
                 retry();
             });
         };
@@ -854,7 +1198,16 @@ export class Application {
             server_crashed: this.localization.translate("index-server-crashed"),
             server_restart: this.localization.translate("index-server-restart"),
         };
-        return errMap[err] || errMap[fallback]!;
+        const key = errMap[err] ? err : fallback;
+        // couldn't reach or stay in a game: a page refresh usually sorts it out
+        const connectionErrors: Array<FindGameError | GameWsDisconnectReason> = [
+            "find_game_failed",
+            "full",
+            "join_game_failed",
+            "host_closed",
+        ];
+        const text = errMap[key]!;
+        return connectionErrors.includes(key) ? `${text} (refresh page)` : text;
     }
 
     onJoinGameError(err: FindGameError) {
@@ -1007,6 +1360,11 @@ window.addEventListener("focus", () => {
 window.addEventListener("blur", () => {
     App.hasFocus = false;
 });
+
+// Vercel visitor counts; the script only exists on Vercel deployments
+if (IS_VERCEL) {
+    injectAnalytics({ mode: "production" });
+}
 
 const reportedErrors: string[] = [];
 window.onerror = function(msg, url, lineNo, columnNo, error) {

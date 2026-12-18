@@ -18,7 +18,9 @@ class Region {
     }
 
     async fetch<Data extends object>(endPoint: string, body: object) {
-        const url = `http${this.data.https ? "s" : ""}://${this.data.address}/${endPoint}`;
+        const url = this.data.privateAddress
+            ? `http://${this.data.privateAddress}/${endPoint}`
+            : `http${this.data.https ? "s" : ""}://${this.data.address}/${endPoint}`;
 
         try {
             const res = await fetch(url, {

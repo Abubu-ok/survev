@@ -150,6 +150,7 @@ const mapDef: PartialMapDef = {
             { name: "bar", count: 1, weight: 0.25 },
             { name: "mp220", count: 1, weight: 0.15 },
             { name: "potato_lmg", count: 1, weight: 0.03 },
+            { name: "saiga", count: 1, weight: 0.15 },
         ],
         tier_ring_case: [
             { name: "potato_cannon", count: 1, weight: 1 },

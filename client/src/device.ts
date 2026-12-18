@@ -17,14 +17,11 @@ function detectAndroid() {
     return isMobile.android.device;
 }
 
+/** iPhone X and later: every iPhone with a notch or dynamic island is over twice as tall as it is wide */
 function detectiPhoneX() {
-    return (
-        detectiOS()
-        && ((screen.width == 375 && screen.height == 812)
-            || (screen.height == 375 && screen.width == 812)
-            || (screen.width == 414 && screen.height == 896)
-            || (screen.height == 414 && screen.width == 896))
-    );
+    const long = Math.max(screen.width, screen.height);
+    const short = Math.min(screen.width, screen.height);
+    return detectiOS() && long / short > 2;
 }
 
 function getOs() {

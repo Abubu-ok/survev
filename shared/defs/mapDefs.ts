@@ -8,8 +8,13 @@ import { Beach } from "./maps/beachDefs.ts";
 import { Birthday } from "./maps/birthdayDefs.ts";
 import { Cobalt } from "./maps/cobaltDefs.ts";
 import { Desert } from "./maps/desertDefs.ts";
+import { Remnant } from "./maps/remnantDefs.ts";
 import { Faction } from "./maps/factionDefs.ts";
 import { FactionPotato } from "./maps/factionPotatoDefs.ts";
+import { FactionMulti } from "./maps/factionMultiDefs.ts";
+import { FactionMultiSpring } from "./maps/factionMultiSpringDefs.ts";
+import { FactionMultiSnow } from "./maps/factionMultiSnowDefs.ts";
+import { FactionMultiPotato } from "./maps/factionMultiPotatoDefs.ts"
 import { Halloween } from "./maps/halloweenDefs.ts";
 import { MainSpring } from "./maps/mainSpringDefs.ts";
 import { MainSummer } from "./maps/mainSummerDefs.ts";
@@ -30,6 +35,9 @@ export type Atlas =
     | "main"
     | "desert"
     | "faction"
+    | "multifaction"
+    | "multifaction_no_main"
+    | "snow_no_multifaction"
     | "halloween"
     | "potato"
     | "snow"
@@ -44,8 +52,13 @@ const _MapDefs = {
     main_spring: MainSpring,
     main_summer: MainSummer,
     desert: Desert,
+    remnant: Remnant,
     faction: Faction,
     faction_potato: FactionPotato,
+    faction_multi: FactionMulti,
+    faction_multi_spring: FactionMultiSpring,
+    faction_multi_snow: FactionMultiSnow,
+    faction_multi_potato: FactionMultiPotato,
     halloween: Halloween,
     potato: Potato,
     potato_spring: PotatoSpring,
@@ -125,7 +138,17 @@ export interface MapDef {
         maxPlayers: number;
         killLeaderEnabled: boolean;
         desertMode?: boolean;
+        /**
+         * Sets the gamemode to being a faction gamemode
+         */
         factionMode?: boolean;
+        /**
+         * Sets the gamemode to being a multifaction gamemode
+         */
+        multiFactionMode?: boolean;
+        /**
+         * The number of factions
+         */
         factions?: number;
         potatoMode?: boolean;
         woodsMode?: boolean;
@@ -134,6 +157,21 @@ export interface MapDef {
         perkModeRoles?: string[];
         turkeyMode?: boolean;
         spookyKillSounds?: boolean;
+        // multiplayer only: `delay` seconds after the first player joins, fill the lobby with bots up
+        // to `fillTo` players (default: maxPlayers). `level` is 1-10 for every bot, or "balanced" for
+        // a spread centred on level 5. The offline mode turns it off and adds its own bots
+        botFill?: {
+            delay: number;
+            level: number | "balanced";
+            fillTo?: number;
+        };
+        // per-mode gas tweaks; modes without this use the default gas exactly
+        gas?: {
+            centerPull?: number; // 0..1, how far each new safe zone is pulled toward the map center
+            bunkerPull?: number; // same, but toward one of the map's bunkers, picked at random each game
+            slowAfterClosures?: number; // number of closures before slowMult kicks in
+            slowMult?: number; // multiplies the wait and move time of every later stage
+        };
     };
     gameConfig: {
         planes: {
@@ -203,6 +241,9 @@ export interface MapDef {
                     odds: number;
                     innerRad: number;
                     outerRad: number;
+                    /**
+                     * The object in the center
+                     */
                     centerObj?: string;
                     /**
                      * Disables bushes and rocks from spawning
@@ -244,7 +285,8 @@ export interface MapDef {
                 rad: number;
                 retryOnFailure: boolean;
             }>;
-            placeSpawns: string[];
+            placeSpawns: string[
+            ];
         };
         densitySpawns: [Record<string, number>];
         fixedSpawns: [

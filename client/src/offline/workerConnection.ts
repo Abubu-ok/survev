@@ -1,0 +1,240 @@
+// A Connection that talks to a game running in a Web Worker (offline mode)
+// instead of a game server over a WebSocket.
+
+import { Connection, ConnectionState } from "../../../shared/net/connection.ts";
+import { BALANCED_BOT_LEVEL, defaultBotsFor, maxBotsFor } from "./offlineModes.ts";
+
+export type OfflineToWorker =
+    | {
+        type: "create";
+        teamMode: number;
+        mapName: string;
+        botCount: number;
+        botLevel: number;
+        customBots: CustomBot[];
+        /** when the player filled in the level boxes: each custom bot's level, then every other bot's (see planBots) */
+        plan?: BotPlan;
+        joinToken: string;
+    }
+    | { type: "data"; data: ArrayBuffer }
+    /** the player died: take over a living bot on their side (this one if possible) */
+    | { type: "takeover"; playerId: number }
+    | { type: "close" };
+
+export type OfflineFromWorker =
+    | { type: "open" }
+    | { type: "data"; data: ArrayBuffer }
+    /** the player now controls this player (see takeover above) */
+    | { type: "takeover"; playerId: number }
+    | { type: "close"; reason: string };
+
+export const OFFLINE_URL_PREFIX = "offline://";
+
+/** A bot the player named (and maybe picked a level for: 0 = the match's level) on the home page. */
+export interface CustomBot {
+    name: string;
+    level: number;
+    /** which side it spawns on: one of the CUSTOM_TEAM values, or 1..CUSTOM_SQUADS for a squad of the player's bots */
+    team: number;
+}
+
+/** Where a custom bot spawns (other than a numbered squad). */
+export const CUSTOM_TEAM = { random: 0, mine: -1, enemy: -2 } as const;
+/** How many numbered squads the player can sort their bots into. */
+export const CUSTOM_SQUADS = 8;
+
+/** Cleans up a custom bot list from the URL or saved settings: real names, sensible levels, no repeats. */
+export function cleanCustomBots(list: unknown): CustomBot[] {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set<string>();
+    const out: CustomBot[] = [];
+    for (const b of list) {
+        const name = String(b?.name ?? "").trim().slice(0, 16);
+        if (!name || seen.has(name.toLowerCase())) continue;
+        seen.add(name.toLowerCase());
+        const level = Math.round(Number(b?.level) || 0);
+        const team = Math.round(Number(b?.team) || 0);
+        out.push({
+            name,
+            level: level >= 1 && level <= 10 ? level : 0,
+            team: team >= CUSTOM_TEAM.enemy && team <= CUSTOM_SQUADS ? team : CUSTOM_TEAM.random,
+        });
+    }
+    return out;
+}
+
+/** Most bots the level boxes can add up to. */
+export const MAX_LEVEL_BOX_BOTS = 400;
+
+/** Tidies the "bots per level" boxes: 10 whole numbers, none negative, adding up to MAX_LEVEL_BOX_BOTS at most. */
+export function cleanLevelCounts(list: unknown): number[] {
+    const out: number[] = [];
+    let left = MAX_LEVEL_BOX_BOTS;
+    for (let i = 0; i < 10; i++) {
+        const n = Math.min(Math.max(0, Math.floor(Number(Array.isArray(list) ? list[i] : 0) || 0)), left);
+        out.push(n);
+        left -= n;
+    }
+    return out;
+}
+
+/** Which level every bot in the match gets, worked out from the level boxes and the custom bots. */
+export interface BotPlan {
+    /** one per custom bot, in order */
+    custom: number[];
+    /** the rest of the bots (random names) */
+    rest: number[];
+}
+
+/**
+ * The boxes say exactly how many bots of each level there are. A custom bot with its own level takes one of that
+ * level's spots if there is one (it's just a named one of them) and is extra otherwise; one set to "Match level"
+ * takes any spot. Never more than maxBots in all.
+ */
+export function planBots(levelCounts: number[], customBots: CustomBot[], maxBots: number): BotPlan {
+    const pool: number[] = [];
+    levelCounts.forEach((n, i) => {
+        for (let k = 0; k < n; k++) pool.push(i + 1);
+    });
+    // shuffled, so levels spread over teams instead of the first squads all getting level 1
+    for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const custom: number[] = [];
+    for (const c of customBots.slice(0, maxBots)) {
+        if (c.level) {
+            const i = pool.indexOf(c.level);
+            if (i >= 0) pool.splice(i, 1);
+            custom.push(c.level);
+        } else {
+            custom.push(pool.pop() ?? 5);
+        }
+    }
+    return { custom, rest: pool.slice(0, Math.max(0, maxBots - custom.length)) };
+}
+
+/** Builds the pseudo game URL that makes Game.tryJoinGame start an offline match. */
+export function makeOfflineUrl(
+    teamMode: number,
+    mapName = "main",
+    botCount = 0,
+    botLevel = 5,
+    customBots: CustomBot[] = [],
+    levelCounts?: number[],
+) {
+    const params = new URLSearchParams({ teamMode: `${teamMode}`, map: mapName, level: `${botLevel}` });
+    if (botCount > 0) params.set("bots", `${botCount}`);
+    if (customBots.length) params.set("custom", JSON.stringify(customBots));
+    if (levelCounts?.some((n) => n > 0)) params.set("levels", cleanLevelCounts(levelCounts).join(","));
+    return `${OFFLINE_URL_PREFIX}game?${params.toString()}`;
+}
+
+export function isOfflineUrl(url: string) {
+    return url.startsWith(OFFLINE_URL_PREFIX);
+}
+
+export class WorkerConnection extends Connection {
+    private worker: Worker;
+    private _state = ConnectionState.Connecting;
+    /** called with the new player's id after a takeOver worked */
+    onTakeOver?: (playerId: number) => void;
+
+    get state(): ConnectionState {
+        return this._state;
+    }
+
+    get bufferedAmount(): number {
+        return 0;
+    }
+
+    constructor(url: string, joinToken: string) {
+        super();
+
+        const params = new URL(url.replace(OFFLINE_URL_PREFIX, "http://offline/")).searchParams;
+        const teamMode = Number(params.get("teamMode")) || 1;
+        const mapName = params.get("map") || "main";
+        const requested = Number(params.get("bots")) || defaultBotsFor(mapName, teamMode);
+        let botCount = Math.min(Math.max(1, Math.floor(requested)), maxBotsFor(mapName));
+        const botLevel = Math.min(Math.max(1, Math.round(Number(params.get("level")) || 5)), BALANCED_BOT_LEVEL);
+        let customBots: CustomBot[] = [];
+        try {
+            customBots = cleanCustomBots(JSON.parse(params.get("custom") ?? "[]"));
+        } catch {
+            customBots = [];
+        }
+        // the level boxes, if filled in: they set the bot count themselves
+        let plan: BotPlan | undefined;
+        const levels = params.get("levels");
+        if (levels) {
+            plan = planBots(cleanLevelCounts(levels.split(",")), customBots, maxBotsFor(mapName));
+            botCount = Math.max(1, plan.custom.length + plan.rest.length);
+            if (!plan.rest.length && !plan.custom.length) plan = undefined;
+        }
+        customBots = customBots.slice(0, botCount);
+
+        this.worker = new Worker(new URL("./offlineWorker.ts", import.meta.url), {
+            type: "module",
+            name: "survev-offline-game",
+        });
+
+        this.worker.onmessage = (e: MessageEvent<OfflineFromWorker>) => {
+            const msg = e.data;
+            switch (msg.type) {
+                case "open":
+                    this._state = ConnectionState.Open;
+                    this.onOpen();
+                    break;
+                case "data":
+                    this.onMessage(msg.data);
+                    break;
+                case "takeover":
+                    this.onTakeOver?.(msg.playerId);
+                    break;
+                case "close":
+                    this.finish(1000, msg.reason);
+                    break;
+            }
+        };
+        this.worker.onerror = (e) => {
+            console.error("Offline game worker error:", e.message);
+            this.onError();
+            this.finish(1011, "server_crashed");
+        };
+
+        this.post({ type: "create", teamMode, mapName, botCount, botLevel, customBots, plan, joinToken });
+    }
+
+    private post(msg: OfflineToWorker, transfer: Transferable[] = []) {
+        this.worker.postMessage(msg, transfer);
+    }
+
+    private finish(code: number, reason: string) {
+        if (this._state === ConnectionState.Closed) return;
+        this._state = ConnectionState.Closed;
+        this.worker.terminate();
+        this.onClose(code, reason);
+    }
+
+    send(data: BufferSource): void {
+        if (this._state !== ConnectionState.Open) return;
+        let buf: ArrayBuffer;
+        if (ArrayBuffer.isView(data)) {
+            buf = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
+        } else {
+            buf = (data as ArrayBuffer).slice(0);
+        }
+        this.post({ type: "data", data: buf }, [buf]);
+    }
+
+    /** After dying: play on as a living bot teammate (`playerId` if it's one, otherwise the closest). */
+    takeOver(playerId: number) {
+        if (this._state === ConnectionState.Open) this.post({ type: "takeover", playerId });
+    }
+
+    close(_reason?: string): void {
+        if (this._state === ConnectionState.Closed) return;
+        this.post({ type: "close" });
+        this.finish(1000, "");
+    }
+}

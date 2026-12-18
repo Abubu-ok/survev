@@ -1,0 +1,59 @@
+# Rendered by docker/start.sh with envsubst (only ${PORT} is substituted).
+
+# Real client IP: first entry of X-Forwarded-For set by the hosting platform's load balancer.
+map $http_x_forwarded_for $survev_client_ip {
+    "~^(?<first>[^,\s]+)" $first;
+    default $remote_addr;
+}
+
+map $http_upgrade $survev_connection_upgrade {
+    default upgrade;
+    "" close;
+}
+
+server {
+    listen ${PORT} default_server;
+    server_name _;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $survev_client_ip;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $survev_connection_upgrade;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+
+    # The API server's private routes must never be reachable from outside.
+    location /private {
+        return 404;
+    }
+
+    # Each game process listens on its own local port (9000-9999).
+    # (quoted: an unquoted "{" ends the regex in nginx)
+    location ~ "^/play/(9[0-9]{3})$" {
+        proxy_pass http://127.0.0.1:$1/play;
+    }
+
+    # Region ping test lives on the game server.
+    location = /ptc {
+        proxy_pass http://127.0.0.1:8001;
+    }
+
+    location = /health {
+        proxy_pass http://127.0.0.1:8001;
+    }
+
+    # API server + team menu websocket.
+    location /api {
+        proxy_pass http://127.0.0.1:8000;
+    }
+
+    location /team_v2 {
+        proxy_pass http://127.0.0.1:8000;
+    }
+
+    location = / {
+        default_type text/plain;
+        return 200 "survev backend is running\n";
+    }
+}

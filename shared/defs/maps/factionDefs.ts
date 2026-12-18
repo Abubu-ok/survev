@@ -96,8 +96,11 @@ const mapDef: PartialMapDef = {
     },
     gameMode: {
         maxPlayers: 100,
+        botFill: { fillTo: 100 },
         factionMode: true,
+        multiFactionMode: false,
         factions: 2,
+        gas: { bunkerPull: 0.8 },
     },
     /* STRIP_FROM_PROD_CLIENT:START */
     gameConfig: {
@@ -238,6 +241,12 @@ const mapDef: PartialMapDef = {
                     role: "bugler",
                     circleIdx: 0,
                     wait: 74,
+                },
+                {
+                    // only goes to players who turned on "Paramedic Role"
+                    role: "paramedic",
+                    circleIdx: 0,
+                    wait: 78,
                 },
             ],
         },

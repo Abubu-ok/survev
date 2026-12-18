@@ -950,6 +950,20 @@ export const QuestDefs: Record<string, QuestDef> = {
         mapFilterType: "only_on",
         maps: [MapId.Faction, MapId.FactionPotato],
     },
+    quest_lake_complex_kills: {
+        type: "quest",
+        event: "kill",
+        target: 3,
+        xp: 30,
+        filters: [
+            {
+                type: "building",
+                buildingType: ["lake_complex_01", "lake_complex_01x", "lake_complex_01sp", "lake_complex_01po"],
+            },
+        ],
+        mapFilterType: "only_on",
+        maps: [MapId.MultiFaction],
+    },
     quest_desert_town_kills: {
         type: "quest",
         event: "kill",
@@ -991,6 +1005,8 @@ export const QuestDefs: Record<string, QuestDef> = {
                 type: "building",
                 buildingType: [
                     "logging_complex_01",
+                    "logging_complex_01f",
+                    "logging_complex_01fsp",
                     "logging_complex_01sp",
                     "logging_complex_01su",
                 ],
@@ -1050,6 +1066,7 @@ export const QuestDefs: Record<string, QuestDef> = {
                     "grenadier",
                     "bugler",
                     "last_man",
+                    "lone_nukr",
                 ],
             },
         ],
@@ -1087,7 +1104,7 @@ export const QuestDefs: Record<string, QuestDef> = {
         filters: [
             {
                 type: "role",
-                role: ["last_man"],
+                role: ["last_man", "lone_nukr"],
             },
         ],
         mapFilterType: "only_on",
@@ -1112,6 +1129,7 @@ export const QuestDefs: Record<string, QuestDef> = {
                     "grenadier",
                     "bugler",
                     "last_man",
+                    "lone_nukr",
                 ],
             },
         ],

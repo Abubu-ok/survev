@@ -121,3 +121,12 @@ export const HealEffectDefs: Record<string, HealEffectDef> = {
         emitter: ["boost_gearshift_01", "boost_gearshift_02"],
     },
 };
+
+// Every boost particle effect can be picked for healing too: same particles and look, as a heal
+// effect named heal_<boost name> (boost_star -> heal_star).
+for (const [type, def] of Object.entries(HealEffectDefs)) {
+    if (def.type !== "boost_effect") continue;
+    const healType = type.replace(/^boost_/, "heal_");
+    if (HealEffectDefs[healType]) continue;
+    HealEffectDefs[healType] = { ...def, type: "heal_effect" };
+}

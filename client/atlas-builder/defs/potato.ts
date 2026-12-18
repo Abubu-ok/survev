@@ -21,5 +21,17 @@ export const PotatoAtlas: AtlasDef = {
         "map/map-tomato-03.svg",
         "map/map-tomato-res-01.svg",
         "map/map-tomato-res-02.svg",
+
+        "map/map-pumpkin-01.svg",
+        "map/map-pumpkin-01fa.svg",
+        "map/map-pumpkin-01fb.svg",
+        "map/map-pumpkin-res-01.svg",
+        "map/map-pumpkin-res-04.svg",
+
+        "map/map-squash-03.svg",
+        "map/map-squash-03fa.svg",
+        "map/map-squash-03fb.svg",
+        "map/map-squash-res-02.svg",
+        "map/map-squash-res-03.svg",
     ],
 };

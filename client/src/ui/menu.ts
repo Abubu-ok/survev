@@ -37,6 +37,7 @@ function createToast(
 }
 function setupModals(inputBinds: InputBinds, inputBindUi: InputBindUi) {
     const startMenuWrapper = $("#start-menu");
+    watchStartMenuSize();
     $("#btn-help").on("click", () => {
         const e = $("#start-help");
         startMenuWrapper.addClass("display-help");
@@ -245,6 +246,30 @@ function onResize() {
     }
     // Set keybind button styling
     $(".btn-keybind").css("display", device.mobile ? "none" : "inline-block");
+    fitStartMenu();
+}
+
+/**
+ * The bot match options make the center menu taller than short screens,
+ * so stop it at the bottom of the window and let it scroll instead.
+ */
+function fitStartMenu() {
+    const menu = document.getElementById("start-menu");
+    if (!menu) return;
+    const rect = menu.getBoundingClientRect();
+    // hidden while in a game
+    if (!rect.height || !menu.offsetHeight) return;
+    // the menu is shrunk with transform: scale() on smaller screens
+    const scale = rect.height / menu.offsetHeight;
+    const room = Math.floor((window.innerHeight - rect.top - 8) / scale);
+    menu.style.setProperty("--start-menu-fit", `${Math.max(160, room)}px`);
+}
+
+function watchStartMenuSize() {
+    const menu = document.getElementById("start-menu");
+    if (!menu || typeof ResizeObserver === "undefined") return;
+    // also runs when the menu comes back after a game, in case the window changed meanwhile
+    new ResizeObserver(() => fitStartMenu()).observe(menu);
 }
 
 function applyMobileBrowserStyling(isTablet: boolean) {

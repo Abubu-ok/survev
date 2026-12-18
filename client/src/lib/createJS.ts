@@ -1,5 +1,6 @@
 // Optimized audio backend built around the soundjs interface.
 
+import soundPacks from "virtual-sound-packs";
 import type { AudioManager } from "../audioManager.ts";
 import type { ReverbDef } from "../soundDefs.ts";
 
@@ -25,6 +26,28 @@ function testSelectiveDisconnect(ctx: AudioContext) {
 }
 
 const kMaxInstances = 128;
+
+async function fetchBuffer(url: string) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${url}: ${res.status}`);
+    return res.arrayBuffer();
+}
+
+const packs = new Map<string, Promise<ArrayBuffer>>();
+
+/** A sound's file, cut out of the pack it's in (each pack is only fetched once, see soundPackPlugin). */
+async function fetchSound(path: string): Promise<ArrayBuffer> {
+    const place = soundPacks[path];
+    if (!place) return fetchBuffer(path);
+    const [url, start, size] = place;
+    let pack = packs.get(url);
+    if (!pack) {
+        // a whole folder of sounds rides on this one: a hiccup is worth a second try
+        pack = fetchBuffer(url).catch(() => fetchBuffer(url));
+        packs.set(url, pack);
+    }
+    return (await pack).slice(start, start + size);
+}
 
 export class SoundInstance {
     sound: WebAudioEngine["sounds"][number] | null = null;
@@ -552,7 +575,7 @@ class WebAudioEngine {
 
         this.files[path] = { buffer: null };
 
-        fetch(path, { method: "GET" }).then((res) => res.arrayBuffer())
+        fetchSound(path)
             .then((arrayBuffer) => {
                 this.ctx.decodeAudioData(
                     arrayBuffer,

@@ -25,6 +25,8 @@ export const SnowAtlas: AtlasDef = {
         "map/map-crate-02x.svg",
         "map/map-crate-03x.svg",
 
+        "map/map-crate-26x.svg",
+
         "map/map-case-meteor-01.svg",
         "map/map-case-meteor-res-01.svg",
 

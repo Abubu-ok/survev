@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   style="isolation:isolate"
+   width="160"
+   height="160"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="proj-bomb-iron-02.svg"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:zoom="4.83125"
+     inkscape:cx="79.896507"
+     inkscape:cy="80"
+     inkscape:window-width="1920"
+     inkscape:window-height="991"
+     inkscape:window-x="-9"
+     inkscape:window-y="-9"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg1" />
+  <path
+     d="M53.75 10L80 18l26.25-8v29.5L88.75 64h-17.5l-17.5-24.5z"
+     fill="#c9be00"
+     stroke="#202020"
+     stroke-width="12"
+     id="path1"
+     style="fill:#660000;fill-opacity:1" />
+  <ellipse
+     cy="-80"
+     cx="100.64"
+     rx="51.915"
+     ry="26.83"
+     transform="rotate(90)"
+     fill="#fff205"
+     stroke="#202020"
+     stroke-width="12"
+     id="ellipse1"
+     style="fill:#800000;fill-opacity:1" />
+</svg>

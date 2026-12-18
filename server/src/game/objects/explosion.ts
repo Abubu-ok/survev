@@ -267,15 +267,18 @@ export class ExplosionBarn {
     ) {
         const def = GameObjectDefs.typeToDef(type, "explosion");
 
+        const source = damageParams.source;
         const explosion: Explosion = {
             rad: def.rad.max,
             type,
             pos,
             layer,
+            quake: source?.__type === ObjectType.Player && source.role === "lone_nukr",
             damageParams,
         };
         this.explosions.push(explosion);
         this.newExplosions.push(explosion);
+        this.game.matchRecorder.onExplosion(type, pos, layer);
     }
 }
 
@@ -284,5 +287,6 @@ interface Explosion {
     type: string;
     pos: Vec2;
     layer: number;
+    quake: boolean;
     damageParams: Omit<DamageParams, "damage" | "dir">;
 }

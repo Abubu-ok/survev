@@ -80,6 +80,12 @@ export class BulletBarn {
 
         for (let i = 0; i < this.damages.length; i++) {
             const damageRecord = this.damages[i];
+            if (
+                damageRecord.obj.__type === ObjectType.Player
+                && damageRecord.source?.__type === ObjectType.Player
+            ) {
+                this.game.antiCheat.onBulletHit(damageRecord.source, damageRecord.obj);
+            }
             damageRecord.obj.damage(damageRecord);
         }
         this.damages.length = 0;
@@ -115,7 +121,7 @@ export class BulletBarn {
 
         const bulletDef = GameObjectDefs.typeToDef(params.bulletType, "bullet");
         if (bulletDef.addFlare) {
-            this.game.planeBarn.addAirdrop(params.pos);
+            this.game.planeBarn.addAirdrop(params.pos, bulletDef.airdropType);
         }
 
         return bullet;
@@ -405,6 +411,7 @@ export class Bullet {
         // currently updating
         if (!this.alive) {
             this.active = false;
+            this.bulletManager.game.matchRecorder.onBulletEnd(this);
         }
     }
 
@@ -450,6 +457,8 @@ export class Bullet {
                         && (util.sameLayer(obj.layer, this.layer) || 2 & obj.layer)
                         && (obj.__id !== this.playerId || this.damageSelf)
                         && obj.__id !== this.reflectObjId
+                        // someone being carried can't soak up the shots meant for their paramedic
+                        && !obj.carriedBy
                     )
                 ) {
                     continue;

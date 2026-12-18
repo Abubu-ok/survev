@@ -105,7 +105,7 @@ function deserializeActivePlayer(s: BitStream, data: LocalDataWithDirty) {
 }
 
 function serializePlayerStatus(s: BitStream, players: PlayerStatus[]) {
-    s.writeArray(players, 8, (info) => {
+    s.writeArray(players, 16, (info) => {
         s.writeBoolean(info.hasData);
 
         if (info.hasData) {
@@ -125,7 +125,7 @@ function serializePlayerStatus(s: BitStream, players: PlayerStatus[]) {
 }
 
 function deserializePlayerStatus(s: BitStream): PlayerStatus[] {
-    const players = s.readArray(8, () => {
+    const players = s.readArray(16, () => {
         const p = {
             hasData: s.readBoolean(),
         } as PlayerStatus;
@@ -178,8 +178,8 @@ export interface PlayerInfo {
 
 function serializePlayerInfo(s: BitStream, data: PlayerInfo) {
     s.writeUint16(data.playerId);
-    s.writeUint8(data.teamId);
-    s.writeUint8(data.groupId);
+    s.writeUint16(data.teamId);
+    s.writeUint16(data.groupId);
     s.writeString(data.name);
 
     s.writeGameType(data.loadout.heal);
@@ -190,8 +190,8 @@ function serializePlayerInfo(s: BitStream, data: PlayerInfo) {
 
 function deserializePlayerInfo(s: BitStream, data: PlayerInfo) {
     data.playerId = s.readUint16();
-    data.teamId = s.readUint8();
-    data.groupId = s.readUint8();
+    data.teamId = s.readUint16();
+    data.groupId = s.readUint16();
     data.name = s.readString();
     data.loadout = {} as PlayerInfo["loadout"];
     data.loadout.heal = s.readGameType();
@@ -341,7 +341,7 @@ export class UpdateMsg implements AbstractMsg {
         }
 
         if (this.playerInfos.length) {
-            s.writeArray(this.playerInfos, 8, (info) => {
+            s.writeArray(this.playerInfos, 16, (info) => {
                 serializePlayerInfo(s, info);
             });
 
@@ -349,7 +349,7 @@ export class UpdateMsg implements AbstractMsg {
         }
 
         if (this.deletedPlayerIds.length) {
-            s.writeArray(this.deletedPlayerIds, 8, (id) => {
+            s.writeArray(this.deletedPlayerIds, 16, (id) => {
                 s.writeUint16(id);
             });
 
@@ -418,6 +418,7 @@ export class UpdateMsg implements AbstractMsg {
                 s.writeMapPos(explosion.pos);
                 s.writeGameType(explosion.type);
                 s.writeBits(explosion.layer, 2);
+                s.writeBoolean(!!explosion.quake);
                 s.writeAlignToNextByte();
             });
 
@@ -561,7 +562,7 @@ export class UpdateMsg implements AbstractMsg {
         }
 
         if ((flags & UpdateExtFlags.PlayerInfos) != 0) {
-            this.playerInfos = s.readArray(8, () => {
+            this.playerInfos = s.readArray(16, () => {
                 const x = {} as PlayerInfo;
                 deserializePlayerInfo(s, x);
                 return x;
@@ -569,7 +570,7 @@ export class UpdateMsg implements AbstractMsg {
         }
 
         if ((flags & UpdateExtFlags.DeletePlayerIds) != 0) {
-            this.deletedPlayerIds = s.readArray(8, () => {
+            this.deletedPlayerIds = s.readArray(16, () => {
                 return s.readUint16();
             });
         }
@@ -643,6 +644,7 @@ export class UpdateMsg implements AbstractMsg {
                 explosion.pos = s.readMapPos();
                 explosion.type = s.readGameType();
                 explosion.layer = s.readBits(2);
+                explosion.quake = s.readBoolean();
                 s.readAlignToNextByte();
 
                 return explosion;
@@ -765,6 +767,8 @@ export interface Explosion {
     pos: Vec2;
     type: string;
     layer: number;
+    /** set off by a Lone Nukr: shakes the screen much harder */
+    quake?: boolean;
 }
 
 export interface Emote {
@@ -773,6 +777,8 @@ export interface Emote {
     itemType: string;
     isPing: boolean;
     pos?: Vec2;
+    /** server only, not sent: only this faction gets it */
+    teamId?: number;
 }
 
 export interface Airstrike {

@@ -1,0 +1,26 @@
+# Render Blueprint: deploys the survev backend (API + game server) as one Docker web service.
+# In Render: New + -> Blueprint -> pick this repo. The client is hosted on Vercel (see vercel.json).
+services:
+  - type: web
+    name: survev4teams
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: SURVEV_API_KEY
+        generateValue: true
+      - key: SURVEV_IP_SECRET
+        generateValue: true
+      - key: MAX_GAMES
+        value: "4"
+      # Sized for the free plan (0.1 CPU). The server can't keep up at 100 ticks/s there even without bots.
+      # 33 matches the rate updates are sent to players. On a bigger plan raise these
+      # (starter, 0.5 CPU: about 100 / 30 / 40; standard, 1 CPU: about 100 / 30 / 80).
+      - key: GAME_TPS
+        value: "33"
+      - key: BOT_FILL_MAX
+        value: "15"
+      - key: BOT_FILL_MAX_FACTION
+        value: "12"

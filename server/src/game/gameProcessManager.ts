@@ -36,6 +36,7 @@ export class GameProcess {
         mapName: "" as MapDefKey,
         canJoin: false,
         aliveCount: 0,
+        humanCount: 0,
         startedTime: 0,
         stopped: false,
         timeRunning: 0,
@@ -212,9 +213,10 @@ export class GameProcessManager {
         }, 5000);
     }
 
+    /** People connected to running games, without the bots */
     getPlayerCount(): number {
         return this.processes.reduce((a, b) => {
-            return a + b.gameData.aliveCount;
+            return a + (b.gameData.stopped ? 0 : b.gameData.humanCount);
         }, 0);
     }
 

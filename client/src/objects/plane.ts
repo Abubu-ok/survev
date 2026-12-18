@@ -39,7 +39,7 @@ class Plane {
     spriteUpdateTime!: number;
 
     type!: PlaneType;
-    config!: typeof GameConfig.airdrop | typeof GameConfig.airstrike;
+    config!: typeof GameConfig.airdrop | typeof GameConfig.airstrike | typeof GameConfig.airstrike_mega;
 
     rad!: number;
     planeSound!: string;

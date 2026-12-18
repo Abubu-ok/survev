@@ -18,14 +18,14 @@ class Range {
     }
 }
 
-function getRangeValue(val: number | Range) {
+export function getRangeValue(val: number | Range) {
     if (val instanceof Range) {
         return val.getRandom();
     }
     return val;
 }
 
-function getColorValue(val: (() => number) | number) {
+export function getColorValue(val: (() => number) | number) {
     return val instanceof Function ? val() : val;
 }
 
@@ -419,7 +419,7 @@ export class ParticleBarn {
     }
 }
 
-const ParticleDefs: Record<string, ParticleDef> = {
+export const ParticleDefs: Record<string, ParticleDef> = {
     archwayBreak: {
         image: ["part-panel-01.img"],
         life: new Range(0.5, 1.5),
@@ -2381,6 +2381,40 @@ const ParticleDefs: Record<string, ParticleDef> = {
     },
     airdropCrate04: {
         image: ["part-airdrop-04.img"],
+        life: new Range(0.85, 1.15),
+        drag: new Range(1.85, 2.15),
+        rotVel: new Range(0, Math.PI * 2),
+        scale: {
+            start: 0.5,
+            end: 0.4,
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.9, 1),
+        },
+        color: 0xffffff,
+    },
+    airdropCrate05: {
+        image: ["part-airdrop-05.img"],
+        life: new Range(0.85, 1.15),
+        drag: new Range(2, 2.25),
+        rotVel: new Range(Math.PI * 1, Math.PI * 2),
+        scale: {
+            start: 0.5,
+            end: 0.4,
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.9, 1),
+        },
+        color: 0xffffff,
+    },
+    airdropCrate06: {
+        image: ["part-airdrop-06.img"],
         life: new Range(0.85, 1.15),
         drag: new Range(1.85, 2.15),
         rotVel: new Range(0, Math.PI * 2),

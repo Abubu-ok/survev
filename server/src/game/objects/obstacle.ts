@@ -505,6 +505,7 @@ export class Obstacle extends BaseGameObject {
         this.health = this.healthT = 0;
         this.dead = true;
         this.setDirty();
+        this.game.matchRecorder.onObstacleKill(this);
 
         if (params.source?.__type === ObjectType.Player) {
             params.source.questManager.trackEvent("destruction", {
@@ -815,6 +816,7 @@ export class Obstacle extends BaseGameObject {
         if (!this.door) return;
 
         const door = this.door;
+        const before = { x: this.pos.x, y: this.pos.y, ori: this.ori };
 
         door.open = !door.open;
 
@@ -854,6 +856,7 @@ export class Obstacle extends BaseGameObject {
 
         this.checkLayer();
         this.setDirty();
+        this.game.matchRecorder.onDoor(this, before);
     }
 
     openDoor(player?: Player, useDir?: Vec2): void {

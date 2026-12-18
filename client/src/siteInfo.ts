@@ -1,11 +1,18 @@
 import $ from "jquery";
 import { type MapDefKey, MapDefs } from "../../shared/defs/mapDefs.ts";
-import { GameConfig } from "../../shared/gameConfig.ts";
+import { GameConfig, TeamMode } from "../../shared/gameConfig.ts";
 import type { SiteInfoRes } from "../../shared/types/api.ts";
 import { api } from "./api.ts";
 import type { ConfigManager } from "./config.ts";
 import { device } from "./device.ts";
 import type { Localization } from "./ui/localization.ts";
+
+/** Game modes for builds without a game server (offline matches vs bots). Keep in sync with configDefaults.ts */
+export const OFFLINE_MODES: SiteInfoRes["modes"] = [
+    { mapName: "main", teamMode: TeamMode.Solo, enabled: true },
+    { mapName: "main", teamMode: TeamMode.Duo, enabled: true },
+    { mapName: "faction_multi", teamMode: TeamMode.Squad, enabled: true },
+];
 
 export class SiteInfo {
     info = {} as SiteInfoRes;
@@ -31,12 +38,63 @@ export class SiteInfo {
             teamSelector.append(elm);
         }
 
+        // Static-only build with no game servers: every match is played offline vs bots
+        if (Object.keys(GAME_REGIONS).length === 0) {
+            const elm = `<option value='offline'>Offline (vs bots)</option>`;
+            mainSelector.append(elm);
+            teamSelector.append(elm);
+            this.info = {
+                modes: OFFLINE_MODES,
+                pops: {},
+                twitch: [],
+            } as unknown as SiteInfoRes;
+            this.loaded = true;
+            this.updatePageFromInfo();
+            $("#btn-join-team, #btn-create-team").hide();
+            return;
+        }
+
         const siteInfoUrl = api.resolveUrl(`/api/site_info?language=${locale}`);
         fetch(siteInfoUrl).then(res => res.json()).then((data: SiteInfoRes) => {
             this.info = data || {};
             this.loaded = true;
             this.updatePageFromInfo();
+        }).catch((err) => {
+            // no API server reachable, offline mode (vs bots) still works
+            console.warn("Failed to load site info:", err);
         });
+    }
+
+    /** Fetches the player counts again, without touching the rest of the page */
+    refreshPops() {
+        if (!this.loaded || Object.keys(GAME_REGIONS).length === 0) return;
+        const siteInfoUrl = api.resolveUrl(`/api/site_info?language=${this.localization.getLocale()}`);
+        fetch(siteInfoUrl).then(res => res.json()).then((data: SiteInfoRes) => {
+            this.info.pops = data.pops;
+            this.updatePops();
+        }).catch(() => {
+            // an old count is worse than none
+            $("#players-online").hide();
+        });
+    }
+
+    private updatePops() {
+        const pops = this.info.pops;
+        if (!pops) return;
+
+        const regions = Object.keys(pops);
+        let total = 0;
+        for (let i = 0; i < regions.length; i++) {
+            const region = regions[i];
+            const data = pops[region];
+            total += data.playerCount;
+            const sel = $("#server-opts").children(`option[value="${region}"]`);
+            const players = this.localization.translate("index-players");
+            sel.text(`${sel.data("label")} [${data.playerCount} ${players}]`);
+        }
+
+        $("#players-online-count").text(total);
+        $("#players-online").toggle(regions.length > 0);
     }
 
     getGameModeStyles() {
@@ -97,19 +155,7 @@ export class SiteInfo {
             const supportsTeam = this.info.modes.some((s) => s.enabled && s.teamMode > 1);
             $("#btn-join-team, #btn-create-team").toggle(supportsTeam);
 
-            // Region pops
-            const pops = this.info.pops;
-            if (pops) {
-                const regions = Object.keys(pops);
-
-                for (let i = 0; i < regions.length; i++) {
-                    const region = regions[i];
-                    const data = pops[region];
-                    const sel = $("#server-opts").children(`option[value="${region}"]`);
-                    const players = this.localization.translate("index-players");
-                    sel.text(`${sel.data("label")} [${data.playerCount} ${players}]`);
-                }
-            }
+            this.updatePops();
             let hasTwitchStreamers = false;
             const featuredStreamersElem = $("#featured-streamers");
             const streamerList = $(".streamer-list");

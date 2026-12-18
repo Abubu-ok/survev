@@ -5,8 +5,11 @@ import { math } from "../../../shared/utils/math.ts";
 import { Config } from "../config.ts";
 import { ServerLogger } from "../utils/logger.ts";
 import { type FindGamePrivateBody, type ServerGameConfig } from "../utils/types.ts";
+import { AntiCheat } from "./antiCheat.ts";
+import { BotFiller } from "./botFiller.ts";
 import { ClientBarn } from "./client.ts";
 import { GameModeManager } from "./gameModeManager.ts";
+import { MatchRecorder } from "./matchRecorder.ts";
 import { Grid } from "./grid.ts";
 import { GameMap } from "./map.ts";
 import { AirdropBarn } from "./objects/airdrop.ts";
@@ -33,6 +36,8 @@ export interface JoinTokenData {
         autoFill: boolean;
         playerCount: number;
         groupHashToJoin: string;
+        /** faction modes: put the player on this side (FactionTeam) instead of the smallest one (offline custom bots) */
+        teamId?: number;
     };
 }
 
@@ -94,6 +99,8 @@ export class Game {
 
     clientBarn: ClientBarn;
     playerBarn: PlayerBarn;
+    /** the end-of-match stats board and best-moment replay */
+    matchRecorder: MatchRecorder;
     lootBarn: LootBarn;
     deadBodyBarn: DeadBodyBarn;
     decalBarn: DecalBarn;
@@ -106,6 +113,10 @@ export class Game {
     mapIndicatorBarn: MapIndicatorBarn;
 
     logger: ServerLogger;
+
+    /** Tops up the lobby with bots on maps that ask for it (see gameModes' botFill). */
+    botFiller?: BotFiller;
+    antiCheat: AntiCheat;
 
     // for debug
     preventStart = false;
@@ -129,15 +140,19 @@ export class Game {
 
         this.clientBarn = new ClientBarn(this);
         this.playerBarn = new PlayerBarn(this);
+        this.matchRecorder = new MatchRecorder(this);
         this.lootBarn = new LootBarn(this);
         this.deadBodyBarn = new DeadBodyBarn(this);
         this.decalBarn = new DecalBarn(this);
         this.projectileBarn = new ProjectileBarn(this);
         this.bulletBarn = new BulletBarn(this);
+        this.antiCheat = new AntiCheat(this);
         this.smokeBarn = new SmokeBarn(this);
         this.airdropBarn = new AirdropBarn(this);
         this.explosionBarn = new ExplosionBarn(this);
         this.planeBarn = new PlaneBarn(this);
+        const botFill = this.map.mapDef.gameMode.botFill;
+        if (botFill) this.botFiller = new BotFiller(this, botFill.delay, botFill.level, botFill.fillTo);
         this.mapIndicatorBarn = new MapIndicatorBarn();
 
         this.gas = new Gas(this);
@@ -149,6 +164,12 @@ export class Game {
                 this.playerBarn.addTeam(i);
             }
         }
+
+        // if (this.map.multiFactionMode) {
+        //     for (let i = 1; i <= this.map.mapDef.gameMode.factions!; i++) {
+        //         this.playerBarn.addTeam(i);
+        //     }
+        // }
 
         this.map.init();
 
@@ -178,6 +199,8 @@ export class Game {
                 return;
             }
         }
+
+        if (this.botFiller?.update(dt)) return;
 
         if (!this.started && !this.preventStart) {
             this.started = this.modeManager.isGameStarted();
@@ -215,8 +238,14 @@ export class Game {
         this.playerBarn.update(dt);
         this.profiler.endSample();
 
+        if (this.started) this.matchRecorder.update(dt);
+
         this.profiler.addSample("clients");
         this.clientBarn.update(dt);
+        this.profiler.endSample();
+
+        this.profiler.addSample("antiCheat");
+        this.antiCheat.update(dt);
         this.profiler.endSample();
 
         this.profiler.addSample("map");
@@ -356,15 +385,27 @@ export class Game {
 
         if (didGameEnd) {
             this.over = true;
+            this.matchRecorder.matchEnded();
 
             // send win emoji after 1 second
             this.playerBarn.sendWinEmoteTicker = 1;
             // stop game after 1.8s
             this.stopTicker = 1.8;
 
-            const mvp = this.modeManager.getFactionMvp();
-            this.playerBarn.factionsMvp = mvp;
-            mvp?.questManager.trackEvent("be_mvp", { role: mvp.role });
+            // const mvp = this.modeManager.getFactionMvp();
+            // this.playerBarn.factionsMvp = mvp;
+            // mvp?.questManager.trackEvent("be_mvp", { role: mvp.role });
+
+            // multi faction maps (25v25v25v25) also have factionMode set, so check them first
+            if (this.map.multiFactionMode) {
+                const mvp = this.modeManager.getFactionMvpMF();
+                this.playerBarn.factionsMvp = mvp;
+                mvp?.questManager.trackEvent("be_mvp", { role: mvp.role });
+            } else if (this.map.factionMode) {
+                const mvp = this.modeManager.getFactionMvp();
+                this.playerBarn.factionsMvp = mvp;
+                mvp?.questManager.trackEvent("be_mvp", { role: mvp.role });
+            }
 
             this.winningTeamId = this.modeManager.getWinningTeamId();
             // forcefully flush progress, because after this point, any unsynced updates are lost
@@ -408,6 +449,8 @@ export class Game {
     stop() {
         if (this.stopped) return;
         this.stopped = true;
+        // (a match that ended: make sure everyone got the final stats board before they're disconnected)
+        if (this.over && this.started) this.matchRecorder.sendFinal();
         for (const client of this.clientBarn.clients) {
             client.disconnect();
         }

@@ -237,6 +237,16 @@ export const ExplosionDefs: Record<string, ExplosionDef> = {
         explosionEffectType: "bomb_iron",
         decalType: "decal_bomb_iron_explosion",
     },
+    explosion_bomb_iron_red: {
+        type: "explosion",
+        damage: 70,
+        obstacleDamage: 6,
+        rad: { min: 15, max: 25 },
+        shrapnelCount: 10,
+        shrapnelType: "shrapnel_bomb_iron",
+        explosionEffectType: "bomb_iron",
+        decalType: "decal_bomb_iron_explosion",
+    },
     explosion_coconut: {
         type: "explosion",
         damage: 22,

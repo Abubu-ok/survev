@@ -285,15 +285,35 @@ export class HashGrid<T extends Loot = Loot> {
      * @param loots thie list of particles to check collisions.
      * @param comparator the function that, given two objects, return if they are colliding or not.
      * @param resolver the collision resolver which will receive each collision pair occurrence.
+     * @param only if given, just the cells these particles are in get checked (against all of `loots`).
      */
     check(
         loots: T[],
         comparator: (a: T, b: T) => boolean,
         resolver: (a: T, b: T) => void,
+        only?: T[],
     ) {
         const length = loots.length;
 
         this._resetGrid();
+
+        // only some cells matter: make those first, and leave out everything that isn't in them
+        const cells: T[][] = [];
+        if (only) {
+            for (const loot of only) {
+                if (loot.destroyed) continue;
+                const xMin = ((loot.pos.x - loot.lootRad) / this.cellSize) << 0;
+                const xMax = ((loot.pos.x + loot.lootRad) / this.cellSize) << 0;
+                const yMin = ((loot.pos.y - loot.lootRad) / this.cellSize) << 0;
+                const yMax = ((loot.pos.y + loot.lootRad) / this.cellSize) << 0;
+                for (let y = yMin; y <= yMax; y++) {
+                    const row = (this.grid[y] ??= []);
+                    for (let x = xMin; x <= xMax; x++) {
+                        if (!row[x]) cells.push(row[x] = []);
+                    }
+                }
+            }
+        }
 
         for (let i = 0; i < length; i++) {
             const loot = loots[i];
@@ -306,14 +326,25 @@ export class HashGrid<T extends Loot = Loot> {
 
             for (let y = yMin; y <= yMax; y++) {
                 let row = this.grid[y];
-                if (!row) row = this.grid[y] = [];
+                if (!row) {
+                    if (only) continue;
+                    row = this.grid[y] = [];
+                }
 
                 for (let x = xMin; x <= xMax; x++) {
                     let col = row[x];
-                    if (!col) col = this.grid[y][x] = [];
+                    if (!col) {
+                        if (only) continue;
+                        col = this.grid[y][x] = [];
+                    }
                     col.push(loot);
                 }
             }
+        }
+
+        if (only) {
+            for (const cell of cells) this.bruteForceCheck(cell, comparator, resolver);
+            return;
         }
 
         for (let y = 0; y < this.rows; y++) {

@@ -211,7 +211,9 @@ export const CrateDefs: Record<string, ObstacleDef> = {
             sprite: "map-case-flare-01.img",
             residue: "map-case-flare-res-01.img",
         },
-        loot: [autoLoot("flare_gun", 1)],
+        loot: [
+            autoLoot("flare_gun", 1, { preloadGuns: true })
+        ],
         hitParticle: "blackChip",
         map: { display: true, color: 0x6b3500, scale: 0.85 },
     }),
@@ -324,6 +326,27 @@ export const CrateDefs: Record<string, ObstacleDef> = {
             tierLoot("tier_medical", 2, 2),
         ],
         hitParticle: "blackChip",
+    }),
+    case_11: createCase({
+        health: 140,
+        img: {
+            sprite: "map-case-fortress-01.img",
+            residue: "map-case-hatchet-res-01.img",
+        },
+        loot: [tierLoot("tier_fortress", 1, 1)],
+        hitParticle: "blackChip",
+    }),
+    case_12: createCase({
+        health: 140,
+        img: {
+            sprite: "map-case-flare-02.img",
+            residue: "map-case-flare-res-01.img",
+        },
+        loot: [
+            autoLoot("flare_gun_dual", 1, { preloadGuns: true })
+        ],
+        hitParticle: "blackChip",
+        map: { display: true, color: 0x6b3500, scale: 0.85 },
     }),
     chest_01: createChest({
         loot: [
@@ -778,6 +801,34 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         },
         sound: { explode: "crate_break_01" },
     }),
+    crate_12mf: createCrate({
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(3.5, 3.5)),
+        scale: { destroy: 0.75 },
+        health: 500,
+        loot: [
+            tierLoot("tier_airdrop_ammo", 16, 20),
+            tierLoot("tier_airdrop_throwables", 10, 12),
+            tierLoot("tier_airdrop_armor", 10, 15),
+            tierLoot("tier_medical", 14, 18),
+            tierLoot("tier_mf_airdrop_scopes", 7, 8),
+            tierLoot("tier_mf_airdrop_outfits", 3, 4),
+            tierLoot("tier_mf_airdrop_melee", 6, 7),
+            tierLoot("tier_mf_airdrop_melee_light", 3, 4),
+            tierLoot("tier_mf_airdrop_uncommon", 8, 10, {
+                preloadGuns: true,
+            }),
+            tierLoot("tier_mf_airdrop_rare", 1, 3, {
+                preloadGuns: true,
+            }),
+            autoLoot("backpack04", 1),
+        ],
+        map: { display: false },
+        img: {
+            sprite: "map-crate-27.img",
+            residue: "map-crate-res-03.img",
+        },
+        sound: { explode: "crate_break_01" },
+    }),
     crate_12po: createCrate({
         collision: collider.createAabbExtents(v2.create(0, 0), v2.create(3.5, 3.5)),
         scale: { destroy: 0.75 },
@@ -850,6 +901,44 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         map: { display: false },
         img: {
             sprite: "map-crate-13.img",
+            residue: "map-crate-res-03.img",
+        },
+        sound: { explode: "crate_break_01" },
+    }),
+    crate_13mf: createCrate({ //gold multifactions military airdrops
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(3.5, 3.5)),
+        scale: { destroy: 0.75 },
+        health: 200,
+        loot: [
+            tierLoot("tier_airdrop_ammo", 16, 22),
+            tierLoot("tier_airdrop_throwables", 10, 14),
+            tierLoot("tier_airdrop_armor", 10, 18),
+            tierLoot("tier_medical", 14, 20),
+            tierLoot("tier_mf_airdrop_scopes", 7, 10),
+            tierLoot("tier_mf_airdrop_outfits", 4, 6),
+            tierLoot("tier_mf_airdrop_melee", 6, 8),
+            tierLoot("tier_mf_airdrop_melee_light", 4, 6),
+            tierLoot("tier_mf_airdrop_uncommon", 8, 14, {
+                preloadGuns: true,
+            }),
+            tierLoot("tier_mf_airdrop_rare", 3, 5, {
+                preloadGuns: true,
+            }),
+            tierLoot("tier_mf_airdrop_mythic", 2, 4, {
+                preloadGuns: true,
+            }),
+            autoLoot("backpack04", 1),
+            autoLoot("strobe", 1),
+            autoLoot("strobe", 1),
+            autoLoot("strobe", 1),
+            autoLoot("strobe", 1),
+            autoLoot("strobe", 1),
+            autoLoot("cutlass_heaven", 1),
+            tierLoot("tier_airdrop_faction_outfits", 1, 3),
+        ],
+        map: { display: false },
+        img: {
+            sprite: "map-crate-28.img",
             residue: "map-crate-res-03.img",
         },
         sound: { explode: "crate_break_01" },
@@ -952,6 +1041,45 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         img: { sprite: "map-crate-19.img" },
         sound: { explode: "crate_break_01" },
     }),
+    crate_19f: createCrate({
+        health: 140,
+        loot: [
+            tierLoot("tier_guns", 3, 3, { preloadGuns: true }),
+            tierLoot("tier_armor", 2, 2),
+            tierLoot("tier_packs", 1, 1),
+        ],
+        map: { display: true, color: 0x44ab00, scale: 0.875 },
+        terrain: { grass: true, beach: false },
+        img: { sprite: "map-crate-19.img" },
+        sound: { explode: "crate_break_01" },
+        teamId: 3,
+    }),
+    crate_19fx: createCrate({
+        health: 140,
+        loot: [
+            tierLoot("tier_guns", 3, 3, { preloadGuns: true }),
+            tierLoot("tier_armor", 2, 2),
+            tierLoot("tier_packs", 1, 1),
+        ],
+        map: { display: true, color: 0x44ab00, scale: 0.875 },
+        terrain: { grass: true, beach: false },
+        img: { sprite: "map-crate-19x.img" },
+        sound: { explode: "crate_break_01" },
+        teamId: 3,
+    }),
+    crate_19d: createCrate({
+        health: 140,
+        loot: [
+            autoLoot("aek972", 1),
+            autoLoot("helmet03_lt_aged", 1),
+            autoLoot("outfitGreenLeaderAged", 1),
+            autoLoot("cutlass_covert", 1),
+        ],
+        map: { display: true, color: 0x44ab00 },
+        terrain: { grass: true, beach: false },
+        img: { sprite: "map-crate-19.img" },
+        sound: { explode: "crate_break_01" },
+    }),
     crate_20: createCrate({
         collision: collider.createAabbExtents(v2.create(0, 0), v2.create(1.7, 1.7)),
         health: 75,
@@ -1019,6 +1147,122 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         img: { sprite: "map-crate-22.img" },
         sound: { explode: "crate_break_01" },
     }),
+    crate_23: createCrate({
+        health: 140,
+        loot: [
+            tierLoot("tier_guns", 3, 3, { preloadGuns: true }),
+            tierLoot("tier_armor", 2, 2),
+            tierLoot("tier_packs", 1, 1),
+        ],
+        map: { display: true, color: 16753920 },
+        terrain: {
+            grass: true,
+            beach: false,
+            minDistanceFromSameType: 32,
+        },
+        img: { sprite: "map-crate-23.img" },
+        sound: { explode: "crate_break_01" },
+    }),
+    crate_23f: createCrate({
+        health: 140,
+        loot: [
+            tierLoot("tier_guns", 3, 3, { preloadGuns: true }),
+            tierLoot("tier_armor", 2, 2),
+            tierLoot("tier_packs", 1, 1),
+        ],
+        map: { display: true, color: 16753920 },
+        terrain: {
+            grass: true,
+            beach: false,
+            minDistanceFromSameType: 32,
+        },
+        img: { sprite: "map-crate-23.img" },
+        sound: { explode: "crate_break_01" },
+        teamId: 4,
+    }),
+    crate_23fx: createCrate({
+        health: 140,
+        loot: [
+            tierLoot("tier_guns", 3, 3, { preloadGuns: true }),
+            tierLoot("tier_armor", 2, 2),
+            tierLoot("tier_packs", 1, 1),
+        ],
+        map: { display: true, color: 16753920 },
+        terrain: {
+            grass: true,
+            beach: false,
+            minDistanceFromSameType: 32,
+        },
+        img: { sprite: "map-crate-23x.img" },
+        sound: { explode: "crate_break_01" },
+        teamId: 4,
+    }),
+    crate_23d: createCrate({
+        health: 140,
+        loot: [
+            autoLoot("ar19", 1),
+            autoLoot("helmet03_lt_aged", 1),
+            autoLoot("outfitOrangeLeaderAged", 1),
+            autoLoot("falchion_woodland", 1),
+        ],
+        map: { display: true, color: 16753920 },
+        terrain: { grass: true, beach: false },
+        img: { sprite: "map-crate-23.img" },
+        sound: { explode: "crate_break_01" },
+    }),
+    crate_24: createCrate({
+        health: 140,
+        loot: [
+            autoLoot("outfitCarbonFiber", 1),
+            tierLoot("tier_guns", 2, 2, { preloadGuns: true }),
+            tierLoot("tier_armor", 2, 2),
+            tierLoot("tier_packs", 2, 2),
+        ],
+        map: { display: true, color: 16753920 },
+        terrain: {
+            grass: true,
+            beach: false,
+        },
+        img: { sprite: "map-crate-24.img" },
+        sound: { explode: "crate_break_01" },
+    }),
+    crate_25: createCrate({
+        health: 100,
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(1.575, 1.575)),
+        loot: [tierLoot("tier_outfit_crate", 3, 6)],
+        map: { color: 0x4d4d1e, scale: 0.875 },
+        terrain: { grass: true, beach: false },
+        img: { sprite: "map-crate-25.img", scale: 0.35 },
+        sound: { explode: "crate_break_01" },
+    }),
+    crate_26: createCrate({
+        health: 140,
+        loot: [
+            tierLoot("tier_melee_crate", 1, 2),
+            tierLoot("tier_outfit_crate", 1, 2),
+        ],
+        map: { display: true, color: 0x0000E1 },
+        terrain: {
+            grass: true,
+            beach: false,
+        },
+        img: { sprite: "map-crate-26.img" },
+        sound: { explode: "crate_break_01" },
+    }),
+    crate_26x: createCrate({
+        health: 140,
+        loot: [
+            tierLoot("tier_melee_crate", 1, 2),
+            tierLoot("tier_outfit_crate", 1, 2),
+        ],
+        map: { display: true, color: 0x0000E1 },
+        terrain: {
+            grass: true,
+            beach: false,
+        },
+        img: { sprite: "map-crate-26x.img" },
+        sound: { explode: "crate_break_01" },
+    }),
     airdrop_crate_01: createAirdrop({
         button: {
             useImg: "map-airdrop-02.img",
@@ -1058,6 +1302,20 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         },
         destroyType: "crate_12",
         explodeParticle: "airdropCrate04",
+    }),
+    airdrop_crate_03mf: createAirdrop({
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(4, 4)),
+        button: {
+            useImg: "map-airdrop-07.img",
+            useParticle: "airdropCrate05",
+            sound: { on: "airdrop_open_01", off: "" },
+        },
+        img: {
+            sprite: "map-airdrop-06.img",
+            residue: "none",
+        },
+        destroyType: "crate_12mf",
+        explodeParticle: "airdropCrate06",
     }),
     airdrop_crate_03po: createAirdrop({
         collision: collider.createAabbExtents(v2.create(0, 0), v2.create(4, 4)),
@@ -1100,6 +1358,20 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         },
         destroyType: "crate_13",
         explodeParticle: "airdropCrate04",
+    }),
+    airdrop_crate_04mf: createAirdrop({
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(4, 4)),
+        button: {
+            useImg: "map-airdrop-07.img",
+            useParticle: "airdropCrate05",
+            sound: { on: "airdrop_open_01", off: "" },
+        },
+        img: {
+            sprite: "map-airdrop-06.img",
+            residue: "none",
+        },
+        destroyType: "crate_13mf",
+        explodeParticle: "airdropCrate06",
     }),
     airdrop_crate_04po: createAirdrop({
         collision: collider.createAabbExtents(v2.create(0, 0), v2.create(4, 4)),
@@ -1481,6 +1753,17 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         map: { display: true, color: 0x374626 },
         terrain: { grass: true, beach: true },
         img: { sprite: "map-crate-mil-05.img" },
+        sound: { explode: "crate_break_01" },
+    }),
+    mil_crate_06: createCrate({
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(2.7, 1.25)),
+        health: 100,
+        loot: [
+            tierLoot("tier_shotguns", 1, 2)
+        ],
+        map: { display: true, color: 0x374626 },
+        terrain: { grass: true, beach: true },
+        img: { sprite: "map-crate-mil-06.img" },
         sound: { explode: "crate_break_01" },
     }),
 };

@@ -178,6 +178,78 @@ function createTomato(overrides: DeepPartial<ObstacleDef>): ObstacleDef {
     };
     return util.mergeDeep(baseDef, overrides);
 }
+function createPumpkinF(overrides: DeepPartial<ObstacleDef>): ObstacleDef {
+    const baseDef: ObstacleDef = {
+        type: "obstacle",
+        category: "potato",
+        scale: { createMin: 0.75, createMax: 0.75, destroy: 0.8 },
+        collision: collider.createCircle(v2.create(0, 0), 1.7),
+        height: 0.5,
+        collidable: true,
+        destructible: true,
+        health: 100,
+        hitParticle: "pumpkinChip",
+        explodeParticle: "pumpkinBreak",
+        reflectBullets: false,
+        swapWeaponOnDestroy: true,
+        regrow: true,
+        regrowTimer: 60,
+        loot: [tierLoot("tier_potato_perks", 1, 1)],
+        map: { display: false, color: 0xf27503, scale: 1 },
+        terrain: { grass: true, beach: true, riverShore: true },
+        img: {
+            sprite: "map-pumpkin-01.img",
+            residue: "map-pumpkin-res-01.img",
+            scale: 0.5,
+            alpha: 1,
+            tint: 0xffffff,
+            zIdx: 10,
+        },
+        sound: {
+            bullet: "organic_hit",
+            punch: "organic_hit",
+            explode: "pumpkin_break_01",
+            enter: "none",
+        },
+    };
+    return util.mergeDeep(baseDef, overrides);
+}
+function createSquash(overrides: DeepPartial<ObstacleDef>): ObstacleDef {
+    const baseDef: ObstacleDef = {
+        type: "obstacle",
+        category: "potato",
+        scale: { createMin: 1, createMax: 1, destroy: 0.8 },
+        collision: collider.createCircle(v2.create(0, 0), 1.1),
+        height: 0.5,
+        collidable: true,
+        destructible: true,
+        health: 100,
+        hitParticle: "squashChip",
+        explodeParticle: "squashBreak",
+        reflectBullets: false,
+        swapWeaponOnDestroy: true,
+        regrow: true,
+        regrowTimer: 60,
+        loot: [tierLoot("tier_potato_perks", 1, 1)],
+        map: { display: false, color: 0x0F8300, scale: 1 },
+        terrain: { grass: true, beach: true, riverShore: true },
+        img: {
+            sprite: "map-squash-03.img",
+            residue: "map-squash-res-02.img",
+            scale: 0.5,
+            alpha: 1,
+            tint: 0xffffff,
+            zIdx: 10,
+        },
+        sound: {
+            bullet: "organic_hit",
+            punch: "organic_hit",
+            explode: "pumpkin_break_01",
+            enter: "none",
+        },
+    };
+    return util.mergeDeep(baseDef, overrides);
+}
 function createEgg(overrides: DeepPartial<ObstacleDef>): ObstacleDef {
     const baseDef: ObstacleDef = {
         type: "obstacle",
@@ -722,6 +794,34 @@ export const MapObstacleDefs: Record<string, ObstacleDef> = {
         },
         teamId: 1,
     }),
+    squash_01f: createSquash({
+        terrain: { grass: true, beach: true, riverShore: false },
+        teamId: 3,
+    }),
+    squash_02f: createSquash({
+        terrain: { grass: true, beach: true, riverShore: false },
+        img: { sprite: "map-squash-03fa.img" },
+        teamId: 3,
+    }),
+    squash_03f: createSquash({
+        terrain: { grass: true, beach: true, riverShore: false },
+        img: { sprite: "map-squash-03fb.img", },
+        teamId: 3,
+    }),
+    pumpkin_01f: createPumpkinF({
+        terrain: { grass: true, beach: true, riverShore: false },
+        teamId: 4,
+    }),
+    pumpkin_02f: createPumpkinF({
+        terrain: { grass: true, beach: true, riverShore: false },
+        img: { sprite: "map-pumpkin-01fa.img" },
+        teamId: 4,
+    }),
+    pumpkin_03f: createPumpkinF({
+        terrain: { grass: true, beach: true, riverShore: false },
+        img: { sprite: "map-pumpkin-01fb.img", },
+        teamId: 4,
+    }),
     egg_01: createEgg({
         img: { sprite: "map-egg-01.img" },
         hitParticle: "pinkChip",
@@ -874,6 +974,34 @@ export const MapObstacleDefs: Record<string, ObstacleDef> = {
         map: { display: false, color: 0x575757, scale: 1 },
         img: {
             sprite: "map-statue-top-02.img",
+            residue: "",
+            scale: 0.5,
+            zIdx: 60,
+        },
+    }),
+    statue_top_03: createStone({
+        health: 500,
+        height: 10,
+        collision: collider.createCircle(v2.create(0, 0), 2.45),
+        scale: { createMin: 1, createMax: 1, destroy: 0.8 },
+        destructible: true,
+        map: { display: false, color: 0x575757, scale: 1 },
+        img: {
+            sprite: "map-statue-top-03.img",
+            residue: "",
+            scale: 0.5,
+            zIdx: 60,
+        },
+    }),
+    statue_top_04: createStone({
+        health: 500,
+        height: 10,
+        collision: collider.createCircle(v2.create(0, 0), 2.45),
+        scale: { createMin: 1, createMax: 1, destroy: 0.8 },
+        destructible: true,
+        map: { display: false, color: 0x575757, scale: 1 },
+        img: {
+            sprite: "map-statue-top-04.img",
             residue: "",
             scale: 0.5,
             zIdx: 60,

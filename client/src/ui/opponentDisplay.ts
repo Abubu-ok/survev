@@ -301,6 +301,9 @@ export class LoadoutDisplay {
             scale: 1,
             role: "",
             perks: [],
+            isCarrying: false,
+            carriedById: 0,
+            carrySlot: 0,
             pos: v2.create(50, 50),
             dir: v2.create(0, -1),
         };

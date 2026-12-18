@@ -40,6 +40,9 @@ class GameServer {
 
     getUrlsForGame(game: GameProcess) {
         const protocol = this.region.https ? "wss" : "ws";
+        if (Config.gameServer.routeGamesByPath) {
+            return [`${protocol}://${this.region.address}/play/${game.port}`];
+        }
         const mainPortUrl = new URL(`${protocol}://${this.region.address}/play`);
 
         const gamePortUrl = new URL(mainPortUrl.toString());

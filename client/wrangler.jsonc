@@ -1,0 +1,7 @@
+{
+  // Cloudflare Workers: the client is served as plain files, there is no Worker code.
+  "$schema": "https://developers.cloudflare.com/schemas/wrangler/config-schema.json",
+  "name": "survev4teams",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}

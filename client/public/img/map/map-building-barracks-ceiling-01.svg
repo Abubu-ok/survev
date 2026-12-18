@@ -1,0 +1,508 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="960"
+   height="768"
+   viewBox="0 0 254 203.2"
+   version="1.1"
+   id="svg111"
+   sodipodi:docname="map-building-barracks-ceiling-01.svg"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <metadata
+     id="metadata115">
+    <rdf:RDF>
+      <cc:Work
+         rdf:about="">
+        <dc:format>image/svg+xml</dc:format>
+        <dc:type
+           rdf:resource="http://purl.org/dc/dcmitype/StillImage" />
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+  <sodipodi:namedview
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1"
+     objecttolerance="10"
+     gridtolerance="10"
+     guidetolerance="10"
+     inkscape:pageopacity="0"
+     inkscape:pageshadow="2"
+     inkscape:window-width="1920"
+     inkscape:window-height="991"
+     id="namedview113"
+     showgrid="true"
+     fit-margin-top="0"
+     fit-margin-left="0"
+     fit-margin-right="0"
+     fit-margin-bottom="0"
+     inkscape:zoom="0.77257964"
+     inkscape:cx="411.60805"
+     inkscape:cy="431.67071"
+     inkscape:window-x="-9"
+     inkscape:window-y="-9"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg111"
+     inkscape:snap-nodes="true"
+     inkscape:showpageshadow="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050">
+    <inkscape:grid
+       type="xygrid"
+       id="grid925"
+       empspacing="8"
+       spacingy="1.0583333"
+       spacingx="1.0583333"
+       originx="0"
+       originy="0"
+       units="px"
+       enabled="false" />
+  </sodipodi:namedview>
+  <defs
+     id="defs93">
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#d"
+       id="pattern11"
+       patternTransform="translate(82.55,263.539)"
+       x="0"
+       y="0"
+       preserveAspectRatio="none" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#d"
+       id="pattern10"
+       patternTransform="translate(82.55,263.539)"
+       x="0"
+       y="0"
+       preserveAspectRatio="none" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#d"
+       id="pattern9"
+       patternTransform="matrix(0.26458,0,0,0.26458,82.55,263.539)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#d"
+       id="pattern8"
+       patternTransform="matrix(0.26458,0,0,0.26458,82.55,263.539)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern3"
+       id="pattern4"
+       patternTransform="matrix(0.14552079,0,0,0.14552079,258.23334,-88.900026)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1892"
+       id="pattern3"
+       patternTransform="matrix(-0.14552079,0,0,-0.14552079,-4.23334,292.10002)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1"
+       id="pattern2"
+       patternTransform="matrix(0.14552079,0,0,0.14552079,258.23334,-88.900024)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1892"
+       id="pattern1"
+       patternTransform="matrix(0.14552079,0,0,0.14552079,258.23334,-88.900024)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1693"
+       id="pattern1902"
+       patternTransform="matrix(0.26458333,0,0,0.26458333,253.99999,-93.133354)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1886"
+       id="pattern1892"
+       patternTransform="matrix(0.14552079,0,0,0.14552079,258.23334,-88.900024)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1882"
+       id="pattern1886"
+       patternTransform="matrix(0.54999984,0,0,0.54999984,976.00003,-336.00009)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1848"
+       id="pattern1882"
+       patternTransform="matrix(0.14552079,0,0,0.14552079,258.23334,-88.900024)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1842"
+       id="pattern1848"
+       patternTransform="matrix(0.03500216,0,0,0.03500216,68.324238,-23.521467)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1834"
+       id="pattern1842"
+       patternTransform="matrix(0.03500216,0,0,0.03500216,68.324237,-23.521467)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1788"
+       id="pattern1834"
+       patternTransform="matrix(0.13229163,0,0,0.13229163,258.23334,-88.900033)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1792"
+       id="pattern1798"
+       patternTransform="matrix(0.13229163,0,0,0.13229163,258.23334,-88.900024)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1747"
+       id="pattern1792"
+       patternTransform="matrix(0.13229163,0,0,0.13229163,258.23334,-88.900023)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1782"
+       id="pattern1788"
+       patternTransform="matrix(0.13229163,0,0,0.13229163,258.23334,-88.900032)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1757"
+       id="pattern1782"
+       patternTransform="matrix(0.13229163,0,0,0.13229163,258.23334,-88.900031)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1772"
+       id="pattern1778"
+       patternTransform="matrix(0.13229163,0,0,0.13229163,258.23334,-88.900032)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1752"
+       id="pattern1772"
+       patternTransform="matrix(0.13229163,0,0,0.13229163,258.23334,-88.900031)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1745"
+       id="pattern1757"
+       patternTransform="matrix(0.49999986,0,0,0.49999986,976.00003,-336.00012)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1745"
+       id="pattern1752"
+       patternTransform="matrix(0.49999986,0,0,0.49999986,976.00003,-336.00012)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1735"
+       id="pattern1747"
+       patternTransform="matrix(0.49999986,0,0,0.49999986,976.00003,-336.00009)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1735"
+       id="pattern1745"
+       patternTransform="matrix(0.13229163,0,0,0.13229163,571.5,71.966634)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1723"
+       id="pattern1735"
+       patternTransform="matrix(0.13229163,0,0,0.13229163,258.23334,-88.900024)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1710"
+       id="pattern1723"
+       patternTransform="matrix(0.13229163,0,0,0.13229163,258.23334,-88.900029)" />
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#pattern1693"
+       id="pattern1710"
+       patternTransform="matrix(0.13229163,0,0,0.13229163,258.23334,-88.900024)" />
+    <pattern
+       patternUnits="userSpaceOnUse"
+       width="320.00019"
+       height="320.00011"
+       patternTransform="matrix(0.26458333,0,0,0.26458333,258.23334,-88.900024)"
+       id="pattern1693"
+       inkscape:label="pattern1693">
+      <rect
+         id="rect1819"
+         y="5.6843419e-014"
+         x="0"
+         height="320.00009"
+         width="320.00009"
+         style="fill:none;stroke:none;stroke-width:3.77952766" />
+      <rect
+         id="rect1673"
+         y="5.7671015e-005"
+         x="0"
+         height="320.00006"
+         width="320.00003"
+         style="fill:none;stroke:none;stroke-width:3.77952766" />
+      <rect
+         y="0.00011534203"
+         x="0"
+         height="319.99997"
+         width="320"
+         id="rect1675"
+         style="fill:#4a9038;fill-opacity:1;stroke:none;stroke-width:37.79527283;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-dasharray:none;stroke-opacity:1;paint-order:normal" />
+      <rect
+         y="0.00011534203"
+         x="80.000076"
+         height="319.99997"
+         width="3.9999998"
+         id="rect1677"
+         style="fill:#000000;fill-opacity:0.35353537;stroke:none;stroke-width:12.31583309;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-dasharray:none;stroke-opacity:1;paint-order:normal" />
+      <rect
+         y="0.00011534203"
+         x="0"
+         height="319.99997"
+         width="3.9999998"
+         id="rect1679"
+         style="fill:#000000;fill-opacity:0.35353537;stroke:none;stroke-width:12.31583214;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-dasharray:none;stroke-opacity:1;paint-order:normal" />
+      <rect
+         transform="rotate(90)"
+         y="-80.000076"
+         x="0.00011534203"
+         height="75.999969"
+         width="3.9999998"
+         id="rect1681"
+         style="fill:#000000;fill-opacity:0.35353537;stroke:none;stroke-width:6.00199366;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-dasharray:none;stroke-opacity:1;paint-order:normal" />
+      <rect
+         transform="rotate(90)"
+         y="-160.00005"
+         x="240.00009"
+         height="75.999969"
+         width="3.9999998"
+         id="rect1683"
+         style="fill:#000000;fill-opacity:0.35353537;stroke:none;stroke-width:6.00199366;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-dasharray:none;stroke-opacity:1;paint-order:normal" />
+      <rect
+         y="2.8835508e-005"
+         x="160.00005"
+         height="320.00003"
+         width="3.9999998"
+         id="rect1685"
+         style="fill:#000000;fill-opacity:0.35353537;stroke:none;stroke-width:12.31583405;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-dasharray:none;stroke-opacity:1;paint-order:normal" />
+      <rect
+         y="2.8835508e-005"
+         x="240"
+         height="320.00003"
+         width="3.9999998"
+         id="rect1687"
+         style="fill:#000000;fill-opacity:0.35353537;stroke:none;stroke-width:12.31583405;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-dasharray:none;stroke-opacity:1;paint-order:normal" />
+      <rect
+         transform="rotate(90)"
+         y="-240"
+         x="80.000046"
+         height="75.999969"
+         width="3.9999998"
+         id="rect1689"
+         style="fill:#000000;fill-opacity:0.35353537;stroke:none;stroke-width:6.00199366;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-dasharray:none;stroke-opacity:1;paint-order:normal" />
+      <rect
+         transform="rotate(90)"
+         y="-320.00018"
+         x="160.00006"
+         height="75.999969"
+         width="3.9999998"
+         id="rect1691"
+         style="fill:#000000;fill-opacity:0.35353537;stroke:none;stroke-width:6.00199366;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-dasharray:none;stroke-opacity:1;paint-order:normal" />
+    </pattern>
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath1774">
+      <path
+         style="fill:url(#pattern1778);fill-opacity:1;stroke-width:59.72700119"
+         d="M 960,0 672,384 960,768 Z"
+         id="path1776"
+         inkscape:connector-curvature="0" />
+    </clipPath>
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath1794">
+      <path
+         style="fill:url(#pattern1798);fill-opacity:1;stroke-width:59.72700119"
+         d="M 0,0 V 768 L 288,384 Z"
+         id="path1796"
+         inkscape:connector-curvature="0" />
+    </clipPath>
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath1">
+      <path
+         inkscape:connector-curvature="0"
+         id="path2"
+         d="M 177.8,102.10746 254,2.56e-6 H 3.2e-6 L 76.200003,101.6 Z M 123.3873,51.858339 C 0,0 0,0 123.3873,51.858339 Z"
+         style="fill:url(#pattern2);fill-opacity:1;stroke-width:15.8028"
+         sodipodi:nodetypes="ccccccc" />
+    </clipPath>
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath3">
+      <path
+         inkscape:connector-curvature="0"
+         id="path3"
+         d="M 177.8,102.10746 254,0 H 0 l 76.2,101.6 z"
+         style="fill:url(#pattern4);fill-opacity:1;stroke-width:15.8028"
+         sodipodi:nodetypes="ccccc" />
+    </clipPath>
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#d"
+       id="pattern1-2"
+       patternTransform="matrix(0.26499973,0,0,0.26457973,-328.49777,243.29218)"
+       x="0"
+       y="0"
+       preserveAspectRatio="none" />
+    <pattern
+       patternUnits="userSpaceOnUse"
+       width="74"
+       height="121.948"
+       patternTransform="matrix(.26458 0 0 .26458 82.55 263.539)"
+       id="d"
+       inkscape:label="d">
+      <g
+         clip-path="url(#a)"
+         transform="matrix(3.77953 0 0 3.77953 -224 -996.052)"
+         fill="#2c292c"
+         stroke="#050505"
+         stroke-opacity=".278"
+         id="g32">
+        <path
+           d="M59.267 262.996h20.108v32.808H59.267z"
+           id="path20" />
+        <path
+           clip-path="url(#b)"
+           stroke-width="1.588"
+           d="M59.267 262.467H69.85V279.4H59.267z"
+           id="path22" />
+        <path
+           clip-path="url(#b)"
+           transform="translate(0 16.126)"
+           stroke-width="1.588"
+           d="M59.267 262.467H69.85V279.4H59.267z"
+           id="path24" />
+        <path
+           transform="translate(9.79 8.467)"
+           clip-path="url(#b)"
+           stroke-width="1.588"
+           d="M59.267 262.467H69.85V279.4H59.267z"
+           id="path26" />
+        <path
+           clip-path="url(#b)"
+           transform="translate(9.79 -7.673)"
+           stroke-width="1.588"
+           d="M59.267 262.467H69.85V279.4H59.267z"
+           id="path28" />
+        <path
+           clip-path="url(#b)"
+           transform="translate(9.79 24.606)"
+           stroke-width="1.588"
+           d="M59.267 262.467H69.85V279.4H59.267z"
+           id="path30" />
+      </g>
+    </pattern>
+    <clipPath
+       id="a">
+      <path
+         fill="#797e7e"
+         stroke-width="1.014"
+         d="m 59.267,263.539 h 19.579 v 32.265 H 59.267 Z"
+         id="path17" />
+    </clipPath>
+    <clipPath
+       id="b">
+      <path
+         fill="#353737"
+         stroke-width="4.626"
+         d="M 59.267,262.467 H 69.85 V 279.4 H 59.267 Z"
+         id="path14" />
+    </clipPath>
+    <clipPath
+       id="clipPath1-4">
+      <path
+         fill="#353737"
+         stroke-width="4.626"
+         d="M 59.267,262.467 H 69.85 V 279.4 H 59.267 Z"
+         id="path1" />
+    </clipPath>
+    <clipPath
+       id="clipPath2">
+      <path
+         fill="#353737"
+         stroke-width="4.626"
+         d="M 59.267,262.467 H 69.85 V 279.4 H 59.267 Z"
+         id="path2-5" />
+    </clipPath>
+    <clipPath
+       id="clipPath3-5">
+      <path
+         fill="#353737"
+         stroke-width="4.626"
+         d="M 59.267,262.467 H 69.85 V 279.4 H 59.267 Z"
+         id="path3-1" />
+    </clipPath>
+    <clipPath
+       id="clipPath4">
+      <path
+         fill="#353737"
+         stroke-width="4.626"
+         d="M 59.267,262.467 H 69.85 V 279.4 H 59.267 Z"
+         id="path4" />
+    </clipPath>
+  </defs>
+  <path
+     sodipodi:nodetypes="ccccc"
+     style="fill:url(#pattern9);fill-opacity:1;stroke:#000000;stroke-width:2.11667;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
+     d="M 177.8,102.10746 254,2.56e-6 H 3.2e-6 L 76.200002,101.6 Z"
+     id="path1884"
+     inkscape:connector-curvature="0"
+     clip-path="url(#clipPath1)" />
+  <path
+     id="path1790"
+     transform="scale(0.26458333)"
+     d="M 0,0 V 768 L 288,384 Z"
+     style="fill:url(#pattern11);fill-opacity:1;stroke:#000000;stroke-width:8;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
+     clip-path="url(#clipPath1794)"
+     inkscape:connector-curvature="0" />
+  <path
+     id="path1770"
+     transform="scale(0.26458333)"
+     d="M 960,0 672,384 960,768 Z"
+     style="fill:url(#pattern10);fill-opacity:1;stroke:#000000;stroke-width:8;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
+     clip-path="url(#clipPath1774)"
+     inkscape:connector-curvature="0" />
+  <path
+     d="M 3.8000003e-6,3.2e-6 76.200004,101.59999 3.8000003e-6,203.2 Z M 177.8,101.59999 254,3.2e-6 V 203.2 Z"
+     id="path103"
+     inkscape:connector-curvature="0"
+     style="fill-opacity:0.13699999;stroke-width:0.75"
+     sodipodi:nodetypes="cccccccc" />
+  <rect
+     style="fill:url(#pattern1902);stroke:none"
+     width="84.666718"
+     height="84.666695"
+     x="253.99998"
+     y="-93.133354"
+     id="rect1706" />
+  <path
+     sodipodi:nodetypes="ccccc"
+     d="M 313.26666,160.86667 V 364.06666 H 567.26665 V 160.86667 Z"
+     id="path1743"
+     inkscape:connector-curvature="0"
+     style="fill:url(#pattern1745);fill-opacity:1;stroke-width:15.80276871" />
+  <path
+     clip-path="url(#clipPath3)"
+     inkscape:connector-curvature="0"
+     id="path1894"
+     d="M 177.8,102.10746 254,2.56e-6 H 3.2e-6 L 76.200002,101.6 Z"
+     style="fill:url(#pattern8);fill-opacity:1;stroke:#000000;stroke-width:2.11667;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
+     sodipodi:nodetypes="ccccc"
+     transform="rotate(180,127,101.6)" />
+  <path
+     d="M 76.200009,101.6 H 177.8 l 76.19999,101.6 H 1.4e-5 Z"
+     id="path105"
+     inkscape:connector-curvature="0"
+     style="fill-opacity:0.3137255;stroke-width:0.75;fill:#000000"
+     sodipodi:nodetypes="ccccc" />
+  <path
+     d="m -360.68541,-20.498867 -1.2174,254.099567 h 347.102872 l 1.2174,-254.099567 z"
+     fill="url(#d)"
+     id="path45"
+     style="fill:url(#pattern1-2);stroke-width:0.759877"
+     sodipodi:nodetypes="ccccc" />
+</svg>

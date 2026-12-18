@@ -92,7 +92,8 @@ function createSprite() {
 const desktopZoomRads = Object.values(GameConfig.scopeZoomRadius.desktop);
 const mobileZoomRads = Object.values(GameConfig.scopeZoomRadius.mobile);
 
-class Gun {
+/** the sprites of a gun held in one hand (also used by the end-of-match replay) */
+export class Gun {
     gunBarrel = createSprite();
     gunMag = createSprite();
 
@@ -307,6 +308,9 @@ export class Player implements AbstractObject {
         m_actionItem: string;
         m_scale: number;
         m_role: string;
+        m_isCarrying: boolean;
+        m_carriedById: number;
+        m_carrySlot: number;
         m_perks: Array<{
             type: string;
             droppable: boolean;
@@ -341,6 +345,11 @@ export class Player implements AbstractObject {
     m_visualDirOld = v2.create(0, 0);
     posInterpTicker = 0;
     dirInterpolationTicker = 0;
+    /** how far along from m_visualPosOld to m_pos (and the same for the direction) it's drawn, 0 to 1 */
+    posInterpT = 1;
+    dirInterpT = 1;
+    // paramedic currently carrying this (downed) player, resolved each frame
+    m_carrier: Player | null = null;
     layer = 0;
     isLoadoutAvatar = false;
     playActionStartSfx = true;
@@ -461,6 +470,9 @@ export class Player implements AbstractObject {
             m_actionItem: "",
             m_scale: 1,
             m_role: "",
+            m_isCarrying: false,
+            m_carriedById: 0,
+            m_carrySlot: 0,
             m_perks: [],
         };
 
@@ -505,13 +517,16 @@ export class Player implements AbstractObject {
         isNew: boolean,
         _ctx: Ctx,
     ) {
-        if (!v2.eq(data.pos, this.m_visualPosOld)) {
-            this.m_visualPosOld = v2.copy(isNew ? data.pos : this.m_pos);
+        // glide on from wherever it's drawn right now (it may not have got all the way to the last position yet)
+        if (isNew || !v2.eq(data.pos, this.m_netData.m_pos)) {
+            this.m_visualPosOld = isNew ? v2.copy(data.pos) : v2.lerp(this.posInterpT, this.m_visualPosOld, this.m_pos);
             this.posInterpTicker = 0;
+            this.posInterpT = 0;
         }
-        if (!v2.eq(data.dir, this.m_visualDirOld)) {
-            this.m_visualDirOld = v2.copy(isNew ? data.dir : this.m_dir);
+        if (isNew || !v2.eq(data.dir, this.m_netData.m_dir)) {
+            this.m_visualDirOld = isNew ? v2.copy(data.dir) : v2.lerp(this.dirInterpT, this.m_visualDirOld, this.m_dir);
             this.dirInterpolationTicker = 0;
+            this.dirInterpT = 0;
         }
 
         this.m_netData.m_pos = v2.copy(data.pos);
@@ -522,7 +537,9 @@ export class Player implements AbstractObject {
             this.m_netData.m_backpack = data.backpack;
             this.m_netData.m_helmet = data.helmet;
             this.m_netData.m_chest = data.chest;
-            this.m_netData.m_activeWeapon = data.activeWeapon;
+            // A paramedic carrying a teammate has both hands busy, so draw
+            // them empty-handed whatever weapon is equipped.
+            this.m_netData.m_activeWeapon = data.isCarrying ? "fists" : data.activeWeapon;
             this.m_netData.m_layer = data.layer;
             this.m_netData.m_dead = data.dead;
             this.m_netData.m_downed = data.downed;
@@ -544,6 +561,9 @@ export class Player implements AbstractObject {
             this.m_netData.m_actionItem = data.actionItem;
             this.m_netData.m_scale = data.scale;
             this.m_netData.m_role = data.role;
+            this.m_netData.m_isCarrying = data.isCarrying;
+            this.m_netData.m_carriedById = data.carriedById;
+            this.m_netData.m_carrySlot = data.carrySlot;
 
             if (!!isNew || !perksEqual(this.m_netData.m_perks, data.perks)) {
                 this.perksDirty = true;
@@ -799,8 +819,8 @@ export class Player implements AbstractObject {
         // interpolation
         if (camera.m_interpEnabled) {
             this.posInterpTicker += dt;
-            const posT = math.clamp(this.posInterpTicker / camera.m_interpInterval, 0, 1);
-            this.m_visualPos = v2.lerp(posT, this.m_visualPosOld, this.m_pos);
+            this.posInterpT = math.clamp(this.posInterpTicker / camera.m_interpInterval, 0, 1);
+            this.m_visualPos = v2.lerp(this.posInterpT, this.m_visualPosOld, this.m_pos);
             if (
                 !camera.m_localRotationEnabled
                 || !isActivePlayer
@@ -808,17 +828,27 @@ export class Player implements AbstractObject {
                 || displayingStats
             ) {
                 this.dirInterpolationTicker += dt;
-                const dirT = math.clamp(
+                this.dirInterpT = math.clamp(
                     this.dirInterpolationTicker / camera.m_interpInterval,
                     0,
                     1,
                 );
-                this.m_visualDir = v2.lerp(dirT, this.m_visualDirOld, this.m_dir);
+                this.m_visualDir = v2.lerp(this.dirInterpT, this.m_visualDirOld, this.m_dir);
+            } else {
+                this.dirInterpT = 1;
             }
         } else {
+            this.posInterpT = 1;
+            this.dirInterpT = 1;
             this.m_visualPos = v2.copy(this.m_pos);
             this.m_visualDir = v2.copy(this.m_dir);
         }
+
+        const carrier = this.m_netData.m_carriedById
+            ? playerBarn.getPlayerById(this.m_netData.m_carriedById)
+            : null;
+        this.m_carrier = carrier && !carrier.m_netData.m_dead ? carrier : null;
+        this.followCarrier();
 
         // Ease radius transitions
         if (!math.eqAbs(this.m_rad, this.m_bodyRad)) {
@@ -1325,7 +1355,31 @@ export class Player implements AbstractObject {
         this.isNew = false;
     }
 
+    /**
+     * A carried player is drawn on top of their paramedic, slightly forward
+     * and turned across their body, so it reads as being held. The server
+     * keeps the real position on the carrier; this only smooths visuals.
+     */
+    followCarrier() {
+        const carrier = this.m_carrier;
+        if (!carrier) return;
+        // bodyContainer.rotation already accounts for local mouse rotation
+        const rot = carrier.bodyContainer.rotation;
+        const fwd = v2.create(Math.cos(rot), -Math.sin(rot));
+        // a paramedic can hold two patients: first on the right arm, second on the left
+        const side = this.m_netData.m_carrySlot == 1 ? 1 : -1;
+        const offset = v2.add(
+            v2.mul(fwd, carrier.m_rad * 0.4),
+            v2.mul(v2.perp(fwd), side * carrier.m_rad * 0.3),
+        );
+        this.m_visualPos = v2.add(carrier.m_visualPos, offset);
+        this.m_visualDir = v2.rotate(fwd, side);
+        this.bodyContainer.rotation = rot - side;
+    }
+
     render(camera: Camera, debug: DebugRendererOpts) {
+        // Carriers may update after us in the same frame, so resync here
+        this.followCarrier();
         const screenPos = camera.m_pointToScreen(this.m_visualPos);
         const screenScale = camera.m_pixels(1);
         this.container.position.set(screenPos.x, screenPos.y);
@@ -1456,6 +1510,19 @@ export class Player implements AbstractObject {
         this.renderLayer = renderLayer;
         this.renderZOrd = renderZOrd;
         this.renderZIdx = renderZIdx;
+
+        // Draw a carried player directly above their carrier
+        const carrier = this.m_carrier;
+        if (carrier) {
+            this.renderLayer = carrier.renderLayer;
+            this.renderZOrd = carrier.renderZOrd;
+            this.renderZIdx = carrier.__id
+                + 262144
+                + (carrier.__id == activePlayer.__id ? 65536 : 0)
+                + (carrier.m_rad > 1 ? 131072 : 0)
+                + 0.5
+                + this.m_netData.m_carrySlot * 0.25;
+        }
     }
 
     updateVisuals(playerBarn: PlayerBarn, map: Map) {
@@ -1490,13 +1557,21 @@ export class Player implements AbstractObject {
             this.updateFrozenImage = false;
         }
 
-        if (map.factionMode && !outfitDef.ghillie) {
+        // 25v25v25v25 maps also set factionMode, so both modes share this branch
+        if ((map.factionMode || map.multiFactionMode) && !outfitDef.ghillie) {
             const playerInfo = playerBarn.getPlayerInfo(this.__id);
             const teamId = playerInfo.teamId;
 
+            // red, blue, green, orange. Potato patches are coloured in the art
+            // itself; the normal ones are grey and tinted with the team colour.
             const teamSprites = map.potatoMode
-                ? ["player-patch-01po.img", "player-patch-02po.img"]
-                : ["player-patch-01.img", "player-patch-02.img"];
+                ? [
+                    "player-patch-01po.img",
+                    "player-patch-02po.img",
+                    "player-patch-03po.img",
+                    "player-patch-04po.img",
+                ]
+                : ["player-patch-01.img", "player-patch-02.img", "player-patch-03.img", "player-patch-04.img"];
 
             const teamIdx = (teamId - 1) % teamSprites.length;
             const sprite = teamSprites[teamIdx];
@@ -1603,10 +1678,30 @@ export class Player implements AbstractObject {
                 this.helmetSprite.scale.set(0.15, 0.15);
             }
             let helmetTint = helmetSkin.baseTint;
-            if (map.factionMode) {
+            if (map.factionMode && !map.multiFactionMode) {
                 helmetTint = playerBarn.getPlayerInfo(this.__id).teamId == GameConfig.FactionTeam.Red
                     ? helmetSkin.baseTintRed
                     : helmetSkin.baseTintBlue;
+            } else if (map.multiFactionMode) {
+                const teamId = playerBarn.getPlayerInfo(this.__id).teamId;
+
+                switch (teamId) {
+                    case GameConfig.FactionTeam.Red:
+                        helmetTint = helmetSkin.baseTintRed;
+                        break;
+                    case GameConfig.FactionTeam.Blue:
+                        helmetTint = helmetSkin.baseTintBlue;
+                        break;
+                    case GameConfig.FactionTeam.Green:
+                        helmetTint = helmetSkin.baseTintGreen;
+                        break;
+                    case GameConfig.FactionTeam.Orange:
+                        helmetTint = helmetSkin.baseTintOrange;
+                        break;
+                    default:
+                        helmetTint = helmetSkin.baseTintRed;
+                        break;
+                }
             }
             this.helmetSprite.tint = helmetTint;
             this.helmetSprite.visible = true;
@@ -2650,6 +2745,32 @@ export class PlayerBarn {
 
     playerStatus: Record<number, ClientPlayerStatus> = {};
     anonPlayerNames = false;
+
+    /** players we've seen die this match (from kill messages), for "team eliminated" killfeed lines */
+    killedIds = new Set<number>();
+    eliminatedTeams = new Set<number>();
+    eliminatedGroups = new Set<number>();
+
+    /**
+     * Record a death and report the team and/or group (squad) it just wiped out, if any.
+     * Each team / group is only ever reported once.
+     */
+    recordKill(playerId: number): { teamId?: number; groupId?: number } {
+        this.killedIds.add(playerId);
+        const info = this.playerInfo[playerId];
+        if (!info) return {};
+        const allDead = (ids: number[] | undefined) => !!ids?.length && ids.every((id) => this.killedIds.has(id));
+        const res: { teamId?: number; groupId?: number } = {};
+        if (!this.eliminatedTeams.has(info.teamId) && allDead(this.teamInfo[info.teamId]?.playerIds)) {
+            this.eliminatedTeams.add(info.teamId);
+            res.teamId = info.teamId;
+        }
+        if (!this.eliminatedGroups.has(info.groupId) && allDead(this.groupInfo[info.groupId]?.playerIds)) {
+            this.eliminatedGroups.add(info.groupId);
+            res.groupId = info.groupId;
+        }
+        return res;
+    }
 
     m_update(
         dt: number,

@@ -20,7 +20,7 @@ export const Constants = {
     PlayerMaxScale: 2,
     MapObjectMinScale: 0.125,
     MapObjectMaxScale: 2.5,
-    MaxPerks: 8,
+    MaxPerks: 16,
     MaxMapIndicators: 16,
 };
 
@@ -290,11 +290,14 @@ export enum MsgType {
     /* used for anti-cheat */
     Loadout,
     RoleAnnouncement,
+    FactionAnnouncement,
     /* used for anti-cheat */
     Stats,
     UpdatePass,
     AliveCounts,
     PerkModeRoleSelect,
+    /* end-of-match stats board and best-moment replay */
+    MatchSummary,
 }
 
 export enum PickupMsgType {
@@ -316,12 +319,25 @@ export { AliveCountsMsg } from "./aliveCountsMsg.ts";
 export { DropItemMsg } from "./dropItemMsg.ts";
 export { EditMsg } from "./editMsg.ts";
 export { EmoteMsg } from "./emoteMsg.ts";
+export { FactionAnnouncementMsg } from "./factionAnnouncementMsg.ts";
 export { GameOverMsg } from "./gameOverMsg.ts";
 export { InputMsg } from "./inputMsg.ts";
 export { JoinedMsg } from "./joinedMsg.ts";
 export { JoinMsg } from "./joinMsg.ts";
 export { KillMsg } from "./killMsg.ts";
 export { MapMsg } from "./mapMsg.ts";
+export { GAS_EVERY, HighlightKind, MatchSummaryMsg } from "./matchSummaryMsg.ts";
+export type {
+    Highlight,
+    HighlightBuilding,
+    HighlightBullet,
+    HighlightEntry,
+    HighlightEvent,
+    HighlightExplosion,
+    HighlightObstacle,
+    HighlightProp,
+    SummaryPlayer,
+} from "./matchSummaryMsg.ts";
 export { PerkModeRoleSelectMsg } from "./perkModeRoleSelectMsg.ts";
 export { PickupMsg } from "./pickupMsg.ts";
 export { PlayerStatsMsg } from "./playerStatsMsg.ts";

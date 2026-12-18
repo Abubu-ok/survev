@@ -150,6 +150,7 @@ const mapDef: PartialMapDef = {
             { name: "vss", count: 1, weight: 1 },
             { name: "svd", count: 1, weight: 1 },
             { name: "l86", count: 1, weight: 1 },
+            { name: "saiga", count: 1, weight: 0.5 },
         ],
         tier_throwables: [
             { name: "frag", count: 2, weight: 1 },
@@ -302,7 +303,12 @@ const mapDef: PartialMapDef = {
                 tree_02: 3,
             },
         ],
-        randomSpawns: [],
+        randomSpawns: [
+            {
+                spawns: ["pillbox_complex_01sv", "pillbox_complex_02sv"],
+                choose: 1,
+            },
+        ],
         spawnReplacements: [
             {
                 tree_01: "tree_01sv",

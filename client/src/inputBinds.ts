@@ -23,6 +23,9 @@ function mouseWheel(wheel: MouseWheel) {
     return new InputValue(InputType.MouseWheel, wheel);
 }
 
+/** bumped when keys are added, so saved binds pick up the new defaults */
+const BINDS_VERSION = 3;
+
 const BindDefs = {
     [GameInput.MoveLeft]: def("Move Left", inputKey(Key.A)),
     [GameInput.MoveRight]: def("Move Right", inputKey(Key.D)),
@@ -58,6 +61,8 @@ const BindDefs = {
     [GameInput.Fullscreen]: def("Full Screen", inputKey(Key.L)),
     [GameInput.HideUI]: def("Hide UI", null),
     [GameInput.TeamPingSingle]: def("Team Ping Menu", null),
+    // (H: free by default. G was surviv's hidden "open the big map" key whenever G isn't bound, so it clashed)
+    [GameInput.Carry]: def("Carry (Paramedic)", inputKey(Key.H)),
 };
 
 export class InputBinds {
@@ -75,7 +80,7 @@ export class InputBinds {
     toArray() {
         const buf = new ArrayBuffer(this.binds.length * 2 + 1);
         const stream = new BitStream(buf);
-        stream.writeUint8(1);
+        stream.writeUint8(BINDS_VERSION);
         for (let i = 0; i < this.binds.length; i++) {
             const bind = this.binds[i];
             const type = bind ? bind.type : 0;
@@ -120,7 +125,7 @@ export class InputBinds {
                 this.setBind(bind, type != 0 ? new InputValue(type, code) : null);
             }
         }
-        if (version < 1) {
+        if (version < BINDS_VERSION) {
             this.upgradeBinds(version);
             this.saveBinds();
         }
@@ -152,8 +157,18 @@ export class InputBinds {
         }
     }
 
-    upgradeBinds(_version: number) {
+    upgradeBinds(version: number) {
         const newBinds: GameInput[] = [];
+        // version 2 added the paramedic's Carry key
+        if (version < 2) newBinds.push(GameInput.Carry);
+        // version 3 moved Carry from G to H: move it along unless the player picked their own key for it
+        if (version < 3) {
+            const cur = this.binds[GameInput.Carry];
+            if (!cur || cur.equals(inputKey(Key.G))) {
+                this.setBind(GameInput.Carry, null);
+                newBinds.push(GameInput.Carry);
+            }
+        }
 
         // Set default inputs for the new binds, as long as those
         // defaults haven't already been used.
@@ -161,9 +176,11 @@ export class InputBinds {
         for (let i = 0; i < newBinds.length; i++) {
             const bind = newBinds[i];
             const input = BindDefs[bind as keyof typeof BindDefs].defaultValue;
-            const alreadyBound = false;
+            if (!input) continue;
+            let alreadyBound = false;
             for (let j = 0; j < this.binds.length; j++) {
-                if (this.binds[j]?.equals(input!)) {
+                if (this.binds[j]?.equals(input)) {
+                    alreadyBound = true;
                     break;
                 }
             }

@@ -355,6 +355,42 @@ const SkinDefs: Record<string, OutfitDef> = {
         },
         teamId: FactionTeam.Blue,
     }),
+    outfitGreenLeaderAged: defineOutfitSkin("outfitBase", {
+        name: "Inhibited Green",
+        skinImg: {
+            baseTint: 0x008f0b,
+            baseSprite: "player-base-02.img",
+            handTint: 0x00D010,
+            handSprite: "player-hands-02.img",
+            footTint: 0x00b30e,
+            footSprite: "player-feet-02.img",
+            backpackTint: 0x006108,
+            backpackSprite: "player-circle-base-02.img",
+        },
+        lootImg: {
+            sprite: "loot-shirt-02.img",
+            tint: 0x008f0b,
+        },
+        teamId: FactionTeam.Green,
+    }),
+    outfitOrangeLeaderAged: defineOutfitSkin("outfitBase", {
+        name: "Orange Leader",
+        skinImg: {
+            baseTint: 0xDC9300,
+            baseSprite: "player-base-02.img",
+            handTint: 0xEE9D00,
+            handSprite: "player-hands-02.img",
+            footTint: 0xE19400,
+            footSprite: "player-feet-02.img",
+            backpackTint: 0xC88200,
+            backpackSprite: "player-circle-base-02.img",
+        },
+        lootImg: {
+            sprite: "loot-shirt-02.img",
+            tint: 0xDC9300,
+        },
+        teamId: FactionTeam.Orange,
+    }),
     outfitRedLeader: defineOutfitSkin("outfitBase", {
         name: "Red Leader",
         noDrop: true,
@@ -393,6 +429,63 @@ const SkinDefs: Record<string, OutfitDef> = {
         },
         teamId: FactionTeam.Blue,
     }),
+    outfitGreenLeader: defineOutfitSkin("outfitBase", {
+        name: "Green Leader",
+        noDrop: true,
+        skinImg: {
+            baseTint: 0x008f0b,
+            baseSprite: "player-base-02.img",
+            handTint: 0x00D010,
+            handSprite: "player-hands-02.img",
+            footTint: 0x00b30e,
+            footSprite: "player-feet-02.img",
+            backpackTint: 0x006108,
+            backpackSprite: "player-circle-base-02.img",
+        },
+        lootImg: {
+            sprite: "loot-shirt-02.img",
+            tint: 0x008f0b,
+        },
+        teamId: FactionTeam.Green,
+    }),
+    outfitOrangeLeader: defineOutfitSkin("outfitBase", {
+        name: "Orange Leader",
+        noDrop: true,
+        skinImg: {
+            baseTint: 0xDC9300,
+            baseSprite: "player-base-02.img",
+            handTint: 0xEE9D00,
+            handSprite: "player-hands-02.img",
+            footTint: 0xE19400,
+            footSprite: "player-feet-02.img",
+            backpackTint: 0xC88200,
+            backpackSprite: "player-circle-base-02.img",
+        },
+        lootImg: {
+            sprite: "loot-shirt-02.img",
+            tint: 0xDC9300,
+        },
+        teamId: FactionTeam.Orange,
+    }),
+    // just for the code diggers
+    outfitPurpleLeader: defineOutfitSkin("outfitBase", {
+        name: "Purple Leader",
+        noDrop: false,
+        skinImg: {
+            baseTint: 0x601f9e,
+            baseSprite: "player-base-02.img",
+            handTint: 0x522081,
+            handSprite: "player-hands-02.img",
+            footTint: 0x522081,
+            footSprite: "player-feet-02.img",
+            backpackTint: 0x522081,
+            backpackSprite: "player-circle-base-02.img",
+        },
+        lootImg: {
+            sprite: "loot-shirt-02.img",
+            tint: 0x601f9e,
+        },
+    }),
     outfitSpetsnaz: defineOutfitSkin("outfitBase", {
         name: "Siberian Assault",
         skinImg: {
@@ -426,6 +519,7 @@ const SkinDefs: Record<string, OutfitDef> = {
             sprite: "loot-shirt-02.img",
             tint: 0x2aff00,
         },
+        teamId: FactionTeam.Green,
     }),
     outfitElf: defineOutfitSkin("outfitBase", {
         name: "Tallow's Little Helper",
@@ -550,6 +644,23 @@ const SkinDefs: Record<string, OutfitDef> = {
             tint: 0x6cffe9,
         },
         teamId: FactionTeam.Blue,
+    }),
+    outfitGalaxy: defineOutfitSkin("outfitBase", {
+        name: "Galaxy Collapse",
+        skinImg: {
+            baseTint: 0xffffff,
+            baseSprite: "player-base-outfitGalaxy.img",
+            handTint: 0xffffff,
+            handSprite: "player-hands-outfitGalaxy.img",
+            footTint: 0x39013c,
+            footSprite: "player-feet-02.img",
+            backpackTint: 0xffffff,
+            backpackSprite: "player-bag-outfitGalaxy.img",
+        },
+        lootImg: {
+            sprite: "loot-shirt-02.img",
+            tint: 0x3a013d,
+        },
     }),
     outfitHeaven: defineOutfitSkin("outfitBase", {
         name: "Celestial Garb",

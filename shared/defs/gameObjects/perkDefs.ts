@@ -3,7 +3,9 @@ import type { BaseLootDef } from "./itemTypes.ts";
 
 export const PerkProperties = {
     leadership: {
-        minBoost: 100,
+        // adrenaline gained per second (instead of the normal slow drain). Used to be a fixed 100 floor, which
+        // with Indomitable Spirit (damage soaked up by adrenaline) made a buffed commander unkillable
+        boostRegen: 4,
         scale: 0.25,
     },
     assume_leadership: {
@@ -13,6 +15,9 @@ export const PerkProperties = {
     steelskin: {
         scale: 0.4,
         damageReduction: 0.45,
+        // against a Lone Nukr's explosions and shrapnel. Set from bot fights: at the full 0.45 the Nukr lost most
+        // 1v1s against a Lone Survivr, at 0 it won nearly all of them
+        nukrBlastReduction: 0.3,
     },
     flak_jacket: {
         scale: 0.1,
@@ -94,6 +99,11 @@ export const PerkProperties = {
     field_medic: {
         speedBoost: 1,
     },
+    // paramedic: teammates they revive get back up in better shape
+    trauma_care: {
+        reviveHealth: 50,
+        reviveBoost: 25,
+    },
     combat_stims: {
         bonusDamageMult: 1.15,
         healPercent: 0.06,
@@ -137,6 +147,12 @@ export const PerkProperties = {
     },
     rare_potato: {
         quality: 1,
+    },
+    underpressure: {
+        reloadTimeMult: 0.8,
+        // at this health or below, reloads are faster still
+        lowHealth: 50,
+        lowHealthReloadTimeMult: 0.6,
     },
     high_velocity: {
         speedMult: 1.4,
@@ -221,6 +237,20 @@ export const PerkDefs: Record<string, PerkDef> = {
         type: "perk",
         lootImg: {
             sprite: "loot-perk-firepower.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
+    underpressure: {
+        name: "Under Pressure",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-under-pressure.img",
             tint: 0xffffff,
             border: "loot-circle-outer-03.img",
             borderTint: 0xffffff,
@@ -389,6 +419,20 @@ export const PerkDefs: Record<string, PerkDef> = {
         type: "perk",
         lootImg: {
             sprite: "loot-perk-field-medic.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
+    trauma_care: {
+        name: "Trauma Care",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-trauma-care.img",
             tint: 0xffffff,
             border: "loot-circle-outer-03.img",
             borderTint: 0xffffff,

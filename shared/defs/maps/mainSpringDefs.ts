@@ -7,7 +7,15 @@ const mapDef: PartialMapDef = {
         backgroundImg: "img/splashes/main_spring.webp",
     },
     assets: {
-        audio: [],
+        audio: [
+            { name: "club_music_01", channel: "ambient" },
+            { name: "club_music_02", channel: "ambient" },
+            { name: "ambient_steam_01", channel: "ambient" },
+            { name: "watering_01", channel: "sfx" },
+            { name: "log_05", channel: "sfx" },
+            { name: "log_11", channel: "sfx" },
+            { name: "log_12", channel: "sfx" },
+        ],
         atlases: ["loadout", "shared", "main"],
     },
     biome: {

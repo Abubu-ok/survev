@@ -96,6 +96,8 @@ export const BuildingEditorConfig = {
 
 const defaultConfig = {
     anonPlayerNames: false,
+    /** the dev editor panel (` key) in bot matches */
+    editorInBotMatches: false,
     highResTex: true,
     interpolation: true,
     localRotation: false,
@@ -123,6 +125,21 @@ const defaultConfig = {
     gameModeIdx: 2,
     teamAutoFill: true,
 
+    // "Play vs Bots" menu
+    botModeIdx: 0,
+    /** (old sliders, only read once to fill in botLevelCounts) 0 = default for the mode */
+    botCount: 0,
+    botLevel: 5,
+    /** how many bots of each level, 1 to 10 (all empty = the mode's default number, mixed levels) */
+    botLevelCounts: [] as number[],
+    /** bots with names (and levels) the player picked; level 0 = one of the levels from the boxes */
+    customBots: [] as Array<{ name: string; level: number; team?: number }>,
+    customBotsOn: true,
+
+    /** stronger promoted roles (for the bots too in offline matches) */
+    buffedRoles: false,
+    paramedicRole: false,
+
     loadout: loadout.defaultLoadout(),
     perkModeRole: "",
 
@@ -133,8 +150,9 @@ const defaultConfig = {
 
     version: 1,
 
-    /* STRIP_FROM_PROD_CLIENT:START */
+    // also used by the editor in bot matches, so it's kept in live builds
     debugTools: debugToolsConfig,
+    /* STRIP_FROM_PROD_CLIENT:START */
     debugRenderer: debugRendererConfig,
     /* STRIP_FROM_PROD_CLIENT:END */
 

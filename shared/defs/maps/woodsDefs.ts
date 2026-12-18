@@ -152,6 +152,7 @@ const mapDef: PartialMapDef = {
             { name: "usas", count: 1, weight: 2 },
             { name: "pkp", count: 1, weight: 0.25 },
             { name: "m249", count: 1, weight: 0.75 },
+            { name: "saiga", count: 1, weight: 0.5 },
         ],
         tier_airdrop_melee: [
             { name: "", count: 1, weight: 13 },

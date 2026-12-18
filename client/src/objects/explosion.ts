@@ -107,12 +107,17 @@ class PhysicsParticle {
         }
     }
 }
+
+/** Explosions set off by a Lone Nukr shake the screen this much harder and longer (the Screen Shake setting still applies) */
+const QUAKE_SHAKE = { strMult: 3, durMult: 2 };
+
 class Explosion {
     active!: boolean;
     type!: string;
     done!: boolean;
     pos!: Vec2;
     layer!: number;
+    quake!: boolean;
     ticker!: number;
     lifetime!: number;
     soundInstance!: SoundHandle | null;
@@ -122,7 +127,7 @@ class Explosion {
         this.active = false;
     }
 
-    init(type: string, pos: Vec2, layer: number) {
+    init(type: string, pos: Vec2, layer: number, quake: boolean) {
         const expType = GameObjectDefs.typeToDef(type, "explosion").explosionEffectType;
         const def = ExplosionEffectDefs[expType];
         this.active = true;
@@ -130,6 +135,7 @@ class Explosion {
         this.type = type;
         this.pos = v2.copy(pos);
         this.layer = layer;
+        this.quake = quake;
         this.ticker = 0;
         this.lifetime = def.lifetime;
         this.soundInstance = null;
@@ -246,8 +252,8 @@ class Explosion {
             this.soundUpdateThrottle -= dt;
         }
         this.ticker += dt;
-        const shakeT = math.min(this.ticker / def.shakeDur, 1);
-        const shakeInt = math.lerp(shakeT, def.shakeStr, 0);
+        const shakeT = math.min(this.ticker / (def.shakeDur * (this.quake ? QUAKE_SHAKE.durMult : 1)), 1);
+        const shakeInt = math.lerp(shakeT, def.shakeStr * (this.quake ? QUAKE_SHAKE.strMult : 1), 0);
         camera.m_addShake(this.pos, shakeInt);
         if (this.ticker >= this.lifetime) {
             this.active = false;
@@ -263,7 +269,7 @@ export class ExplosionBarn {
         this.physicsParticles = [];
     }
 
-    addExplosion(type: string, pos: Vec2, layer: number) {
+    addExplosion(type: string, pos: Vec2, layer: number, quake = false) {
         let explosion = null;
         for (let i = 0; i < this.explosions.length; i++) {
             if (!this.explosions[i].active) {
@@ -275,7 +281,7 @@ export class ExplosionBarn {
             explosion = new Explosion();
             this.explosions.push(explosion);
         }
-        explosion.init(type, pos, layer);
+        explosion.init(type, pos, layer, quake);
     }
 
     addPhysicsParticle() {
@@ -352,7 +358,7 @@ export interface ExplotionDef {
     lifetime: number;
 }
 
-const ExplosionEffectDefs: Record<string, ExplotionDef> = {
+export const ExplosionEffectDefs: Record<string, ExplotionDef> = {
     frag: {
         burst: {
             particle: "explosionBurst",

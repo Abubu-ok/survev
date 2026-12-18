@@ -3,8 +3,8 @@ import { expect } from "vitest";
 import type { GameObjectDef } from "../../shared/defs/gameObjectDefs.ts";
 
 import type { Player } from "../../server/src/game/objects/player.ts";
+import { MapDefs } from "../../shared/defs/mapDefs.ts";
 import type { MapObjectDef } from "../../shared/defs/mapObjectDefs.ts";
-import { Main } from "../../shared/defs/maps/baseDefs.ts";
 import { GameObjectDefs, MapObjectDefs } from "../../shared/defs/register.ts";
 import { ObjectType } from "../../shared/net/objectSerializeFns.ts";
 
@@ -19,7 +19,8 @@ interface GameTestHelpers<R = unknown> {
     toBeValidMapObjOrNone: (type?: MapObjectDef["type"][]) => R;
     toBeValidGameObj: (type?: GameObjectDef["type"][]) => R;
     toBeValidLoot: (type?: GameObjectDef["type"][]) => R;
-    toBeValidLootTier: () => R;
+    /** in `lootTable` if given, otherwise in any map's loot table (maps can add their own tiers) */
+    toBeValidLootTier: (lootTable?: Record<string, unknown>) => R;
 
     toBeSamePlayer: (expected: Player) => R;
 }
@@ -237,7 +238,7 @@ export const predicates: {
         return { pass: true, message: () => "" };
     },
 
-    toBeValidLootTier: (received) => {
+    toBeValidLootTier: (received, lootTable) => {
         if (typeof received !== "string") {
             return {
                 message: () => `Expected '${received}' to be a string`,
@@ -245,9 +246,10 @@ export const predicates: {
             };
         }
 
-        if (!(received in Main.lootTable)) {
+        const tables = lootTable ? [lootTable] : Object.values(MapDefs).map((m) => m.lootTable);
+        if (!tables.some((t) => received in t)) {
             return {
-                message: () => `Expected '${received}' to be a valid loot table`,
+                message: () => `Expected '${received}' to be a valid loot table${lootTable ? " on this map" : ""}`,
                 pass: false,
             };
         }

@@ -187,6 +187,7 @@ const mapDef: PartialMapDef = {
             { name: "pkp", count: 1, weight: 0.01 },
             { name: "m249", count: 1, weight: 0.01 },
             { name: "m9", count: 1, weight: 0.01 },
+            { name: "saiga", count: 1, weight: 0.15 },
         ],
         tier_throwables: [
             { name: "frag", count: 2, weight: 1 },
