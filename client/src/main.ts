@@ -60,6 +60,12 @@ export class Application {
     masterSliders = $<HTMLInputElement>(".sl-master-volume");
     soundSliders = $<HTMLInputElement>(".sl-sound-volume");
     musicSliders = $<HTMLInputElement>(".sl-music-volume");
+    volumeGunSelfSliders = $<HTMLInputElement>(".sl-volume-gun-self");
+    volumeGunOthersSliders = $<HTMLInputElement>(".sl-volume-gun-others");
+    volumeHitsSliders = $<HTMLInputElement>(".sl-volume-hits");
+    volumeEnvironmentSliders = $<HTMLInputElement>(".sl-volume-environment");
+    volumeUISliders = $<HTMLInputElement>(".sl-volume-ui");
+    volumeAmbientSliders = $<HTMLInputElement>(".sl-volume-ambient");
     serverWarning = $("#server-warning");
     languageSelect = $<HTMLSelectElement>(".language-select");
     startMenuWrapper = $("#start-menu-wrapper");
@@ -245,6 +251,24 @@ export class Application {
             $(this.musicSliders).on("mousedown", (e) => {
                 e.stopPropagation();
             });
+            $(this.volumeGunSelfSliders).on("mousedown", (e) => {
+                e.stopPropagation();
+            });
+            $(this.volumeGunOthersSliders).on("mousedown", (e) => {
+                e.stopPropagation();
+            });
+            $(this.volumeHitsSliders).on("mousedown", (e) => {
+                e.stopPropagation();
+            });
+            $(this.volumeEnvironmentSliders).on("mousedown", (e) => {
+                e.stopPropagation();
+            });
+            $(this.volumeUISliders).on("mousedown", (e) => {
+                e.stopPropagation();
+            });
+            $(this.volumeAmbientSliders).on("mousedown", (e) => {
+                e.stopPropagation();
+            });
             this.masterSliders.on("input", (t) => {
                 const r = Number($(t.target).val()) / 100;
                 this.audioManager.setMasterVolume(r);
@@ -259,6 +283,36 @@ export class Application {
                 const r = Number($(t.target).val()) / 100;
                 this.audioManager.setMusicVolume(r);
                 this.config.set("musicVolume", r);
+            });
+            this.volumeGunSelfSliders.on("input", (t) => {
+                const r = Number($(t.target).val()) / 100;
+                this.audioManager.setVolumeGunSelf(r);
+                this.config.set("volumeGunSelf", r);
+            });
+            this.volumeGunOthersSliders.on("input", (t) => {
+                const r = Number($(t.target).val()) / 100;
+                this.audioManager.setVolumeGunOthers(r);
+                this.config.set("volumeGunOthers", r);
+            });
+            this.volumeHitsSliders.on("input", (t) => {
+                const r = Number($(t.target).val()) / 100;
+                this.audioManager.setVolumeHits(r);
+                this.config.set("volumeHits", r);
+            });
+            this.volumeEnvironmentSliders.on("input", (t) => {
+                const r = Number($(t.target).val()) / 100;
+                this.audioManager.setVolumeEnvironment(r);
+                this.config.set("volumeEnvironment", r);
+            });
+            this.volumeUISliders.on("input", (t) => {
+                const r = Number($(t.target).val()) / 100;
+                this.audioManager.setVolumeUI(r);
+                this.config.set("volumeUI", r);
+            });
+            this.volumeAmbientSliders.on("input", (t) => {
+                const r = Number($(t.target).val()) / 100;
+                this.audioManager.setVolumeAmbient(r);
+                this.config.set("volumeAmbient", r);
             });
             $(".modal-settings-item")
                 .children("input")
@@ -593,6 +647,25 @@ export class Application {
         const musicVolume = this.config.get("musicVolume")!;
         this.musicSliders.val(musicVolume * 100);
         this.audioManager.setMusicVolume(musicVolume);
+
+        const volumeGunSelf = this.config.get("volumeGunSelf")!;
+        this.volumeGunSelfSliders.val(volumeGunSelf * 100);
+        this.audioManager.setVolumeGunSelf(volumeGunSelf);
+        const volumeGunOthers = this.config.get("volumeGunOthers")!;
+        this.volumeGunOthersSliders.val(volumeGunOthers * 100);
+        this.audioManager.setVolumeGunOthers(volumeGunOthers);
+        const volumeHits = this.config.get("volumeHits")!;
+        this.volumeHitsSliders.val(volumeHits * 100);
+        this.audioManager.setVolumeHits(volumeHits);
+        const volumeEnvironment = this.config.get("volumeEnvironment")!;
+        this.volumeEnvironmentSliders.val(volumeEnvironment * 100);
+        this.audioManager.setVolumeEnvironment(volumeEnvironment);
+        const volumeUI = this.config.get("volumeUI")!;
+        this.volumeUISliders.val(volumeUI * 100);
+        this.audioManager.setVolumeUI(volumeUI);
+        const volumeAmbient = this.config.get("volumeAmbient")!;
+        this.volumeAmbientSliders.val(volumeAmbient * 100);
+        this.audioManager.setVolumeAmbient(volumeAmbient);
 
         if (key == "language") {
             const language = this.config.get("language")!;

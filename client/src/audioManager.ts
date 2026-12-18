@@ -34,6 +34,13 @@ export class AudioManager {
     masterVolume = 1;
     soundVolume = 1;
     musicVolume = 1;
+    /** Detailed volume controls (multiplied with master/sound/music) */
+    volumeGunSelf = 1;
+    volumeGunOthers = 1;
+    volumeHits = 1;
+    volumeEnvironment = 1;
+    volumeUI = 1;
+    volumeAmbient = 1;
     baseVolume = 0.5;
     sounds: Record<
         string,
@@ -52,6 +59,7 @@ export class AudioManager {
     soundInstances: Array<{
         instance: SoundHandle;
         type: string;
+        channel?: string;
     }> = [];
 
     constructor() {
@@ -207,7 +215,7 @@ export class AudioManager {
             return null;
         }
         if (a && (!this.mute || options.forceStart)) {
-            const baseVolume = this.baseVolume * 1 * this.getTypeVolume(a.type) * options.volumeScale;
+            const baseVolume = this.baseVolume * 1 * this.getTypeVolume(a.type, options.channel) * options.volumeScale;
             const diffLayer = options.layer !== undefined
                 && !util.sameAudioLayer(options.layer, this.activeLayer);
             const filter = options.filter
@@ -263,6 +271,7 @@ export class AudioManager {
                 this.soundInstances.push({
                     instance,
                     type,
+                    channel: options.channel,
                 });
             }
         }
@@ -318,13 +327,13 @@ export class AudioManager {
         CreateJS.Sound.volume = volume;
     }
 
-    _setInstanceTypeVolume(type: string, volume: number) {
+    _setInstanceTypeVolume(type: string, volume: number, channel?: string) {
         volume = math.clamp(volume, 0, 1);
-        const typeVolume = this.getTypeVolume(type);
+        const typeVolume = this.getTypeVolume(type, channel);
         const scaledVolume = typeVolume > 0.0001 ? volume / typeVolume : 0;
         for (let i = 0; i < this.soundInstances.length; i++) {
             const inst = this.soundInstances[i];
-            if (inst.type == type) {
+            if (inst.type == type && (!channel || inst.channel === channel)) {
                 inst.instance.volume *= scaledVolume;
             }
         }
@@ -332,6 +341,12 @@ export class AudioManager {
 
     setSoundVolume(volume: number) {
         this._setInstanceTypeVolume("sound", volume);
+        this._setInstanceTypeVolume("sound", this.volumeGunSelf, "activePlayer");
+        this._setInstanceTypeVolume("sound", this.volumeGunOthers, "otherPlayers");
+        this._setInstanceTypeVolume("sound", this.volumeHits, "hits");
+        this._setInstanceTypeVolume("sound", this.volumeEnvironment, "sfx");
+        this._setInstanceTypeVolume("sound", this.volumeUI, "ui");
+        this._setInstanceTypeVolume("sound", this.volumeAmbient, "ambient");
         this.soundVolume = volume;
     }
 
@@ -340,10 +355,40 @@ export class AudioManager {
         this.musicVolume = volume;
     }
 
-    setVolume(instance: SoundHandle, volume: number, type: string) {
+    setVolumeGunSelf(volume: number) {
+        this._setInstanceTypeVolume("sound", volume, "activePlayer");
+        this.volumeGunSelf = volume;
+    }
+
+    setVolumeGunOthers(volume: number) {
+        this._setInstanceTypeVolume("sound", volume, "otherPlayers");
+        this.volumeGunOthers = volume;
+    }
+
+    setVolumeHits(volume: number) {
+        this._setInstanceTypeVolume("sound", volume, "hits");
+        this.volumeHits = volume;
+    }
+
+    setVolumeEnvironment(volume: number) {
+        this._setInstanceTypeVolume("sound", volume, "sfx");
+        this.volumeEnvironment = volume;
+    }
+
+    setVolumeUI(volume: number) {
+        this._setInstanceTypeVolume("sound", volume, "ui");
+        this.volumeUI = volume;
+    }
+
+    setVolumeAmbient(volume: number) {
+        this._setInstanceTypeVolume("sound", volume, "ambient");
+        this.volumeAmbient = volume;
+    }
+
+    setVolume(instance: SoundHandle, volume: number, type: string, channel?: string) {
         if (instance) {
             type = type || "sound";
-            const typeVolume = this.getTypeVolume(type);
+            const typeVolume = this.getTypeVolume(type, channel);
             instance.volume = volume * typeVolume;
         }
     }
@@ -411,11 +456,27 @@ export class AudioManager {
         return 1;
     }
 
-    getTypeVolume(type: string) {
+    getTypeVolume(type: string, channel?: string) {
         switch (type) {
             case "music":
                 return this.musicVolume;
             case "sound":
+                if (channel) {
+                    switch (channel) {
+                        case "activePlayer":
+                            return this.soundVolume * this.volumeGunSelf;
+                        case "otherPlayers":
+                            return this.soundVolume * this.volumeGunOthers;
+                        case "hits":
+                            return this.soundVolume * this.volumeHits;
+                        case "sfx":
+                            return this.soundVolume * this.volumeEnvironment;
+                        case "ui":
+                            return this.soundVolume * this.volumeUI;
+                        case "ambient":
+                            return this.soundVolume * this.volumeAmbient;
+                    }
+                }
                 return this.soundVolume;
             default:
                 return this.soundVolume;
