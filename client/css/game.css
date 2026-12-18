@@ -406,11 +406,12 @@ img {
 
 #ui-game-tab-settings {
     display: block;
-    height: initial;
+    height: 100%;
+    overflow-y: auto;
 }
 
 .ui-game-tab-settings-desktop {
-    height: 340px;
+    height: 100%;
 }
 
 #ui-game-tab-keybinds {

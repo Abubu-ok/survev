@@ -146,7 +146,7 @@ export class Ambiance {
                     track.sound,
                     track.channel,
                 );
-                audioManager.setVolume(track.inst, volume * defVolume, track.channel);
+                audioManager.setVolume(track.inst, volume * defVolume, track.channel === "music" ? "music" : "sound", track.channel);
             }
 
             // Stop sound if it's no longer set and audible, or

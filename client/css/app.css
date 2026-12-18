@@ -5120,6 +5120,15 @@ input [type="image"]:focus {
     bottom: 0;
     animation-name: slideIn;
     animation-duration: 0.2s;
+    max-height: 70vh;
+    display: flex;
+    flex-direction: column;
+}
+
+#modal-settings .modal-body {
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
 }
 
 #modal-settings .modal-settings-checkbox-text {
@@ -6284,6 +6293,30 @@ input [type="image"]:focus {
 
 .slider:hover {
     opacity: 1;
+}
+
+.detail-volume-slider {
+    opacity: 0.8;
+    font-size: 0.9em;
+}
+
+.detail-volume-slider .slider {
+    height: 3px;
+}
+
+.detail-volume-slider .slider::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+}
+
+.detail-volume-slider .slider::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+}
+
+.modal-settings-divider {
+    border-top: 1px solid #333;
+    margin: 16px 0 12px 0;
 }
 
 @keyframes slideIn {

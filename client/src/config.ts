@@ -121,6 +121,13 @@ const defaultConfig = {
     masterVolume: 1,
     musicVolume: 1,
     soundVolume: 1,
+    /** Detailed volume controls (multiplied with master/sound/music) */
+    volumeGunSelf: 1,
+    volumeGunOthers: 1,
+    volumeHits: 1,
+    volumeEnvironment: 1,
+    volumeUI: 1,
+    volumeAmbient: 1,
 
     touchMoveStyle: "anywhere" as AimStyle,
     touchAimStyle: "anywhere" as AimStyle,
