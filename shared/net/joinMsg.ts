@@ -6,6 +6,10 @@ export class JoinMsg implements AbstractMsg {
     name = "";
     useTouch = false;
     isMobile = false;
+    /** PC setting: automatically pick up loot and interact with nearby doors */
+    autoLoot = false;
+    /** PC setting: holding fire repeats semi-auto guns */
+    autoFire = false;
     bot = false;
     /** home page setting: get the stronger Lone Survivr perks when promoted */
     buffedRoles = false;
@@ -28,6 +32,8 @@ export class JoinMsg implements AbstractMsg {
         s.writeString(this.name, Constants.PlayerNameMaxLen);
         s.writeBoolean(this.useTouch);
         s.writeBoolean(this.isMobile);
+        s.writeBoolean(this.autoLoot);
+        s.writeBoolean(this.autoFire);
         s.writeBoolean(this.bot);
         s.writeBoolean(this.buffedRoles);
         s.writeBoolean(this.paramedicRole);
@@ -49,6 +55,8 @@ export class JoinMsg implements AbstractMsg {
         this.name = s.readString(Constants.PlayerNameMaxLen);
         this.useTouch = s.readBoolean();
         this.isMobile = s.readBoolean();
+        this.autoLoot = s.readBoolean();
+        this.autoFire = s.readBoolean();
         this.bot = s.readBoolean();
         this.buffedRoles = s.readBoolean();
         this.paramedicRole = s.readBoolean();

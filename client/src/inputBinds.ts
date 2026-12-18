@@ -24,7 +24,7 @@ function mouseWheel(wheel: MouseWheel) {
 }
 
 /** bumped when keys are added, so saved binds pick up the new defaults */
-const BINDS_VERSION = 3;
+const BINDS_VERSION = 4;
 
 const BindDefs = {
     [GameInput.MoveLeft]: def("Move Left", inputKey(Key.A)),
@@ -58,11 +58,12 @@ const BindDefs = {
     [GameInput.EmoteMenu]: def("Emote Menu", mouseButton(MouseButton.Right)),
     [GameInput.TeamPingMenu]: def("Team Ping Hold", inputKey(Key.C)),
     [GameInput.EquipOtherGun]: def("Equip Other Gun", null),
-    [GameInput.Fullscreen]: def("Full Screen", inputKey(Key.L)),
+    [GameInput.Fullscreen]: def("Full Screen", null),
     [GameInput.HideUI]: def("Hide UI", null),
     [GameInput.TeamPingSingle]: def("Team Ping Menu", null),
     // (H: free by default. G was surviv's hidden "open the big map" key whenever G isn't bound, so it clashed)
     [GameInput.Carry]: def("Carry (Paramedic)", inputKey(Key.H)),
+    [GameInput.ToggleEditor]: def("Toggle Editor", inputKey(Key.L)),
 };
 
 export class InputBinds {
@@ -168,6 +169,14 @@ export class InputBinds {
                 this.setBind(GameInput.Carry, null);
                 newBinds.push(GameInput.Carry);
             }
+        }
+        // version 4 added Toggle Editor on L; Full Screen used to default to L
+        if (version < 4) {
+            const fullscreen = this.binds[GameInput.Fullscreen];
+            if (fullscreen?.equals(inputKey(Key.L))) {
+                this.setBind(GameInput.Fullscreen, null);
+            }
+            newBinds.push(GameInput.ToggleEditor);
         }
 
         // Set default inputs for the new binds, as long as those

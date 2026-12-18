@@ -104,7 +104,11 @@ export const BuildingEditorConfig = {
 
 const defaultConfig = {
     anonPlayerNames: false,
-    /** the dev editor panel (` key) in bot matches */
+    /** PC setting: automatically pick up loot and open nearby doors */
+    autoLoot: true,
+    /** PC setting: hold Fire to keep firing semi-auto guns */
+    autoFire: true,
+    /** the dev editor panel (Toggle Editor keybind, default L) in bot matches */
     editorInBotMatches: false,
     highResTex: true,
     interpolation: true,
