@@ -4691,6 +4691,13 @@ export class Player extends BaseGameObject {
 
         this.game.debugSpeedMulti = msg.gameSpeedEnabled ? msg.gameSpeed : 1;
 
+        if (msg.lakeCurrentEnabled !== undefined) {
+            this.game.lakeCurrentEnabled = msg.lakeCurrentEnabled;
+            this.game.lakeCurrentSpeed = msg.lakeCurrentSpeed;
+            this.game.lakeCurrentTangential = msg.lakeCurrentTangential;
+            this.game.lakeCurrentInward = msg.lakeCurrentInward;
+        }
+
         // only accept ground or underground
         if (msg.toggleLayer) {
             this.layer = this.layer > 0 ? 0 : 1;

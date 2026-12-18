@@ -30,6 +30,11 @@ export const debugToolsConfig = {
     teleportToPings: false,
     moveObjs: false,
     preventGameStart: false,
+
+    lakeCurrentEnabled: true,
+    lakeCurrentSpeed: 0.5,
+    lakeCurrentTangential: 0.7,
+    lakeCurrentInward: 0.3,
 };
 
 export const debugRendererConfig = {

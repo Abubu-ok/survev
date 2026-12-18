@@ -17,6 +17,12 @@ import type { Structure } from "./structure.ts";
 
 const AMMO_OFFSET_X = 0.75;
 const AMMO_OFFSET_Y = -0.075;
+// distance from a bridge column at which lake current starts steering around it
+const LAKE_AVOID_MARGIN = 4.0;
+// lateral steering weight used to route lake loot around obstacles
+const LAKE_AVOID_LATERAL_WEIGHT = 1.0;
+// scale applied to the centerline pull while avoiding an obstacle
+const LAKE_AVOID_CENTERING_SCALE = 0.15;
 
 type LootTierItem = MapDef["lootTable"][string][number];
 
@@ -380,6 +386,7 @@ export class Loot extends BaseGameObject {
             type: "",
             zIdx: 0,
         };
+        let avoidObstacles: Collider[] | undefined;
 
         const onStairs = this.layer & 0x2;
 
@@ -392,6 +399,19 @@ export class Loot extends BaseGameObject {
                     if (!obj.collidable) continue;
                     if (!util.sameLayer(obj.layer, this.layer)) continue;
                     if (obj.dead) continue;
+
+                    if (
+                        this.game.lakeCurrentEnabled
+                        && obj.type.startsWith("bridge_")
+                        && obj.type.endsWith("_under_column")
+                        && collider.intersectCircle(
+                            obj.collider,
+                            this.pos,
+                            this.rad + LAKE_AVOID_MARGIN,
+                        )
+                    ) {
+                        (avoidObstacles ??= []).push(obj.collider);
+                    }
 
                     const collision = collider.intersectCircle(
                         obj.collider,
@@ -488,6 +508,98 @@ export class Loot extends BaseGameObject {
                 finalRiver.spline.getClosestTtoPoint(this.pos),
             );
             this.pushLoot(tangent, 0.5 * dt);
+        }
+
+        // central lake current: loot in a looped lake (e.g. the multifaction
+        // central lake) flows counter-clockwise around the lake center, with a
+        // centering pull toward the lake centerline so it stays off both shores
+        // instead of washing up. Only affects loot over water, not on the
+        // central structure concrete.
+        if (this.game.lakeCurrentEnabled) {
+            for (let i = 0; i < this.game.map.lakes.length; i++) {
+                const lake = this.game.map.lakes[i];
+                if (
+                    surface.type
+                    || !coldet.testPointAabb(this.pos, lake.aabb.min, lake.aabb.max)
+                    || !math.pointInsidePolygon(this.pos, lake.waterPoly)
+                ) continue;
+
+                const radialOut = v2.sub(this.pos, lake.center);
+                const radialDist = v2.length(radialOut);
+                if (radialDist < 1) continue;
+
+                // counter-clockwise tangent around the lake center
+                const tangent = v2.perp(v2.div(radialOut, radialDist));
+                // pull toward the middle of the water ring (the centerline), away
+                // from both the inner and outer shores
+                const t = lake.spline.getClosestTtoPoint(this.pos);
+                const onCenterline = lake.spline.getPos(t);
+                const toCenter = v2.normalizeSafe(
+                    v2.sub(onCenterline, this.pos),
+                    v2.create(0.0, 0.0),
+                );
+
+                // steer around obstacles (e.g. bridge columns) that would
+                // otherwise pin loot against them and block the flow
+                let avoidingObstacle = false;
+                let bypassDir: Vec2 | undefined;
+                if (avoidObstacles?.length) {
+                    let nearestDist = Number.MAX_VALUE;
+                    let nearestCenter: Vec2 | undefined;
+                    for (let j = 0; j < avoidObstacles.length; j++) {
+                        const col = avoidObstacles[j];
+                        let center: Vec2;
+                        let distSqr: number;
+                        if (col.type === collider.Type.Aabb) {
+                            center = v2.mul(v2.add(col.min, col.max), 0.5);
+                            const closest = v2.create(
+                                math.clamp(this.pos.x, col.min.x, col.max.x),
+                                math.clamp(this.pos.y, col.min.y, col.max.y),
+                            );
+                            distSqr = v2.lengthSqr(v2.sub(this.pos, closest));
+                        } else {
+                            center = col.pos;
+                            const diff = v2.sub(this.pos, col.pos);
+                            const dist = v2.length(diff);
+                            const gap = Math.max(dist - col.rad, 0);
+                            distSqr = gap * gap;
+                        }
+                        if (distSqr < nearestDist) {
+                            nearestDist = distSqr;
+                            nearestCenter = center;
+                        }
+                    }
+
+                    if (nearestCenter) {
+                        const radialOutUnit = v2.div(radialOut, radialDist);
+                        const fromObstacle = v2.sub(this.pos, nearestCenter);
+                        // pass on the side away from the obstacle; when
+                        // perfectly aligned, default to the inner shore side
+                        bypassDir =
+                            v2.dot(fromObstacle, radialOutUnit) > 0.01
+                                ? radialOutUnit
+                                : v2.neg(radialOutUnit);
+                        avoidingObstacle = true;
+                    }
+                }
+
+                const inwardWeight = this.game.lakeCurrentInward
+                    * (avoidingObstacle ? LAKE_AVOID_CENTERING_SCALE : 1);
+                const flowDir = v2.add(
+                    v2.mul(toCenter, inwardWeight),
+                    v2.mul(tangent, this.game.lakeCurrentTangential),
+                );
+                if (bypassDir) {
+                    v2.set(
+                        flowDir,
+                        v2.add(flowDir, v2.mul(bypassDir, LAKE_AVOID_LATERAL_WEIGHT)),
+                    );
+                }
+
+                const flow = v2.normalize(flowDir);
+                this.pushLoot(flow, this.game.lakeCurrentSpeed * dt);
+                break;
+            }
         }
 
         if (this.layer !== originalLayer) {

@@ -25,6 +25,11 @@ export class EditMsg implements AbstractMsg {
     moveObjs = false;
     preventGameStart = false;
 
+    lakeCurrentEnabled = true;
+    lakeCurrentSpeed = 0.5;
+    lakeCurrentTangential = 0.7;
+    lakeCurrentInward = 0.3;
+
     serialize(s: BitStream) {
         s.writeBoolean(this.zoomEnabled);
         if (this.zoomEnabled) {
@@ -58,6 +63,13 @@ export class EditMsg implements AbstractMsg {
         s.writeBoolean(this.godMode);
         s.writeBoolean(this.moveObjs);
         s.writeBoolean(this.preventGameStart);
+
+        s.writeBoolean(this.lakeCurrentEnabled);
+        if (this.lakeCurrentEnabled) {
+            s.writeFloat32(this.lakeCurrentSpeed);
+            s.writeFloat32(this.lakeCurrentTangential);
+            s.writeFloat32(this.lakeCurrentInward);
+        }
     }
 
     deserialize(s: BitStream) {
@@ -93,5 +105,12 @@ export class EditMsg implements AbstractMsg {
         this.godMode = s.readBoolean();
         this.moveObjs = s.readBoolean();
         this.preventGameStart = s.readBoolean();
+
+        this.lakeCurrentEnabled = s.readBoolean();
+        if (this.lakeCurrentEnabled) {
+            this.lakeCurrentSpeed = s.readFloat32();
+            this.lakeCurrentTangential = s.readFloat32();
+            this.lakeCurrentInward = s.readFloat32();
+        }
     }
 }
