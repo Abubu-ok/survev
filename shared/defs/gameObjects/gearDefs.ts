@@ -1085,8 +1085,8 @@ const SkinDefs = {
     backpack04_cloud: defineSkin("backpack04", {
         name: "Experimental Pack",
         hasDesc: true,
-        desc: "You can equip an extra perk.",
-        maxPerks: 2,
+        desc: "You can equip up to 8 perks.",
+        maxPerks: 8,
         lootImg: { sprite: "loot-pack-04-cloud.img" },
     }),
 };

@@ -3469,32 +3469,36 @@ export class Player extends BaseGameObject {
     revive(playerToRevive: Player | undefined) {
         if (!playerToRevive) return;
 
+        const duration = this.bot
+            ? this.game.reviveDurationBot
+            : this.game.reviveDurationPlayer;
+
         this.playerBeingRevived = playerToRevive;
         playerToRevive.revivedBy = this;
         if (this.downed && this.hasPerk("self_revive")) {
             this.doAction(
                 "",
                 GameConfig.Action.Revive,
-                GameConfig.player.reviveDuration,
+                duration,
                 this.__id,
             );
         } else {
             playerToRevive.doAction(
                 "",
                 GameConfig.Action.Revive,
-                GameConfig.player.reviveDuration,
+                duration,
             );
             this.doAction(
                 "",
                 GameConfig.Action.Revive,
-                GameConfig.player.reviveDuration,
+                duration,
                 playerToRevive.__id,
             );
 
             if (this.weaponManager.cookingThrowable) {
                 this.weaponManager.throwThrowable(true);
             }
-            this.playAnim(GameConfig.Anim.Revive, GameConfig.player.reviveDuration);
+            this.playAnim(GameConfig.Anim.Revive, duration);
         }
     }
 
@@ -4707,6 +4711,19 @@ export class Player extends BaseGameObject {
             this.game.lakeCurrentSpeed = msg.lakeCurrentSpeed;
             this.game.lakeCurrentTangential = msg.lakeCurrentTangential;
             this.game.lakeCurrentInward = msg.lakeCurrentInward;
+        }
+
+        if (msg.reviveDurationPlayer !== undefined) {
+            this.game.reviveDurationPlayer = math.clamp(msg.reviveDurationPlayer, 0.5, 30);
+        }
+        if (msg.reviveDurationBot !== undefined) {
+            this.game.reviveDurationBot = math.clamp(msg.reviveDurationBot, 0.5, 30);
+        }
+
+        if (msg.autoFillStats) {
+            this.health = GameConfig.player.health;
+            this.boost = 100;
+            this.setDirty();
         }
 
         // only accept ground or underground

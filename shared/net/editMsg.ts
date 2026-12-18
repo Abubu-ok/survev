@@ -30,6 +30,11 @@ export class EditMsg implements AbstractMsg {
     lakeCurrentTangential = 0.7;
     lakeCurrentInward = 0.3;
 
+    reviveDurationPlayer = 8;
+    reviveDurationBot = 8;
+
+    autoFillStats = false;
+
     serialize(s: BitStream) {
         s.writeBoolean(this.zoomEnabled);
         if (this.zoomEnabled) {
@@ -70,6 +75,11 @@ export class EditMsg implements AbstractMsg {
             s.writeFloat32(this.lakeCurrentTangential);
             s.writeFloat32(this.lakeCurrentInward);
         }
+
+        s.writeFloat32(this.reviveDurationPlayer);
+        s.writeFloat32(this.reviveDurationBot);
+
+        s.writeBoolean(this.autoFillStats);
     }
 
     deserialize(s: BitStream) {
@@ -112,5 +122,10 @@ export class EditMsg implements AbstractMsg {
             this.lakeCurrentTangential = s.readFloat32();
             this.lakeCurrentInward = s.readFloat32();
         }
+
+        this.reviveDurationPlayer = s.readFloat32();
+        this.reviveDurationBot = s.readFloat32();
+
+        this.autoFillStats = s.readBoolean();
     }
 }

@@ -35,6 +35,9 @@ export const debugToolsConfig = {
     lakeCurrentSpeed: 0.5,
     lakeCurrentTangential: 0.7,
     lakeCurrentInward: 0.3,
+
+    reviveDurationPlayer: 8,
+    reviveDurationBot: 8,
 };
 
 export const debugRendererConfig = {
@@ -107,6 +110,8 @@ const defaultConfig = {
     autoFire: true,
     /** the dev editor panel (Toggle Editor keybind, default L) in bot matches */
     editorInBotMatches: false,
+    /** when opening the editor in bot matches, auto-set health/boost to 100 (but still take damage) */
+    editorAutoFillStats: true,
     highResTex: true,
     interpolation: true,
     localRotation: false,
