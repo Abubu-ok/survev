@@ -1582,6 +1582,72 @@ export class Player extends BaseGameObject {
         this.recalculateScale();
     }
 
+    /** Grant bot-mode starting loadout items after game start (does not touch default loadout). */
+    grantLoadout(loadout: Array<{ type: string; slot?: number; ammo?: number; count?: number }>): void {
+        for (const item of loadout) {
+            const type = item.type;
+            if (!type) continue;
+
+            // Try to resolve the item definition
+            const def = GameObjectDefs.typeToDefSafe(type);
+            if (!def) continue;
+
+            const count = item.count ?? 1;
+
+            switch (def.type) {
+                case "gun": {
+                    const slot = item.slot ?? GameConfig.WeaponSlot.Primary;
+                    const ammo = item.ammo ?? 0;
+                    this.weaponManager.setWeapon(slot, type, ammo);
+                    break;
+                }
+                case "melee": {
+                    this.weaponManager.setWeapon(GameConfig.WeaponSlot.Melee, type, 0);
+                    break;
+                }
+                case "throwable": {
+                    this.weaponManager.setWeapon(GameConfig.WeaponSlot.Throwable, type, 0);
+                    this.invManager.give(type as InventoryItem, count);
+                    break;
+                }
+                case "perk": {
+                    this.addPerk(type, true, undefined, false);
+                    break;
+                }
+                case "backpack": {
+                    this.backpack = type;
+                    break;
+                }
+                case "chest": {
+                    this.chest = type;
+                    break;
+                }
+                case "helmet": {
+                    this.helmet = type;
+                    break;
+                }
+                case "outfit": {
+                    this.outfit = type;
+                    break;
+                }
+                case "scope": {
+                    this.scope = type;
+                    this.invManager.set(type as InventoryItem, 1);
+                    break;
+                }
+                default: {
+                    // inventory items (ammo, heal, boost, etc.)
+                    if (this.invManager.isValid(type)) {
+                        this.invManager.give(type as InventoryItem, count);
+                    }
+                    break;
+                }
+            }
+        }
+        this.recalculateScale();
+        this.setDirty();
+    }
+
     update(dt: number): void {
         if (this.dead) {
             if (!this.sentDeathEmote) {

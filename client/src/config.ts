@@ -157,6 +157,11 @@ const defaultConfig = {
     customBots: [] as Array<{ name: string; level: number; team?: number }>,
     customBotsOn: true,
 
+    /** starting items for the real player in bot matches (granted after game start, not modifying default loadout) */
+    botLoadoutPlayer: [] as Array<{ type: string; slot?: number; ammo?: number; count?: number }>,
+    /** starting items for every bot in bot matches (granted after game start, not modifying default loadout) */
+    botLoadoutBot: [] as Array<{ type: string; slot?: number; ammo?: number; count?: number }>,
+
     /** stronger promoted roles (for the bots too in offline matches) */
     buffedRoles: false,
     paramedicRole: false,
