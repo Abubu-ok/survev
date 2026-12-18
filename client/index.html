@@ -1280,6 +1280,39 @@
                                         style="width: 100%"
                                     >Start Bot Match</a>
                                 </div>
+                                <!-- Bot mode loadout settings -->
+                                <div id="bot-loadout-settings" class="bot-match-section">
+                                    <div class="bot-match-section-title">Your Loadout</div>
+                                    <div class="bot-loadout-row">
+                                        <input
+                                            type="text"
+                                            id="bot-loadout-player-input"
+                                            placeholder="Item type (e.g. m9_01, ak47_01, perk_...)"
+                                            list="bot-loadout-item-list"
+                                        >
+                                        <input type="number" id="bot-loadout-player-slot" placeholder="slot" min="0" max="3" style="width:40px">
+                                        <input type="number" id="bot-loadout-player-ammo" placeholder="ammo" style="width:50px">
+                                        <input type="number" id="bot-loadout-player-count" placeholder="count" value="1" style="width:50px">
+                                        <button id="bot-loadout-player-add">Add</button>
+                                    </div>
+                                    <datalist id="bot-loadout-item-list"></datalist>
+                                    <div id="bot-loadout-player-list" class="bot-loadout-list"></div>
+
+                                    <div class="bot-match-section-title">Bot Loadout</div>
+                                    <div class="bot-loadout-row">
+                                        <input
+                                            type="text"
+                                            id="bot-loadout-bot-input"
+                                            placeholder="Item type (e.g. m9_01, ak47_01, perk_...)"
+                                            list="bot-loadout-item-list"
+                                        >
+                                        <input type="number" id="bot-loadout-bot-slot" placeholder="slot" min="0" max="3" style="width:40px">
+                                        <input type="number" id="bot-loadout-bot-ammo" placeholder="ammo" style="width:50px">
+                                        <input type="number" id="bot-loadout-bot-count" placeholder="count" value="1" style="width:50px">
+                                        <button id="bot-loadout-bot-add">Add</button>
+                                    </div>
+                                    <div id="bot-loadout-bot-list" class="bot-loadout-list"></div>
+                                </div>
                                 <div class="btns-double-row">
                                     <a
                                         class="btn-darken menu-option btn-team-option"

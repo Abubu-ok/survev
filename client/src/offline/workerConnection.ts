@@ -14,6 +14,10 @@ export type OfflineToWorker =
         customBots: CustomBot[];
         /** when the player filled in the level boxes: each custom bot's level, then every other bot's (see planBots) */
         plan?: BotPlan;
+        /** starting items granted to the real player after game start (bot matches only) */
+        botLoadoutPlayer: LoadoutItem[];
+        /** starting items granted to every bot after game start (bot matches only) */
+        botLoadoutBot: LoadoutItem[];
         joinToken: string;
     }
     | { type: "data"; data: ArrayBuffer }
@@ -42,6 +46,32 @@ export interface CustomBot {
 export const CUSTOM_TEAM = { random: 0, mine: -1, enemy: -2 } as const;
 /** How many numbered squads the player can sort their bots into. */
 export const CUSTOM_SQUADS = 8;
+
+/** One starting loadout item to grant after the match starts. */
+export interface LoadoutItem {
+    type: string;
+    /** weapon slot index if it's a weapon (0=primary,1=secondary,2=melee,3=throwable) */
+    slot?: number;
+    /** ammo for weapons */
+    ammo?: number;
+    /** count for inventory items/perks */
+    count?: number;
+}
+
+/** Cleans up a loadout list from config/URL: valid item types only, sensible counts. */
+export function cleanLoadout(list: unknown): LoadoutItem[] {
+    if (!Array.isArray(list)) return [];
+    const out: LoadoutItem[] = [];
+    for (const item of list) {
+        const type = String(item?.type ?? "").trim();
+        if (!type) continue;
+        const slot = item?.slot !== undefined ? Math.round(Number(item.slot)) : undefined;
+        const ammo = item?.ammo !== undefined ? Math.max(0, Math.floor(Number(item.ammo) || 0)) : undefined;
+        const count = item?.count !== undefined ? Math.max(0, Math.floor(Number(item.count) || 0)) : undefined;
+        out.push({ type, slot, ammo, count });
+    }
+    return out;
+}
 
 /** Cleans up a custom bot list from the URL or saved settings: real names, sensible levels, no repeats. */
 export function cleanCustomBots(list: unknown): CustomBot[] {
@@ -122,11 +152,15 @@ export function makeOfflineUrl(
     botLevel = 5,
     customBots: CustomBot[] = [],
     levelCounts?: number[],
+    botLoadoutPlayer: LoadoutItem[] = [],
+    botLoadoutBot: LoadoutItem[] = [],
 ) {
     const params = new URLSearchParams({ teamMode: `${teamMode}`, map: mapName, level: `${botLevel}` });
     if (botCount > 0) params.set("bots", `${botCount}`);
     if (customBots.length) params.set("custom", JSON.stringify(customBots));
     if (levelCounts?.some((n) => n > 0)) params.set("levels", cleanLevelCounts(levelCounts).join(","));
+    if (botLoadoutPlayer.length) params.set("loadoutPlayer", JSON.stringify(botLoadoutPlayer));
+    if (botLoadoutBot.length) params.set("loadoutBot", JSON.stringify(botLoadoutBot));
     return `${OFFLINE_URL_PREFIX}game?${params.toString()}`;
 }
 
@@ -173,6 +207,19 @@ export class WorkerConnection extends Connection {
         }
         customBots = customBots.slice(0, botCount);
 
+        let botLoadoutPlayer: LoadoutItem[] = [];
+        let botLoadoutBot: LoadoutItem[] = [];
+        try {
+            botLoadoutPlayer = cleanLoadout(JSON.parse(params.get("loadoutPlayer") ?? "[]"));
+        } catch {
+            botLoadoutPlayer = [];
+        }
+        try {
+            botLoadoutBot = cleanLoadout(JSON.parse(params.get("loadoutBot") ?? "[]"));
+        } catch {
+            botLoadoutBot = [];
+        }
+
         this.worker = new Worker(new URL("./offlineWorker.ts", import.meta.url), {
             type: "module",
             name: "survev-offline-game",
@@ -202,7 +249,18 @@ export class WorkerConnection extends Connection {
             this.finish(1011, "server_crashed");
         };
 
-        this.post({ type: "create", teamMode, mapName, botCount, botLevel, customBots, plan, joinToken });
+        this.post({
+            type: "create",
+            teamMode,
+            mapName,
+            botCount,
+            botLevel,
+            customBots,
+            plan,
+            botLoadoutPlayer,
+            botLoadoutBot,
+            joinToken,
+        });
     }
 
     private post(msg: OfflineToWorker, transfer: Transferable[] = []) {

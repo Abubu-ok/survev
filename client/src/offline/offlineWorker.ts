@@ -141,6 +141,8 @@ self.onmessage = (e: MessageEvent<OfflineToWorker>) => {
                 teamMode: msg.teamMode as TeamMode,
                 mapName: msg.mapName as MapDefKey,
             });
+            game.playerLoadout = msg.botLoadoutPlayer ?? [];
+            game.botLoadout = msg.botLoadoutBot ?? [];
             console.log(
                 `[offline] created ${msg.mapName} game (${msg.botCount} bots, level ${msg.botLevel}) in ${
                     Math.round(performance.now() - createStart)

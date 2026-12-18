@@ -2,6 +2,7 @@ import { inject as injectAnalytics } from "@vercel/analytics";
 import $ from "jquery";
 import * as PIXI from "pixi.js-legacy";
 import { GameConfig } from "../../shared/gameConfig.ts";
+import { GameObjectDefs } from "../../shared/defs/register.ts";
 import * as net from "../../shared/net/net.ts";
 import type {
     FindGameBody,
@@ -26,9 +27,11 @@ import { BALANCED_BOT_LEVEL, BOT_MATCH_MODES, defaultBotsFor, LAG_WARNING_BOTS }
 import {
     cleanCustomBots,
     cleanLevelCounts,
+    cleanLoadout,
     CUSTOM_SQUADS,
     CUSTOM_TEAM,
     type CustomBot,
+    type LoadoutItem,
     makeOfflineUrl,
     MAX_LEVEL_BOX_BOTS,
 } from "./offline/workerConnection.ts";
@@ -204,6 +207,7 @@ export class Application {
             });
             this.initBotMatchMenu();
             this.initCustomBotsMenu();
+            this.initBotLoadoutMenu();
             const buffedRoles = $<HTMLInputElement>("#buffed-roles-checkbox");
             buffedRoles.prop("checked", !!this.config.get("buffedRoles"));
             buffedRoles.on("change", () => {
@@ -874,7 +878,18 @@ export class Application {
         const levels = useLevelBoxes ? this.levelCounts() : undefined;
         const botLevel = useLevelBoxes ? BALANCED_BOT_LEVEL : this.config.get("botLevel")!;
         this.joinGame({
-            urls: [makeOfflineUrl(teamMode, mapName, botCount, botLevel, this.customBots(), levels)],
+            urls: [
+                makeOfflineUrl(
+                    teamMode,
+                    mapName,
+                    botCount,
+                    botLevel,
+                    this.customBots(),
+                    levels,
+                    this.config.get("botLoadoutPlayer"),
+                    this.config.get("botLoadoutBot"),
+                ),
+            ],
             joinToken: `offline-${Date.now()}-${Math.random().toString(36).slice(2)}`,
         });
     }
@@ -1144,6 +1159,120 @@ export class Application {
             this.config.set("botModeIdx", Number(modeSelect.val()));
             refreshTotal();
         });
+    }
+
+    /** Sets up bot mode loadout settings: editable item lists for player and bots. */
+    initBotLoadoutMenu() {
+        const datalist = $("#bot-loadout-item-list");
+        const availableLoot = GameObjectDefs.getAllTypes()
+            .filter((type) => {
+                try {
+                    return !!("lootImg" in GameObjectDefs.typeToDef(type));
+                } catch {
+                    return false;
+                }
+            });
+
+        // populate autocomplete datalist
+        datalist.empty();
+        for (const type of availableLoot) {
+            datalist.append($("<option>").val(type));
+        }
+
+        // render a loadout list from config into a container
+        const renderLoadout = (containerId: string, configKey: ConfigKey) => {
+            const container = $(`#${containerId}`);
+            container.empty();
+            const items = cleanLoadout(this.config.get(configKey));
+            for (const [i, item] of items.entries()) {
+                const meta = [];
+                if (item.slot !== undefined) meta.push(`slot ${item.slot}`);
+                if (item.ammo !== undefined) meta.push(`ammo ${item.ammo}`);
+                if (item.count !== undefined && item.count > 1) meta.push(`x${item.count}`);
+                const row = $("<div>").addClass("bot-loadout-item");
+                row.append($("<span>").addClass("bot-loadout-item-type").text(item.type));
+                if (meta.length) row.append($("<span>").addClass("bot-loadout-item-meta").text(meta.join(" | ")));
+                const remove = $("<button>").addClass("bot-loadout-item-remove").text("✕");
+                remove.on("click", (e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    items.splice(i, 1);
+                    this.config.set(configKey, items);
+                    renderLoadout(containerId, configKey);
+                });
+                row.append(remove);
+                container.append(row);
+            }
+        };
+
+        // sync config from DOM whenever a config key changes
+        const syncConfig = (configKey: ConfigKey, getItems: () => LoadoutItem[]) => {
+            this.config.addModifiedListener((key?: ConfigKey) => {
+                if (!key || key === configKey) {
+                    renderLoadout(
+                        configKey === "botLoadoutPlayer" ? "bot-loadout-player-list" : "bot-loadout-bot-list",
+                        configKey,
+                    );
+                }
+            });
+        };
+
+        // Player loadout
+        const playerInput = $<HTMLInputElement>("#bot-loadout-player-input");
+        const playerSlot = $<HTMLInputElement>("#bot-loadout-player-slot");
+        const playerAmmo = $<HTMLInputElement>("#bot-loadout-player-ammo");
+        const playerCount = $<HTMLInputElement>("#bot-loadout-player-count");
+        const playerAdd = $("#bot-loadout-player-add");
+
+        playerAdd.on("click", () => {
+            const type = String(playerInput.val()).trim();
+            if (!type || !availableLoot.includes(type)) {
+                playerInput.val("").focus();
+                return;
+            }
+            const slot = playerSlot.val() ? Number(playerSlot.val()) : undefined;
+            const ammo = playerAmmo.val() ? Number(playerAmmo.val()) : undefined;
+            const count = playerCount.val() ? Math.max(1, Number(playerCount.val())) : 1;
+            const items = cleanLoadout(this.config.get("botLoadoutPlayer"));
+            items.push({ type, slot, ammo, count });
+            this.config.set("botLoadoutPlayer", items);
+            playerInput.val("").focus();
+            playerSlot.val("");
+            playerAmmo.val("");
+            playerCount.val("1");
+        });
+
+        // Bot loadout
+        const botInput = $<HTMLInputElement>("#bot-loadout-bot-input");
+        const botSlot = $<HTMLInputElement>("#bot-loadout-bot-slot");
+        const botAmmo = $<HTMLInputElement>("#bot-loadout-bot-ammo");
+        const botCount = $<HTMLInputElement>("#bot-loadout-bot-count");
+        const botAdd = $("#bot-loadout-bot-add");
+
+        botAdd.on("click", () => {
+            const type = String(botInput.val()).trim();
+            if (!type || !availableLoot.includes(type)) {
+                botInput.val("").focus();
+                return;
+            }
+            const slot = botSlot.val() ? Number(botSlot.val()) : undefined;
+            const ammo = botAmmo.val() ? Number(botAmmo.val()) : undefined;
+            const count = botCount.val() ? Math.max(1, Number(botCount.val())) : 1;
+            const items = cleanLoadout(this.config.get("botLoadoutBot"));
+            items.push({ type, slot, ammo, count });
+            this.config.set("botLoadoutBot", items);
+            botInput.val("").focus();
+            botSlot.val("");
+            botAmmo.val("");
+            botCount.val("1");
+        });
+
+        // initial render
+        renderLoadout("bot-loadout-player-list", "botLoadoutPlayer" as ConfigKey);
+        renderLoadout("bot-loadout-bot-list", "botLoadoutBot" as ConfigKey);
+
+        syncConfig("botLoadoutPlayer" as ConfigKey, () => cleanLoadout(this.config.get("botLoadoutPlayer")));
+        syncConfig("botLoadoutBot" as ConfigKey, () => cleanLoadout(this.config.get("botLoadoutBot")));
     }
 
     findGame(

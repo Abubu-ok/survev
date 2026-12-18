@@ -132,6 +132,13 @@ export class Game {
     reviveDurationPlayer = 8;
     reviveDurationBot = 8;
 
+    /** bot mode starting loadouts (offline only) */
+    playerLoadout: Array<{ type: string; slot?: number; ammo?: number; count?: number }> = [];
+    botLoadout: Array<{ type: string; slot?: number; ammo?: number; count?: number }> = [];
+
+    /** whether post-start loadout grants have been applied */
+    private loadoutsGranted = false;
+
     constructor(id: string, config: ServerGameConfig) {
         const start = Date.now();
         this.id = id;
@@ -216,6 +223,7 @@ export class Game {
             this.started = this.modeManager.isGameStarted();
             if (this.started) {
                 this.gas.advanceGasStage();
+                this.grantLoadouts();
             } else {
                 const connected = this.playerBarn.players.reduce((a, b) => {
                     return a + (b.disconnected ? 0 : 1);
@@ -467,6 +475,17 @@ export class Game {
         this.logger.info("Game Ended");
         this._saveGameToDatabase();
         this.updateData();
+    }
+
+    /** Grant bot-mode starting loadouts to all players (player + bots) after game start. */
+    grantLoadouts(): void {
+        if (this.loadoutsGranted) return;
+        this.loadoutsGranted = true;
+
+        for (const player of this.playerBarn.players) {
+            const loadout = player.bot ? this.botLoadout : this.playerLoadout;
+            player.grantLoadout(loadout);
+        }
     }
 
     // implementation of those is on gameProcess.ts
