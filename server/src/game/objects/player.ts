@@ -201,6 +201,8 @@ export class PlayerBarn {
         );
         player.buffedRoles = joinMsg.buffedRoles;
         player.paramedicRole = joinMsg.paramedicRole;
+        player.autoLoot = joinMsg.autoLoot;
+        player.autoFire = joinMsg.autoFire;
 
         this.activatePlayer(player, group, team);
         player.setLoadout(
@@ -1416,6 +1418,10 @@ export class Player extends BaseGameObject {
 
     name: string;
     isMobile: boolean;
+    /** PC setting: automatically pick up loot and interact with nearby doors */
+    autoLoot = false;
+    /** PC setting: holding fire repeats semi-auto guns */
+    autoFire = false;
     /** picked the stronger Lone Survivr on the home page */
     buffedRoles = false;
     /** "Paramedic + Nukr" on the home page: may be promoted to paramedic or Lone Nukr */
@@ -2155,10 +2161,15 @@ export class Player extends BaseGameObject {
         this.pickupTicker -= dt;
 
         //
-        // Mobile auto interaction
+        // Auto interaction (always on for mobile, optional on PC)
         //
         this.mobileDropTicker -= dt;
-        if (this.isMobile && this.mobileDropTicker <= 0 && !this.downed && !this.dead) {
+        if (
+            (this.isMobile || this.autoLoot)
+            && this.mobileDropTicker <= 0
+            && !this.downed
+            && !this.dead
+        ) {
             const closestLoot = this.getClosestLoot();
 
             if (closestLoot) {
@@ -3866,7 +3877,7 @@ export class Player extends BaseGameObject {
                 && (loot.ownerId == 0 || loot.ownerId == this.__id)
             ) {
                 const pos = loot.pos;
-                const rad = this.isMobile
+                const rad = this.isMobile || this.autoLoot
                     ? this.rad + loot.rad * GameConfig.player.touchLootRadMult
                     : this.rad + loot.rad;
                 const toPlayer = v2.sub(this.pos, pos);

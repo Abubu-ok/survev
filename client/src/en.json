@@ -78,6 +78,8 @@
   "index-client-side-rotation": "Client side player rotation",
   "index-screen-shake": "Screen shake",
   "index-anon-player-names": "Anonymize player names",
+  "index-auto-loot": "Auto loot",
+  "index-auto-fire": "Auto fire",
   "index-master-volume": "Master Volume",
   "index-sfx-volume": "SFX Volume",
   "index-music-volume": "Music Volume",

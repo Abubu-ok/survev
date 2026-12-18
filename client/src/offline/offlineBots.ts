@@ -8433,6 +8433,8 @@ export class OfflineBotManager {
         // bots now follow and protect it like any other person
         p.bot = false;
         p.isMobile = me.isMobile;
+        p.autoLoot = me.autoLoot;
+        p.autoFire = me.autoFire;
         // opt-in roles go by the person, not the body
         p.paramedicRole = me.paramedicRole;
         p.loadout.emotes = [...me.loadout.emotes];

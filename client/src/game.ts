@@ -198,6 +198,8 @@ export class Game {
                 joinMessage.name = name;
                 joinMessage.useTouch = device.touch;
                 joinMessage.isMobile = device.mobile || window.mobile!;
+                joinMessage.autoLoot = !!this.m_config.get("autoLoot");
+                joinMessage.autoFire = !!this.m_config.get("autoFire");
                 joinMessage.bot = false;
                 joinMessage.buffedRoles = !!this.m_config.get("buffedRoles");
                 joinMessage.paramedicRole = !!this.m_config.get("paramedicRole");
@@ -433,7 +435,7 @@ export class Game {
         this.debugHUD.m_update(dt, this);
 
         if (this.editorAllowed) {
-            if (this.m_input.keyPressed(Key.Tilde)) {
+            if (this.m_inputBinds.isBindPressed(Input.ToggleEditor)) {
                 if (this.editor) this.editor.setEnabled(!this.editor.enabled);
                 else this.loadEditor(true);
             }
