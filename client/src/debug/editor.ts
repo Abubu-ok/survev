@@ -267,6 +267,39 @@ export class Editor {
                 this.sendMsg = true;
             });
         }
+
+        {
+            const folder = tools.addFolder({
+                title: "Lake Current",
+                expanded: false,
+            });
+
+            folder.addBinding(this.toolParams, "lakeCurrentEnabled", {
+                label: "Enabled",
+            });
+            folder.addBinding(this.toolParams, "lakeCurrentSpeed", {
+                label: "Speed",
+                min: 0,
+                max: 500,
+                step: 0.5,
+            });
+            folder.addBinding(this.toolParams, "lakeCurrentTangential", {
+                label: "Tangential Weight",
+                min: 0,
+                max: 1,
+                step: 0.05,
+            });
+            folder.addBinding(this.toolParams, "lakeCurrentInward", {
+                label: "Centering Weight",
+                min: 0,
+                max: 1,
+                step: 0.05,
+            });
+            folder.on("change", () => {
+                this.sendMsg = true;
+                this.config.set("debugTools", this.toolParams);
+            });
+        }
         //
         // Renderer
         //
@@ -429,6 +462,11 @@ export class Editor {
         msg.godMode = this.toolParams.godMode;
         msg.moveObjs = this.toolParams.moveObjs;
         msg.preventGameStart = this.toolParams.preventGameStart;
+
+        msg.lakeCurrentEnabled = this.toolParams.lakeCurrentEnabled;
+        msg.lakeCurrentSpeed = this.toolParams.lakeCurrentSpeed;
+        msg.lakeCurrentTangential = this.toolParams.lakeCurrentTangential;
+        msg.lakeCurrentInward = this.toolParams.lakeCurrentInward;
 
         return msg;
     }

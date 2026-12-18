@@ -17,7 +17,6 @@ import type { Structure } from "./structure.ts";
 
 const AMMO_OFFSET_X = 0.75;
 const AMMO_OFFSET_Y = -0.075;
-
 type LootTierItem = MapDef["lootTable"][string][number];
 
 export class LootBarn {
@@ -368,6 +367,8 @@ export class Loot extends BaseGameObject {
         v2.set(this.pos, v2.add(this.pos, v2.mul(this.vel, dt)));
 
         const originalLayer = this.layer;
+        // Central lake behaviour only applies to multifaction maps (and variants).
+        const isMultiFaction = this.game.map.mapDef.mapId === GameConfig.MapId.MultiFaction;
 
         let finalStair: Structure["stairs"][0] | undefined;
 
@@ -384,6 +385,22 @@ export class Loot extends BaseGameObject {
         const onStairs = this.layer & 0x2;
 
         let objs = this.game.grid.intersectGameObject(this);
+
+        // pre-pass: detect if loot is on/near any bridge structure so that
+        // every obstacle component on the bridge (pillars, walls, rails, etc.)
+        // is pass-through, not just those whose type starts with "bridge_"
+        // (multifaction maps only)
+        let nearBridge = false;
+        if (isMultiFaction) {
+            for (let i = 0; i < objs.length; i++) {
+                const objType = (objs[i] as { type?: string }).type;
+                if (objType && objType.startsWith("bridge_")) {
+                    nearBridge = true;
+                    break;
+                }
+            }
+        }
+
         for (let i = 0; i < objs.length; i++) {
             const obj = objs[i];
 
@@ -392,6 +409,10 @@ export class Loot extends BaseGameObject {
                     if (!obj.collidable) continue;
                     if (!util.sameLayer(obj.layer, this.layer)) continue;
                     if (obj.dead) continue;
+                    // on a bridge, all obstacle components are pass-through
+                    if (isMultiFaction && (nearBridge || obj.type.startsWith("bridge_"))) {
+                        break;
+                    }
 
                     const collision = collider.intersectCircle(
                         obj.collider,
@@ -455,8 +476,31 @@ export class Loot extends BaseGameObject {
             }
         }
 
+        // Multifaction central lake: loot leaving bridge stairs must return to
+        // the ground layer (0), never the bunker layer (1), so it keeps
+        // colliding with ground obstacles and other loot after passing a bridge.
+        if (
+            this.game.map.mapDef.mapId === GameConfig.MapId.MultiFaction
+            && this.layer === 1
+        ) {
+            for (let i = 0; i < this.game.map.lakes.length; i++) {
+                const lake = this.game.map.lakes[i];
+                if (
+                    coldet.testPointAabb(this.pos, lake.aabb.min, lake.aabb.max)
+                    && math.pointInsidePolygon(this.pos, lake.waterPoly)
+                ) {
+                    this.layer = 0;
+                    break;
+                }
+            }
+        }
+
         if (this.layer === 0) {
             this.bellowBridge = false;
+        }
+
+        if (isMultiFaction && nearBridge) {
+            this.bellowBridge = true;
         }
 
         if (finalStair?.lootOnly) {
@@ -488,6 +532,47 @@ export class Loot extends BaseGameObject {
                 finalRiver.spline.getClosestTtoPoint(this.pos),
             );
             this.pushLoot(tangent, 0.5 * dt);
+        }
+
+        // central lake current: loot in a looped lake (e.g. the multifaction
+        // central lake) flows counter-clockwise around the lake center, with a
+        // centering pull toward the lake centerline so it stays off both shores
+        // instead of washing up. Only affects loot over water, not on the
+        // central structure concrete. Multifaction maps only.
+        if (isMultiFaction && this.game.lakeCurrentEnabled) {
+            for (let i = 0; i < this.game.map.lakes.length; i++) {
+                const lake = this.game.map.lakes[i];
+                if (
+                    surface.type
+                    || !coldet.testPointAabb(this.pos, lake.aabb.min, lake.aabb.max)
+                    || !math.pointInsidePolygon(this.pos, lake.waterPoly)
+                ) continue;
+
+                const radialOut = v2.sub(this.pos, lake.center);
+                const radialDist = v2.length(radialOut);
+                if (radialDist < 1) continue;
+
+                // counter-clockwise tangent around the lake center
+                const tangent = v2.perp(v2.div(radialOut, radialDist));
+                // pull toward the middle of the water ring (the centerline), away
+                // from both the inner and outer shores
+                const t = lake.spline.getClosestTtoPoint(this.pos);
+                const onCenterline = lake.spline.getPos(t);
+                const toCenter = v2.normalizeSafe(
+                    v2.sub(onCenterline, this.pos),
+                    v2.create(0.0, 0.0),
+                );
+
+                const inwardWeight = this.game.lakeCurrentInward;
+                const flowDir = v2.add(
+                    v2.mul(toCenter, inwardWeight),
+                    v2.mul(tangent, this.game.lakeCurrentTangential),
+                );
+
+                const flow = v2.normalize(flowDir);
+                this.pushLoot(flow, this.game.lakeCurrentSpeed * dt);
+                break;
+            }
         }
 
         if (this.layer !== originalLayer) {

@@ -122,6 +122,12 @@ export class Game {
     preventStart = false;
     debugSpeedMulti = 1;
 
+    // lake current (edit-mode only, mid-game tuning)
+    lakeCurrentEnabled = true;
+    lakeCurrentSpeed = 0.5;
+    lakeCurrentTangential = 0.7;
+    lakeCurrentInward = 0.3;
+
     constructor(id: string, config: ServerGameConfig) {
         const start = Date.now();
         this.id = id;
