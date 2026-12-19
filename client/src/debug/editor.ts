@@ -282,8 +282,8 @@ export class Editor {
             folder.addBinding(this.toolParams, "lakeCurrentSpeed", {
                 label: "Speed",
                 min: 0,
-                max: 100,
-                step: 0.05,
+                max: 500,
+                step: 0.5,
             });
             folder.addBinding(this.toolParams, "lakeCurrentTangential", {
                 label: "Tangential Weight",

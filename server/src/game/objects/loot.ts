@@ -17,13 +17,6 @@ import type { Structure } from "./structure.ts";
 
 const AMMO_OFFSET_X = 0.75;
 const AMMO_OFFSET_Y = -0.075;
-// distance from a bridge column at which lake current starts steering around it
-const LAKE_AVOID_MARGIN = 4.0;
-// lateral steering weight used to route lake loot around obstacles
-const LAKE_AVOID_LATERAL_WEIGHT = 1.0;
-// scale applied to the centerline pull while avoiding an obstacle
-const LAKE_AVOID_CENTERING_SCALE = 0.15;
-
 type LootTierItem = MapDef["lootTable"][string][number];
 
 export class LootBarn {
@@ -386,11 +379,23 @@ export class Loot extends BaseGameObject {
             type: "",
             zIdx: 0,
         };
-        let avoidObstacles: Collider[] | undefined;
 
         const onStairs = this.layer & 0x2;
 
         let objs = this.game.grid.intersectGameObject(this);
+
+        // pre-pass: detect if loot is on/near any bridge structure so that
+        // every obstacle component on the bridge (pillars, walls, rails, etc.)
+        // is pass-through, not just those whose type starts with "bridge_"
+        let nearBridge = false;
+        for (let i = 0; i < objs.length; i++) {
+            const objType = (objs[i] as { type?: string }).type;
+            if (objType && objType.startsWith("bridge_")) {
+                nearBridge = true;
+                break;
+            }
+        }
+
         for (let i = 0; i < objs.length; i++) {
             const obj = objs[i];
 
@@ -399,18 +404,9 @@ export class Loot extends BaseGameObject {
                     if (!obj.collidable) continue;
                     if (!util.sameLayer(obj.layer, this.layer)) continue;
                     if (obj.dead) continue;
-
-                    if (
-                        this.game.lakeCurrentEnabled
-                        && obj.type.startsWith("bridge_")
-                        && obj.type.endsWith("_under_column")
-                        && collider.intersectCircle(
-                            obj.collider,
-                            this.pos,
-                            this.rad + LAKE_AVOID_MARGIN,
-                        )
-                    ) {
-                        (avoidObstacles ??= []).push(obj.collider);
+                    // on a bridge, all obstacle components are pass-through
+                    if (nearBridge || obj.type.startsWith("bridge_")) {
+                        break;
                     }
 
                     const collision = collider.intersectCircle(
@@ -479,6 +475,10 @@ export class Loot extends BaseGameObject {
             this.bellowBridge = false;
         }
 
+        if (nearBridge) {
+            this.bellowBridge = true;
+        }
+
         if (finalStair?.lootOnly) {
             this.bellowBridge = true;
         }
@@ -539,62 +539,11 @@ export class Loot extends BaseGameObject {
                     v2.create(0.0, 0.0),
                 );
 
-                // steer around obstacles (e.g. bridge columns) that would
-                // otherwise pin loot against them and block the flow
-                let avoidingObstacle = false;
-                let bypassDir: Vec2 | undefined;
-                if (avoidObstacles?.length) {
-                    let nearestDist = Number.MAX_VALUE;
-                    let nearestCenter: Vec2 | undefined;
-                    for (let j = 0; j < avoidObstacles.length; j++) {
-                        const col = avoidObstacles[j];
-                        let center: Vec2;
-                        let distSqr: number;
-                        if (col.type === collider.Type.Aabb) {
-                            center = v2.mul(v2.add(col.min, col.max), 0.5);
-                            const closest = v2.create(
-                                math.clamp(this.pos.x, col.min.x, col.max.x),
-                                math.clamp(this.pos.y, col.min.y, col.max.y),
-                            );
-                            distSqr = v2.lengthSqr(v2.sub(this.pos, closest));
-                        } else {
-                            center = col.pos;
-                            const diff = v2.sub(this.pos, col.pos);
-                            const dist = v2.length(diff);
-                            const gap = Math.max(dist - col.rad, 0);
-                            distSqr = gap * gap;
-                        }
-                        if (distSqr < nearestDist) {
-                            nearestDist = distSqr;
-                            nearestCenter = center;
-                        }
-                    }
-
-                    if (nearestCenter) {
-                        const radialOutUnit = v2.div(radialOut, radialDist);
-                        const fromObstacle = v2.sub(this.pos, nearestCenter);
-                        // pass on the side away from the obstacle; when
-                        // perfectly aligned, default to the inner shore side
-                        bypassDir =
-                            v2.dot(fromObstacle, radialOutUnit) > 0.01
-                                ? radialOutUnit
-                                : v2.neg(radialOutUnit);
-                        avoidingObstacle = true;
-                    }
-                }
-
-                const inwardWeight = this.game.lakeCurrentInward
-                    * (avoidingObstacle ? LAKE_AVOID_CENTERING_SCALE : 1);
+                const inwardWeight = this.game.lakeCurrentInward;
                 const flowDir = v2.add(
                     v2.mul(toCenter, inwardWeight),
                     v2.mul(tangent, this.game.lakeCurrentTangential),
                 );
-                if (bypassDir) {
-                    v2.set(
-                        flowDir,
-                        v2.add(flowDir, v2.mul(bypassDir, LAKE_AVOID_LATERAL_WEIGHT)),
-                    );
-                }
 
                 const flow = v2.normalize(flowDir);
                 this.pushLoot(flow, this.game.lakeCurrentSpeed * dt);

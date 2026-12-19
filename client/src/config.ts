@@ -32,9 +32,9 @@ export const debugToolsConfig = {
     preventGameStart: false,
 
     lakeCurrentEnabled: true,
-    lakeCurrentSpeed: 0.5,
-    lakeCurrentTangential: 0.7,
-    lakeCurrentInward: 0.3,
+    lakeCurrentSpeed: 80,
+    lakeCurrentTangential: 1.0,
+    lakeCurrentInward: 1.0,
 
     reviveDurationPlayer: 8,
     reviveDurationBot: 8,
