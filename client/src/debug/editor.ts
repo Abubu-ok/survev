@@ -252,6 +252,9 @@ export class Editor {
             folder.addBinding(this.toolParams, "moveObjs", {
                 label: "Move Objects",
             });
+            folder.addBinding(this.toolParams, "infiniteMagazine", {
+                label: "Infinite Magazine",
+            });
             folder.addBinding(this.toolParams, "preventGameStart", {
                 label: "Prevent Game Start",
             });
@@ -490,6 +493,7 @@ export class Editor {
         msg.godMode = this.toolParams.godMode;
         msg.moveObjs = this.toolParams.moveObjs;
         msg.preventGameStart = this.toolParams.preventGameStart;
+        msg.infiniteMagazine = this.toolParams.infiniteMagazine;
 
         msg.lakeCurrentEnabled = this.toolParams.lakeCurrentEnabled;
         msg.lakeCurrentSpeed = this.toolParams.lakeCurrentSpeed;

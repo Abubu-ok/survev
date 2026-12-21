@@ -24,6 +24,7 @@ export class EditMsg implements AbstractMsg {
     godMode = false;
     moveObjs = false;
     preventGameStart = false;
+    infiniteMagazine = false;
 
     lakeCurrentEnabled = true;
     lakeCurrentSpeed = 0.5;
@@ -68,6 +69,7 @@ export class EditMsg implements AbstractMsg {
         s.writeBoolean(this.godMode);
         s.writeBoolean(this.moveObjs);
         s.writeBoolean(this.preventGameStart);
+        s.writeBoolean(this.infiniteMagazine);
 
         s.writeBoolean(this.lakeCurrentEnabled);
         if (this.lakeCurrentEnabled) {
@@ -115,6 +117,7 @@ export class EditMsg implements AbstractMsg {
         this.godMode = s.readBoolean();
         this.moveObjs = s.readBoolean();
         this.preventGameStart = s.readBoolean();
+        this.infiniteMagazine = s.readBoolean();
 
         this.lakeCurrentEnabled = s.readBoolean();
         if (this.lakeCurrentEnabled) {

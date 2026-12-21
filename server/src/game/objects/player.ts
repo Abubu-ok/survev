@@ -1103,7 +1103,8 @@ export class Player extends BaseGameObject {
 
             // give backpack before heals/ammos
             const rolePack = (this.buffedRoles && roleDef.buffedBackpack) || roleDef.defaultItems.backpack;
-            if (rolePack) {
+            // experimental pack (cloud skin of backpack04) is never dropped on role promotion
+            if (rolePack && this.backpack !== "backpack04_cloud") {
                 if (this.backpack) {
                     this.dropBackPackCopy(this.backpack);
                 }
@@ -1439,6 +1440,7 @@ export class Player extends BaseGameObject {
         noClip: false,
         teleportToPings: false,
         godMode: false,
+        infiniteMagazine: false,
 
         /** drag and drop loot, obstacles, and buildings */
         moveObjMode: <MoveObjsMode> {
@@ -4801,6 +4803,7 @@ export class Player extends BaseGameObject {
         this.debug.noClip = msg.noClip;
         this.debug.teleportToPings = msg.teleportToPings;
         this.debug.godMode = msg.godMode;
+        this.debug.infiniteMagazine = msg.infiniteMagazine;
 
         this.debug.moveObjMode.enabled = msg.moveObjs;
 

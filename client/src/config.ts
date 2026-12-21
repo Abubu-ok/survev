@@ -30,6 +30,7 @@ export const debugToolsConfig = {
     teleportToPings: false,
     moveObjs: false,
     preventGameStart: false,
+    infiniteMagazine: false,
 
     lakeCurrentEnabled: true,
     lakeCurrentSpeed: 80,

@@ -493,6 +493,14 @@ export class WeaponManager {
         );
     }
 
+    /** Editor setting: magazine never depletes, no reload ever needed, no backpack ammo consumed. */
+    hasInfiniteMagazine(weaponDef: GunDef): boolean {
+        return (
+            !weaponDef.ignoreEndlessAmmo
+            && this.player.debug.infiniteMagazine
+        );
+    }
+
     /**
      * Try to schedule a reload action if all conditions are met
      */
@@ -516,6 +524,9 @@ export class WeaponManager {
         }
 
         const isInfinite = this.isInfinite(weaponDef);
+
+        // Editor setting: infinite magazine never needs to reload
+        if (this.hasInfiniteMagazine(weaponDef)) return;
 
         let invAmmo = Infinity;
 
@@ -741,12 +752,13 @@ export class WeaponManager {
         // Belt Fed (Lone Survivr): once an automatic's mag is empty, it carries on firing a round at a time
         // straight out of the backpack instead of stopping to reload (the mag's own rounds go first, so none
         // are wasted)
+        const infiniteMag = this.hasInfiniteMagazine(itemDef);
         const beltFed = this.beltFeeds(itemDef);
         const fromBelt = beltFed && weapon.ammo <= 0;
-        if (fromBelt) weapon.ammo += this.player.invManager.take(itemDef.ammo as InventoryItem, 1);
-        this.scheduledReload = weapon.ammo <= 1 && !beltFed;
+        if (!infiniteMag && fromBelt) weapon.ammo += this.player.invManager.take(itemDef.ammo as InventoryItem, 1);
+        if (!infiniteMag) this.scheduledReload = weapon.ammo <= 1 && !beltFed;
 
-        if (weapon.ammo <= 0) return;
+        if (!infiniteMag && weapon.ammo <= 0) return;
 
         const firstShotAccuracy = weapon.recoilTime <= 0;
 
@@ -768,7 +780,7 @@ export class WeaponManager {
 
         this.player.cancelAction();
 
-        weapon.ammo--;
+        if (!infiniteMag) weapon.ammo--;
         this.player.weapsDirty = true;
         this.player.game.matchRecorder.onShot(this.player);
         this.player.game.antiCheat.onShot(this.player, itemDef);
