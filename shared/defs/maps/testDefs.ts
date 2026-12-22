@@ -38,3 +38,15 @@ export const testFaction = util.mergeDeep(
         },
     } satisfies PartialMapDef,
 ) as MapDef;
+
+export const testMultiFaction = util.mergeDeep(
+    {},
+    testNormal,
+    {
+        gameMode: {
+            factionMode: true,
+            multiFactionMode: true,
+            factions: 4,
+        },
+    } satisfies PartialMapDef,
+) as MapDef;

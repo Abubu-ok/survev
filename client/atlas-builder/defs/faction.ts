@@ -9,6 +9,8 @@ export const FactionAtlas: AtlasDef = {
 
         ...BuildingSprites.greenhouse,
         ...BuildingSprites.bunker_chrys,
+        ...BuildingSprites.bunker_hydra, // red's hydra bunker
+        ...BuildingSprites.bunker_crossing, // across the middle river
 
         ...BuildingSprites.pillbox,
 

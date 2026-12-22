@@ -338,12 +338,12 @@ export class Gas {
         const { map } = this.game;
         const cfg = map.mapDef.gameMode.gas;
 
-        if (cfg?.bunkerPull) {
-            const bunkers = map.structures.filter(s => s.type.startsWith("bunker_structure"));
-            if (bunkers.length) {
-                const { pos, bounds } = bunkers[util.randomInt(0, bunkers.length - 1)];
+        if (cfg?.targetPull && cfg.targets) {
+            const targets = map.structures.filter(s => cfg.targets!.some(t => s.type.startsWith(t)));
+            if (targets.length) {
+                const { pos, bounds } = targets[util.randomInt(0, targets.length - 1)];
                 const middle = v2.mul(v2.add(bounds.min, bounds.max), 0.5);
-                return { amount: cfg.bunkerPull, target: v2.add(pos, middle) };
+                return { amount: cfg.targetPull, target: v2.add(pos, middle) };
             }
         }
 

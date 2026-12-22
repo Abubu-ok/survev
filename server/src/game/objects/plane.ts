@@ -242,6 +242,11 @@ export class PlaneBarn {
      * Called whenever someone is knocked or killed, since that's when alive counts change.
      */
     checkComeback(): void {
+        // 50v50 keeps the original golden airdrop: one a match, as soon as one team gets ahead
+        if (this.game.map.factionMode && !this.game.map.multiFactionMode) {
+            if (this.originalGoldenDue()) this.sendOriginalGolden();
+            return;
+        }
         const team = this.comebackTeam();
         if (team) this.helpLosingTeam(team);
     }
@@ -267,6 +272,86 @@ export class PlaneBarn {
             if (!worst || ratio < worst.ratio) worst = { team: c.team, ratio };
         }
         return worst?.team;
+    }
+
+    /** The original rule (50v50): the golden airdrop hasn't gone out and one team leads by 10% or 5 players. */
+    originalGoldenDue(): boolean {
+        if (this.sentHelp || this.game.gas.circleIdx == 0) return false;
+
+        const aliveCounts = this.game.playerBarn.teams
+            .map((team) => team.livingPlayers.filter((p) => !p.disconnected).length)
+            .filter((count) => count > 0);
+        if (aliveCounts.length < 2) return false;
+
+        const maxAliveCount = Math.max(...aliveCounts);
+        const minAliveCount = Math.min(...aliveCounts);
+
+        const threshold = (maxAliveCount - minAliveCount) / (maxAliveCount + minAliveCount);
+        const difference = maxAliveCount - minAliveCount;
+        return threshold >= 0.1 || difference >= 5;
+    }
+
+    /**
+     * The original golden airdrop (50v50): next to the losing team's player furthest from the winning team,
+     * with an airstrike on the map.
+     */
+    sendOriginalGolden(): void {
+        const aliveTeams = this.game.playerBarn.getAliveTeams();
+        if (aliveTeams.length < 2) return;
+
+        const losingTeam = aliveTeams.reduce((losingTeam, team) =>
+            losingTeam.livingPlayers.length < team.livingPlayers.length
+                ? losingTeam
+                : team
+        );
+        const winningTeam = aliveTeams.reduce((winningTeam, team) =>
+            winningTeam.livingPlayers.length > team.livingPlayers.length
+                ? winningTeam
+                : team
+        );
+
+        const winningTeamMean = v2.create(0, 0);
+        for (let i = 0; i < winningTeam.livingPlayers.length; i++) {
+            const player = winningTeam.livingPlayers[i];
+            if (player.disconnected) continue;
+            winningTeamMean.x += player.pos.x;
+            winningTeamMean.y += player.pos.y;
+        }
+
+        winningTeamMean.x /= winningTeam.livingPlayers.length;
+        winningTeamMean.y /= winningTeam.livingPlayers.length;
+
+        const players = losingTeam.livingPlayers.filter(
+            (p) => !p.disconnected && !this.game.gas.isInGas(p.pos),
+        );
+        if (!players.length) return;
+
+        const furthestLosingTeamPlayer = players.reduce((furthest, current) => {
+            return v2.distance(winningTeamMean, furthest.pos)
+                    > v2.distance(winningTeamMean, current.pos)
+                ? furthest
+                : current;
+        }, players[0]);
+
+        const pos = v2.add(furthestLosingTeamPlayer.pos, v2.randomUnit(5));
+        this.addAirdrop(pos, this.game.map.potatoMode ? "airdrop_crate_04po" : "airdrop_crate_04");
+
+        this.sentHelp = true;
+        this.sentGolden = true;
+
+        const airstrikeRad = 50;
+        const airstrikeTimeBeforeStart = 1.5;
+        const airstrikeInterval = 1;
+        const airstrikePlaneCount = 5;
+        const airstrikePos = this.getAirstrikeZonePos(airstrikeRad);
+
+        this.addAirstrikeZone(
+            airstrikePos,
+            airstrikeRad,
+            airstrikePlaneCount,
+            airstrikeTimeBeforeStart,
+            airstrikeInterval,
+        );
     }
 
     /** kept for anything still asking the old question: is any faction owed a comeback airdrop? */

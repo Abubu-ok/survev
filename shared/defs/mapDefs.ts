@@ -22,7 +22,7 @@ import { Potato } from "./maps/potatoDefs.ts";
 import { PotatoSpring } from "./maps/potatoSpringDefs.ts";
 import { Savannah } from "./maps/savannahDefs.ts";
 import { Snow } from "./maps/snowDefs.ts";
-import { testFaction, testNormal } from "./maps/testDefs.ts";
+import { testFaction, testMultiFaction, testNormal } from "./maps/testDefs.ts";
 import { Turkey } from "./maps/turkeyDefs.ts";
 import { Woods } from "./maps/woodsDefs.ts";
 import { WoodsSnow } from "./maps/woodsSnowDefs.ts";
@@ -76,6 +76,7 @@ const _MapDefs = {
     /* STRIP_FROM_PROD_CLIENT:START */
     test_normal: testNormal,
     test_faction: testFaction,
+    test_multi_faction: testMultiFaction,
     /* STRIP_FROM_PROD_CLIENT:END */
 } satisfies Record<string, MapDef>;
 
@@ -168,7 +169,8 @@ export interface MapDef {
         // per-mode gas tweaks; modes without this use the default gas exactly
         gas?: {
             centerPull?: number; // 0..1, how far each new safe zone is pulled toward the map center
-            bunkerPull?: number; // same, but toward one of the map's bunkers, picked at random each game
+            targetPull?: number; // same, but toward one of `targets`, picked at random each game
+            targets?: string[]; // map objects the zone can close over (types starting with one of these)
             slowAfterClosures?: number; // number of closures before slowMult kicks in
             slowMult?: number; // multiplies the wait and move time of every later stage
         };

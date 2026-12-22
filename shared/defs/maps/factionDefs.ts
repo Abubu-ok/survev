@@ -100,7 +100,10 @@ const mapDef: PartialMapDef = {
         factionMode: true,
         multiFactionMode: false,
         factions: 2,
-        gas: { bunkerPull: 0.8 },
+        gas: {
+            targetPull: 0.8,
+            targets: ["bunker_structure", "club_structure"],
+        },
     },
     /* STRIP_FROM_PROD_CLIENT:START */
     gameConfig: {
@@ -481,9 +484,12 @@ const mapDef: PartialMapDef = {
                 cache_07f: 1,
                 mansion_structure_01: 1,
                 bunker_structure_01: { odds: 1 },
+                bunker_structure_02: 1, // on red's side
                 bunker_structure_03: 1,
                 bunker_structure_04: 1,
+                bunker_structure_05: 1, // across the middle river, if it fits
                 warehouse_complex_01: 1,
+                club_complex_01f: 1, // on blue's side
                 chest_01: 1,
                 chest_03f: 1,
                 mil_crate_02: { odds: 1 },
@@ -506,6 +512,8 @@ const mapDef: PartialMapDef = {
             "bank_01",
             "mansion_structure_01",
             "warehouse_complex_01",
+            "bunker_structure_02",
+            "club_complex_01f",
         ],
     },
     /* STRIP_FROM_PROD_CLIENT:END */

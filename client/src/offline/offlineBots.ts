@@ -661,6 +661,14 @@ function rawGunDps(def: GunDef, dist: number, aimErr = 0.1, moving = true): numb
 /** Typical fighting distances and how often fights happen at each. */
 /** How far (across most of the map) a bot will head for unopened loot when everything closer is done. */
 const EXPLORE_FAR = 700;
+/** exploring: a bunker or cellar container's extra pull, flat and per container left down there (up to 24) */
+const BUNKER_BONUS = 15;
+const BUNKER_SITE_MULT = 1.5;
+/** a bunker this close (the walk there and across it) with at least this much left: go down before the crates up top */
+const BUNKER_NEAR = 90;
+const BUNKER_MIN_LEFT = 6;
+/** the most that can add up to, for pruning */
+const BUNKER_PULL = BUNKER_BONUS + 24 * BUNKER_SITE_MULT;
 
 const FIGHT_RANGES: Array<[dist: number, weight: number]> = [[5, 0.3], [14, 0.4], [28, 0.3]];
 
@@ -2102,9 +2110,14 @@ class OfflineBot {
     /** a loot container further out we're heading for when there's nothing to grab nearby */
     exploreTarget?: Obstacle;
     exploreRetry = 0;
+    /** next look for a bunker close by worth going down into (see pickExplore) */
+    bunkerLookAt = 0;
     /** a breakable obstacle in our way that we're smashing through */
     clearTarget?: Obstacle;
     clearSince = 0;
+    /** the clear target's health when we last saw it go down (or when we picked it), and when */
+    clearHealth = 0;
+    clearProgressAt = 0;
     reviveTarget?: Player;
     /** containers/loot we gave up on; retried later in case the way opened up (a door, a teammate moved) */
     ignored = new IgnoreList(() => this.comms.time);
@@ -3943,6 +3956,26 @@ class OfflineBot {
         ) {
             release();
         }
+        // a bunker or cellar close by with plenty left in it: better than the crates up here, so head down now rather
+        // than once the surface is picked clean (on the way only what's right by us gets opened, see pickLoot).
+        // Not if we're already into a crate, or there's something on the ground really worth having
+        if (
+            sk.smartLoot && !this.target && p.layer === 0 && !(cur && (cur.layer & 1) === 1) && now >= this.bunkerLookAt
+            && !this.crateCommitted() && !(this.lootTarget && this.scoreLoot(this.lootTarget) >= 30)
+            && comms.farSearches > 0
+        ) {
+            this.bunkerLookAt = now + 3;
+            comms.farSearches--;
+            const down = this.bestExplore(BUNKER_NEAR, cur, false, true);
+            if (down && this.siteWorth(down) >= BUNKER_MIN_LEFT) {
+                release();
+                this.exploreTarget = down;
+                comms.exploring.set(down.__id, p);
+                this.crateTarget = undefined;
+                this.lootTarget = undefined;
+                return;
+            }
+        }
         if (!sk.smartLoot || this.lootTarget || this.crateTarget || this.target) return;
         if (now < this.exploreRetry) return;
         // when lots of bots want to look around the map at once, a couple of them do each tick and the rest get
@@ -4032,7 +4065,7 @@ class OfflineBot {
     }
 
     /** The most promising unclaimed loot container within `range` that's not already within crate reach. */
-    bestExplore(range: number, cur: Obstacle | undefined, share = false): Obstacle | undefined {
+    bestExplore(range: number, cur: Obstacle | undefined, share = false, underOnly = false): Obstacle | undefined {
         const p = this.player;
         const sk = this.skill;
         const comms = this.comms;
@@ -4044,6 +4077,7 @@ class OfflineBot {
             if (v2.distance(o.pos, p.pos) > range) continue;
             if (!util.sameLayer(o.layer, p.layer) && !(otherFloor && o.layer < 2)) continue;
             if (this.ignored.has(o.__id) || !isLootContainerFor(o, melee)) continue;
+            if (underOnly && (o.layer & 1) !== 1) continue;
             containers.push(o);
         }
         const open = new Set(containers);
@@ -4064,7 +4098,7 @@ class OfflineBot {
             if (!share && o.parentBuilding && taken.has(o.parentBuilding)) continue;
             const same = util.sameLayer(o.layer, p.layer);
             // (no way it wins, even with the best of everything: the way down to a bunker is slow to work out)
-            if (!same && 25 + 6 + 80 + 32 - v2.distance(o.pos, p.pos) * 0.6 <= bestScore) continue;
+            if (!same && 25 + 6 + 80 + 8 + BUNKER_PULL - v2.distance(o.pos, p.pos) * 0.6 <= bestScore) continue;
             const route = same ? undefined : this.stairRoute(o.pos, o.layer);
             if (!same && !route) continue;
             const d = route ? route.dist : v2.distance(o.pos, p.pos);
@@ -4082,7 +4116,7 @@ class OfflineBot {
             // and what's likely inside, for what we need (a gun locker when unarmed, a chest any time)
             if (sk.smartLoot) score += this.contentsBonus(o.type, noGun) + (isAirdropLoot(o) ? 45 : 0);
             // (can't win even with everything below in its favour)
-            const most = 8 + ((o.layer & 1) === 1 ? 24 : 0);
+            const most = 8 + ((o.layer & 1) === 1 ? BUNKER_PULL : 0);
             if (score + most <= bestScore) continue;
             const b = o.parentBuilding;
             // someone's on it already: worth joining only where there's plenty left (a big building)
@@ -4098,7 +4132,8 @@ class OfflineBot {
                 score += fresh.get(b)! * 16 - 8;
             }
             // a bunker or cellar: the best loot on the map, and a whole site of it once we're down there
-            if ((o.layer & 1) === 1) score += this.siteWorth(o);
+            // (worth the trip down even when it's a fair walk: bots used to pass most of them by)
+            if ((o.layer & 1) === 1) score += BUNKER_BONUS + this.siteWorth(o) * BUNKER_SITE_MULT;
             // somebody else gets there first: go somewhere they aren't
             score -= this.rivalsFor(o.pos, d, 30) * 14;
             if (score > bestScore) {
@@ -7589,6 +7624,8 @@ class OfflineBot {
         if (o === this.clearTarget) return;
         this.clearTarget = o;
         this.clearSince = this.comms.time;
+        this.clearHealth = o.health;
+        this.clearProgressAt = this.comms.time;
         this.path = undefined;
     }
 
@@ -7596,7 +7633,14 @@ class OfflineBot {
         const o = this.clearTarget;
         if (!o) return;
         // give up when it's gone, a fight starts, it takes too long, or we've drifted away from it
-        const tooLong = this.comms.time - this.clearSince > 5;
+        // (or nothing's come off it for a couple of seconds: our swings land on the wall beside it, or we can't
+        // get close enough, so it's quicker to go round, e.g. through the door next to that window)
+        const now = this.comms.time;
+        if (o.health < this.clearHealth) {
+            this.clearHealth = o.health;
+            this.clearProgressAt = now;
+        }
+        const tooLong = now - this.clearSince > 5 || now - this.clearProgressAt > 2;
         const away = !collider.intersectCircle(o.collider, this.player.pos, this.player.rad + 3);
         if (o.dead || this.target || tooLong || away) {
             if (tooLong) this.ignored.add(o.__id);
@@ -7733,6 +7777,30 @@ class OfflineBot {
     useDoors() {
         const p = this.player;
         if (this.doorTimer > this.comms.time || v2.length(this.moveDir) < 0.1) return;
+        // an open door that swung our way and stands across where we're going (someone opened it from the other
+        // side): shut it, and the next press opens it away from us (doors swing away from whoever opens them)
+        for (const o of this.nearObstacles) {
+            const door = o.door;
+            if (!o.isDoor || !door?.open || o.dead) continue;
+            if (!collider.intersectCircle(o.collider, p.pos, o.interactionRad + p.rad)) continue;
+            const ahead = v2.add(p.pos, v2.mul(this.moveDir, 2.5));
+            if (!collider.intersectSegment(o.collider, p.pos, ahead) && !collider.intersectCircle(o.collider, ahead, p.rad)) {
+                continue;
+            }
+            if (!this.canShut(o)) continue;
+            // somebody on the far side would just swing it back at us
+            const shut = v2.rotate(v2.create(1, 0), math.oriToRad(door.closedOri));
+            const mySide = v2.dot(v2.sub(p.pos, o.pos), shut);
+            let other = false;
+            for (const pl of this.game.playerBarn.livingPlayers) {
+                if (pl === p || !util.sameLayer(pl.layer, p.layer) || v2.distance(pl.pos, o.pos) > 4) continue;
+                if (v2.dot(v2.sub(pl.pos, o.pos), shut) * mySide < 0) other = true;
+            }
+            if (other) continue;
+            this.inputs.push(Input.Use);
+            this.doorTimer = this.comms.time + 0.4;
+            return;
+        }
         for (const o of this.nearObstacles) {
             if (!o.isDoor || !o.door || o.door.open || o.door.locked || !o.door.canUse) continue;
             // same reach check the server uses for interacting
@@ -7746,6 +7814,21 @@ class OfflineBot {
         }
     }
 
+    /**
+     * An open door we can simply shut: one that swung over to our side of its doorway (opened from the other side, or
+     * by us on the way through, and now standing across the corridor). Doors swing away from whoever opens them,
+     * so shutting it clears our side, and opening it again swings it away from us.
+     */
+    canShut(o: Obstacle): boolean {
+        const door = o.door;
+        if (!o.isDoor || !door?.open || door.locked || !door.canUse || door.autoOpen || door.openOneWay) return false;
+        if (door.slideToOpen || o.dead) return false;
+        const box = collider.toAabb(o.collider);
+        const mid = v2.mul(v2.add(box.min, box.max), 0.5);
+        const shut = v2.rotate(v2.create(1, 0), math.oriToRad(door.closedOri));
+        return v2.dot(v2.sub(mid, o.pos), shut) * v2.dot(v2.sub(this.player.pos, o.pos), shut) > 0;
+    }
+
     isBlocking(o: Obstacle) {
         if (o.dead || !o.collidable || !util.sameLayer(o.layer, this.player.layer)) return false;
         // closed doors are fine (we open them); an open door sticks out beside the doorway like a wall
@@ -7756,6 +7839,8 @@ class OfflineBot {
                 !o.door.open && o.door.openOneWay && o.door.autoOpen
                 && o.getPlayerSide(this.player) !== o.door.openOneWay
             ) return true;
+            // open, but standing across our side of the doorway: no wall, we shut it when we get there (useDoors)
+            if (o.door.open && this.canShut(o)) return false;
             return o.door.open;
         }
         // a door counting down to open (a bank vault): wait at it rather than treat it as a wall
@@ -7894,7 +7979,7 @@ class OfflineBot {
     }
 
     /** our walk across a cellar/bunker: the route's corners, and how far it still is */
-    private under?: { goal: Vec2; at: number; path: Vec2[]; wp?: Vec2; wpAt: number };
+    private under?: { goal: Vec2; at: number; path: Vec2[]; wp?: Vec2; wpAt: number; leaving?: Building };
 
     /** a spot inside a building we found no route to (so we don't search again every step) */
     private noRoute?: { goal: Vec2; at: number };
@@ -7910,7 +7995,14 @@ class OfflineBot {
         const surface = p.layer === 0;
         // (on the surface: once on a route, keep to it; walking straight at its next corner ends the detour)
         const onRoute = !!this.under && v2.distance(this.under.goal, goal) <= 2;
-        if ((p.layer !== 1 && !(surface && (this.pathMode || onRoute))) || v2.distance(p.pos, goal) < 6) {
+        // close by, the local search takes over, but only once nothing's in between: it's too coarse to find the
+        // doorway when the goal is just the other side of an inside wall. Out of the building we were leaving: done
+        const leaving = this.under?.leaving;
+        if (
+            (p.layer !== 1 && !(surface && (this.pathMode || onRoute)))
+            || (v2.distance(p.pos, goal) < 6 && this.isPathClear(p.pos, goal))
+            || (leaving && onRoute && this.comms.buildingAt(this.game, p.pos) !== leaving)
+        ) {
             this.under = undefined;
             return undefined;
         }
@@ -7920,9 +8012,21 @@ class OfflineBot {
             const miss = this.noRoute;
             if (miss && now - miss.at < 1.5 && v2.distance(miss.goal, goal) < 2) return undefined;
             let path: Vec2[] | null | undefined;
+            let leaving: Building | undefined;
             if (surface) {
                 const b = this.comms.buildingAt(this.game, goal);
-                path = b ? this.comms.bldPath(this.game, b, p.pos, goal) : undefined;
+                if (b) {
+                    path = this.comms.bldPath(this.game, b, p.pos, goal);
+                } else if ((leaving = this.comms.buildingAt(this.game, p.pos))) {
+                    // getting out of the building we're in: across its floor plan to the edge on the goal's side
+                    // (the local search often can't find the doorway in time)
+                    const g = this.comms.bldGrid(this.game, leaving);
+                    const edge = v2.create(
+                        math.clamp(goal.x, g.min.x + 1, g.max.x - 1),
+                        math.clamp(goal.y, g.min.y + 1, g.max.y - 1),
+                    );
+                    path = this.comms.bldPath(this.game, leaving, p.pos, edge);
+                }
             } else {
                 path = this.comms.underPath(this.game, p.pos, goal);
             }
@@ -7931,7 +8035,7 @@ class OfflineBot {
                 this.noRoute = { goal: v2.copy(goal), at: now };
                 return undefined;
             }
-            r = this.under = { goal: v2.copy(goal), at: now, path, wpAt: -1 };
+            r = this.under = { goal: v2.copy(goal), at: now, path, wpAt: -1, leaving };
         }
         const path = r.path;
         while (path.length > 1 && v2.distance(p.pos, path[0]) < 1.2) path.shift();
