@@ -255,6 +255,12 @@ export class Editor {
             folder.addBinding(this.toolParams, "infiniteMagazine", {
                 label: "Infinite Magazine",
             });
+            folder.addBinding(this.toolParams, "damageReduction", {
+                label: "Damage Reduction",
+                min: 0,
+                max: 100,
+                step: 1,
+            });
             folder.addBinding(this.toolParams, "preventGameStart", {
                 label: "Prevent Game Start",
             });
@@ -502,6 +508,7 @@ export class Editor {
 
         msg.reviveDurationPlayer = this.toolParams.reviveDurationPlayer;
         msg.reviveDurationBot = this.toolParams.reviveDurationBot;
+        msg.damageReduction = this.toolParams.damageReduction;
 
         // Send autoFillStats once when editor opens, if enabled in main menu settings
         if (this.editorJustOpened && this.config.get("editorAutoFillStats")) {

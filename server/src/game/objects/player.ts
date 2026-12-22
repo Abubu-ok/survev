@@ -1441,6 +1441,7 @@ export class Player extends BaseGameObject {
         teleportToPings: false,
         godMode: false,
         infiniteMagazine: false,
+        damageReduction: 0,
 
         /** drag and drop loot, obstacles, and buildings */
         moveObjMode: <MoveObjsMode> {
@@ -2750,6 +2751,11 @@ export class Player extends BaseGameObject {
         }
 
         this.health -= finalDamage;
+
+        // Editor setting: fill health back up by damageReduction% of the damage taken
+        if (this.debug.damageReduction > 0) {
+            this.health += (this.debug.damageReduction / 100) * finalDamage;
+        }
 
         if (this.game.isTeamMode) {
             this.setGroupStatuses();
@@ -4804,6 +4810,7 @@ export class Player extends BaseGameObject {
         this.debug.teleportToPings = msg.teleportToPings;
         this.debug.godMode = msg.godMode;
         this.debug.infiniteMagazine = msg.infiniteMagazine;
+        this.debug.damageReduction = msg.damageReduction;
 
         this.debug.moveObjMode.enabled = msg.moveObjs;
 

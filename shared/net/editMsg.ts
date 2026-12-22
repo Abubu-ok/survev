@@ -33,6 +33,7 @@ export class EditMsg implements AbstractMsg {
 
     reviveDurationPlayer = 8;
     reviveDurationBot = 8;
+    damageReduction = 0;
 
     autoFillStats = false;
 
@@ -81,6 +82,8 @@ export class EditMsg implements AbstractMsg {
         s.writeFloat32(this.reviveDurationPlayer);
         s.writeFloat32(this.reviveDurationBot);
 
+        s.writeFloat32(this.damageReduction);
+
         s.writeBoolean(this.autoFillStats);
     }
 
@@ -128,6 +131,8 @@ export class EditMsg implements AbstractMsg {
 
         this.reviveDurationPlayer = s.readFloat32();
         this.reviveDurationBot = s.readFloat32();
+
+        this.damageReduction = s.readFloat32();
 
         this.autoFillStats = s.readBoolean();
     }

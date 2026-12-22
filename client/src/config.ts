@@ -39,6 +39,7 @@ export const debugToolsConfig = {
 
     reviveDurationPlayer: 8,
     reviveDurationBot: 8,
+    damageReduction: 0,
 };
 
 export const debugRendererConfig = {
