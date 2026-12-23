@@ -665,8 +665,8 @@ const EXPLORE_FAR = 700;
 const BUNKER_BONUS = 15;
 const BUNKER_SITE_MULT = 1.5;
 /** a bunker this close (the walk there and across it) with at least this much left: go down before the crates up top */
-const BUNKER_NEAR = 90;
-const BUNKER_MIN_LEFT = 6;
+const BUNKER_NEAR = 130;
+const BUNKER_MIN_LEFT = 3;
 /** the most that can add up to, for pruning */
 const BUNKER_PULL = BUNKER_BONUS + 24 * BUNKER_SITE_MULT;
 
@@ -3820,7 +3820,7 @@ class OfflineBot {
             ) continue;
             const score = this.scoreLoot(o);
             if (score <= bestScore) continue;
-            if (trip && score < 30 && v2.distance(p.pos, o.pos) > 10) continue;
+            if (trip && score < 45 && v2.distance(p.pos, o.pos) > 6) continue;
             if (this.isOthersLoot(o) || this.zoneUnsafe(o.pos)) continue;
             bestScore = score;
             best = o;
@@ -3964,7 +3964,7 @@ class OfflineBot {
             && !this.crateCommitted() && !(this.lootTarget && this.scoreLoot(this.lootTarget) >= 30)
             && comms.farSearches > 0
         ) {
-            this.bunkerLookAt = now + 3;
+            this.bunkerLookAt = now + 2;
             comms.farSearches--;
             const down = this.bestExplore(BUNKER_NEAR, cur, false, true);
             if (down && this.siteWorth(down) >= BUNKER_MIN_LEFT) {
@@ -7062,7 +7062,8 @@ class OfflineBot {
         const sk = this.skill;
         this.dropPos = undefined;
         if (!sk.smartLoot || p.downed || (this.target && this.targetVisible)) return;
-        const range = 40 + sk.level * 12;
+        // (everyone sees the crate coming down from a long way off: it's the best loot on the map, worth the trip)
+        const range = 100 + sk.level * 25;
         let best: { pos: Vec2; landed: boolean } | undefined;
         let bestDist = range;
         for (const d of this.comms.drops) {
@@ -7317,7 +7318,7 @@ class OfflineBot {
                 return def ? gunRating(def) : 0;
             }),
         );
-        consider("airdrop", 46 + (best < 60 ? 10 : 0) + hungry);
+        consider("airdrop", 60 + (best < 60 ? 10 : 0) + hungry);
         consider("plan", this.plan?.strategy === "push" ? 55 : 44);
         if (this.duty) consider("duty", this.duty.score);
         consider(
