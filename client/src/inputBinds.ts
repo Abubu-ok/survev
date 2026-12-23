@@ -24,7 +24,7 @@ function mouseWheel(wheel: MouseWheel) {
 }
 
 /** bumped when keys are added, so saved binds pick up the new defaults */
-const BINDS_VERSION = 4;
+const BINDS_VERSION = 5;
 
 const BindDefs = {
     [GameInput.MoveLeft]: def("Move Left", inputKey(Key.A)),
@@ -38,13 +38,13 @@ const BindDefs = {
     [GameInput.Revive]: def("Revive", null),
     [GameInput.Use]: def("Open/Use", null),
     [GameInput.Loot]: def("Loot", null),
-    [GameInput.EquipPrimary]: def("Equip Primary", inputKey(Key.One)),
+    [GameInput.EquipPrimary]: def("Equip Primary", null),
     [GameInput.EquipSecondary]: def("Equip Secondary", inputKey(Key.Two)),
     [GameInput.EquipMelee]: def("Equip Melee", inputKey(Key.Three)),
     [GameInput.EquipThrowable]: def("Equip Throwable", inputKey(Key.Four)),
     [GameInput.EquipNextWeap]: def("Equip Next Weapon", mouseWheel(MouseWheel.Down)),
     [GameInput.EquipPrevWeap]: def("Equip Previous Weapon", mouseWheel(MouseWheel.Up)),
-    [GameInput.EquipLastWeap]: def("Equip Last Weapon", inputKey(Key.Q)),
+    [GameInput.EquipLastWeap]: def("Equip Last Weapon", inputKey(Key.Space)),
     [GameInput.StowWeapons]: def("Stow Weapons", inputKey(Key.E)),
     [GameInput.EquipPrevScope]: def("Equip Previous Scope", null),
     [GameInput.EquipNextScope]: def("Equip Next Scope", null),
@@ -64,6 +64,8 @@ const BindDefs = {
     // (H: free by default. G was surviv's hidden "open the big map" key whenever G isn't bound, so it clashed)
     [GameInput.Carry]: def("Carry (Paramedic)", inputKey(Key.H)),
     [GameInput.ToggleEditor]: def("Toggle Editor", inputKey(Key.L)),
+    /** press to start/stop firing continuously after releasing Fire */
+    [GameInput.ToggleAutoFire]: def("Toggle Auto Fire", inputKey(Key.One)),
 };
 
 export class InputBinds {
@@ -177,6 +179,14 @@ export class InputBinds {
                 this.setBind(GameInput.Fullscreen, null);
             }
             newBinds.push(GameInput.ToggleEditor);
+        }
+        // version 5 moved Equip Primary off 1 and bound Toggle Auto Fire to 1
+        if (version < 5) {
+            const equipPrimary = this.binds[GameInput.EquipPrimary];
+            if (equipPrimary?.equals(inputKey(Key.One))) {
+                this.setBind(GameInput.EquipPrimary, null);
+            }
+            newBinds.push(GameInput.ToggleAutoFire);
         }
 
         // Set default inputs for the new binds, as long as those

@@ -95,6 +95,8 @@ export enum Input {
     Carry,
     /** open/close the edit-mode panel */
     ToggleEditor,
+    /** press to start/stop firing continuously after releasing Fire */
+    ToggleAutoFire,
     Count,
 }
 

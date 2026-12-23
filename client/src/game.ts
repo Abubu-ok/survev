@@ -103,6 +103,8 @@ export class Game {
     m_playing!: boolean;
     m_gameOver!: boolean;
     m_spectating!: boolean;
+    /** toggle-fire keybind state: keeps firing after releasing Fire */
+    m_autoFireToggle = false;
     m_inputMsgTimeout!: number;
     m_prevInputMsg!: net.InputMsg;
     m_playingTicker!: number;
@@ -542,6 +544,12 @@ export class Game {
         // Input
         const inputMsg = new net.InputMsg();
         inputMsg.seq = this.seq;
+
+        // stop auto-fire when not in control of a player
+        if (!this.m_playing || this.m_spectating) {
+            this.m_autoFireToggle = false;
+        }
+
         if (!this.m_spectating) {
             if (device.touch) {
                 const touchPlayerMovement = this.m_touch.getTouchMovement(this.m_camera);
@@ -611,8 +619,19 @@ export class Game {
                 0,
                 net.Constants.MouseMaxDist,
             );
-            inputMsg.shootStart = this.m_inputBinds.isBindPressed(Input.Fire) || this.m_touch.shotDetected;
-            inputMsg.shootHold = this.m_inputBinds.isBindDown(Input.Fire) || this.m_touch.shotDetected;
+            // toggle-fire keybind: press to start/stop firing continuously
+            // after releasing Fire. Firing the first shot immediately on press.
+            const toggleJustPressed = !!this.m_inputBinds.isBindPressed(Input.ToggleAutoFire);
+            if (toggleJustPressed) {
+                this.m_autoFireToggle = !this.m_autoFireToggle;
+            }
+            const justToggledOn = toggleJustPressed && this.m_autoFireToggle;
+            inputMsg.shootStart = this.m_inputBinds.isBindPressed(Input.Fire)
+                || this.m_touch.shotDetected
+                || justToggledOn;
+            inputMsg.shootHold = this.m_inputBinds.isBindDown(Input.Fire)
+                || this.m_touch.shotDetected
+                || this.m_autoFireToggle;
             inputMsg.portrait = this.m_camera.m_screenWidth < this.m_camera.m_screenHeight;
             const checkInputs = [
                 Input.Reload,
