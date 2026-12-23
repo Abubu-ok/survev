@@ -793,6 +793,7 @@ export const LoadoutAtlas: AtlasDef = {
         "proj/proj-frag-pin-02.svg",
         "proj/proj-frag-pin-part.svg",
         "proj/proj-martyrdom-01.svg",
+        "proj/proj-martyrdom-mini-01.svg",
         "proj/proj-mirv-mini-01.svg",
         "proj/proj-mirv-mini-02.svg",
         "proj/proj-mirv-nopin-nolever.svg",

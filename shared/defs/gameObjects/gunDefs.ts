@@ -726,7 +726,7 @@ export const BaseDefs: Record<string, GunDef> = {
         extendedClip: 30,
         extendedReload: 30,
         reloadTime: 2.4,
-        fireDelay: 0.22,
+        fireDelay: 0.20,
         switchDelay: 0.8,
         barrelLength: 4.2,
         barrelOffset: 0,

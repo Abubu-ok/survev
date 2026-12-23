@@ -39,9 +39,9 @@
      inkscape:window-height="991"
      id="namedview203"
      showgrid="false"
-     inkscape:zoom="1.8441559"
-     inkscape:cx="1843.6619"
-     inkscape:cy="1467.6091"
+     inkscape:zoom="1.3040151"
+     inkscape:cx="717.01621"
+     inkscape:cy="103.14297"
      inkscape:window-x="-9"
      inkscape:window-y="-9"
      inkscape:window-maximized="1"
@@ -91,7 +91,7 @@
        inkscape:collect="always"
        xlink:href="#e-5"
        id="pattern3"
-       patternTransform="matrix(0.15,0,0,0.15,2219.8985,-159.91305)"
+       patternTransform="matrix(0.15,0,0,0.15,2219.8858,-159.15218)"
        x="0"
        y="0"
        preserveAspectRatio="none" />
@@ -104,7 +104,7 @@
        inkscape:collect="always"
        xlink:href="#pattern1"
        id="pattern23"
-       patternTransform="matrix(0.265,0,0,0.26458,573.3574,343.88708)"
+       patternTransform="matrix(0.265,0,0,0.26458,573.34472,344.64795)"
        x="0"
        y="0"
        preserveAspectRatio="none" />
@@ -304,22 +304,103 @@
          id="path16"
          style="fill:url(#pattern16)" />
     </clipPath>
+    <clipPath
+       id="d-78-6">
+      <path
+         d="m 110.596,76.2 v 127 h 12.171 v -127 z"
+         fill="#3b3b3b"
+         stroke-width="4.7"
+         id="path6-4-4" />
+    </clipPath>
+    <clipPath
+       id="e-0-4">
+      <path
+         d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+         fill="#252525"
+         stroke-width="1.467"
+         id="path5-0-86" />
+    </clipPath>
+    <clipPath
+       id="clipPath1-0">
+      <path
+         d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+         fill="#252525"
+         stroke-width="1.467"
+         id="path1-9" />
+    </clipPath>
+    <clipPath
+       id="clipPath2">
+      <path
+         d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+         fill="#252525"
+         stroke-width="1.467"
+         id="path2-4" />
+    </clipPath>
+    <clipPath
+       id="h-7-3">
+      <path
+         d="m 114.3,76.2 v 127 h -5.291 v -127 z"
+         fill="#5d2f09"
+         stroke-width="0.748"
+         id="path15-3-1" />
+    </clipPath>
+    <clipPath
+       id="d-78-6-8">
+      <path
+         d="m 110.596,76.2 v 127 h 12.171 v -127 z"
+         fill="#3b3b3b"
+         stroke-width="4.7"
+         id="path6-4-4-8" />
+    </clipPath>
+    <clipPath
+       id="e-0-4-2">
+      <path
+         d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+         fill="#252525"
+         stroke-width="1.467"
+         id="path5-0-86-4" />
+    </clipPath>
+    <clipPath
+       id="clipPath1-5">
+      <path
+         d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+         fill="#252525"
+         stroke-width="1.467"
+         id="path1-5" />
+    </clipPath>
+    <clipPath
+       id="clipPath2-1">
+      <path
+         d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+         fill="#252525"
+         stroke-width="1.467"
+         id="path2-71" />
+    </clipPath>
+    <clipPath
+       id="h-7-3-1">
+      <path
+         d="m 114.3,76.2 v 127 h -5.291 v -127 z"
+         fill="#5d2f09"
+         stroke-width="0.748"
+         id="path15-3-1-5" />
+    </clipPath>
   </defs>
   <rect
      style="fill:url(#pattern3);fill-opacity:1;stroke:#000000;stroke-width:0.917841;stroke-dasharray:none;stroke-opacity:0.707447"
      id="rect1"
      width="70.000175"
      height="35.507343"
-     x="434.50861"
-     y="359.02988" />
+     x="434.49591"
+     y="359.79074" />
   <path
-     d="m 36.914534,77.660981 0.195684,282.182899 -1.182837,167.85724 91.667769,-6.06839 81.25378,-0.45385 -0.52491,-162.00262 485.70308,1.05403 0.14348,-282.143169 -164.31401,-0.106535 -0.0914,-57.441821 -326.72362,0.46735 -1.81303,56.761401 z"
+     d="m 36.901853,78.421853 0.195684,282.182897 -1.182837,167.85724 91.66777,-6.06839 81.25378,-0.45385 -0.52491,-162.00262 485.70308,1.05403 0.14348,-282.143167 -164.31401,-0.106535 -0.0914,-57.441821 -326.72362,0.46735 -1.81303,56.761401 z"
      fill="url(#d)"
      id="path23"
      style="fill:url(#pattern23);stroke-width:0.759878"
      sodipodi:nodetypes="ccccccccccccc" />
   <g
-     id="g26">
+     id="g26"
+     transform="translate(-0.0126812,0.76087193)">
     <rect
        style="fill:#1a1a1a;fill-opacity:1;stroke:#000000;stroke-width:0"
        id="rect26"
@@ -336,7 +417,7 @@
        y="80.753654" />
   </g>
   <path
-     transform="translate(146.66024,144.7446)"
+     transform="translate(146.64756,145.50547)"
      clip-path="url(#e)"
      fill="#311a36"
      stroke="#050505"
@@ -346,7 +427,7 @@
      id="path91" />
   <path
      clip-path="url(#e)"
-     transform="translate(146.66024,144.7446)"
+     transform="translate(146.64756,145.50547)"
      fill="#311a36"
      stroke="#050505"
      stroke-width="2.117"
@@ -354,7 +435,7 @@
      d="m 67.733,76.2 h 3.175 v 8.467 h -3.175 z"
      id="path97" />
   <path
-     transform="rotate(180,292.40413,152.8058)"
+     transform="rotate(180,292.39779,153.18624)"
      clip-path="url(#e)"
      fill="#311a36"
      stroke="#050505"
@@ -364,7 +445,7 @@
      id="path111" />
   <path
      clip-path="url(#e)"
-     transform="rotate(180,292.40413,152.8058)"
+     transform="rotate(180,292.39779,153.18624)"
      fill="#311a36"
      stroke="#050505"
      stroke-width="2.117"
@@ -373,7 +454,7 @@
      id="path117" />
   <path
      clip-path="url(#e)"
-     transform="rotate(180,292.40413,55.4388)"
+     transform="rotate(180,292.39779,55.819236)"
      fill="#311a36"
      stroke="#050505"
      stroke-width="2.117"
@@ -381,7 +462,7 @@
      d="m 67.733,76.2 h 3.175 v 8.467 h -3.175 z"
      id="path131" />
   <path
-     transform="rotate(180,292.40413,55.4388)"
+     transform="rotate(180,292.39779,55.819236)"
      clip-path="url(#e)"
      fill="#311a36"
      stroke="#050505"
@@ -391,7 +472,7 @@
      id="path137" />
   <g
      id="g2"
-     transform="translate(39.768243,0.81160092)">
+     transform="translate(39.755562,1.5724728)">
     <path
        clip-path="none"
        d="M 151.3957,32.719229 228.67174,32.575757 228.52826,1.3629782 151.61091,1.5781853 Z"
@@ -413,7 +494,7 @@
   </g>
   <g
      id="g199"
-     transform="translate(39.768243,0.81160092)">
+     transform="translate(39.755562,1.5724728)">
     <path
        clip-path="none"
        d="M 151.3957,33.867 260.75952,33.921329 260.97473,0.19780109 151.3957,0 Z"
@@ -434,7 +515,7 @@
   </g>
   <g
      id="g3"
-     transform="translate(172.90969,-219.32153)">
+     transform="translate(172.89701,-218.56066)">
     <path
        clip-path="none"
        d="M 126.54353,33.884406 255.2382,34.052493 V 0.18549318 l -128.69467,0.0112521 z"
@@ -457,7 +538,7 @@
   </g>
   <g
      id="g4"
-     transform="translate(172.90969,0.63634092)">
+     transform="translate(172.89701,1.3972128)">
     <path
        clip-path="none"
        d="M 131.70428,33.562652 290.00576,34.225678 290.14923,1.0042997 131.84775,1.4173079 Z"
@@ -479,7 +560,7 @@
   </g>
   <g
      id="g189"
-     transform="translate(39.768243,1.6056009)">
+     transform="translate(39.755562,2.3664728)">
     <path
        clip-path="none"
        d="M 151.6109,34.153943 227.88264,33.867 227.66743,0 152.25652,0.75322478 Z"
@@ -557,7 +638,7 @@
   </g>
   <g
      id="g21"
-     transform="translate(-101.41001,-173.04535)">
+     transform="translate(-101.42269,-172.28448)">
     <path
        clip-path="none"
        d="M 139.94419,32.8489 290.85726,32.504022 290.98333,-0.18549317 140.12459,-0.30434878 Z"
@@ -579,7 +660,7 @@
   </g>
   <g
      id="g27"
-     transform="translate(401.31374,-173.04535)">
+     transform="translate(401.30106,-172.28448)">
     <path
        clip-path="none"
        d="m 139.27819,32.887316 152.72685,-0.526766 0.0297,-32.61056907 -152.61309,-0.0840436 z"
@@ -601,7 +682,7 @@
   </g>
   <g
      id="g36"
-     transform="rotate(179.80335,231.57427,289.03633)">
+     transform="rotate(179.80335,231.56728,289.41676)">
     <path
        clip-path="none"
        d="M -6.846877,32.037987 272.78368,32.259081 272.89152,-0.00960585 -6.6543678,-1.265842 Z"
@@ -623,7 +704,7 @@
   </g>
   <g
      id="g39"
-     transform="translate(400.90795,283.83035)">
+     transform="translate(400.89527,284.59122)">
     <path
        clip-path="none"
        d="M 104.0138,34.180053 291.9333,34.225678 292.03475,1.1129591 104.35146,0.44061047 Z"
@@ -645,7 +726,7 @@
   </g>
   <g
      id="g31"
-     transform="rotate(89.843156,484.17188,429.70763)">
+     transform="rotate(89.843156,483.78406,430.08171)">
     <path
        clip-path="none"
        d="m 137.19806,33.383772 420.38932,1.65422 0.81579,-33.9812956 -421.20492,-1.54031747 z"
@@ -667,7 +748,7 @@
   </g>
   <g
      id="g40"
-     transform="translate(39.194357,294.28722)">
+     transform="translate(39.181676,295.04809)">
     <path
        transform="rotate(90.155709,309.72767,189.95502)"
        d="M 150.46422,34.266809 329.31173,33.565697 328.26717,-0.64483504 150.32211,0.90234643 Z"
@@ -689,7 +770,7 @@
   </g>
   <g
      id="g42"
-     transform="translate(-67.956534,283.25646)">
+     transform="translate(-67.969215,284.01733)">
     <path
        clip-path="none"
        d="M 105.53554,34.180053 291.9333,34.225678 292.03475,1.1129591 105.8732,0.44061047 Z"
@@ -711,7 +792,7 @@
   </g>
   <g
      id="g44"
-     transform="translate(-275.39637,294.75966)">
+     transform="translate(-275.40905,295.52053)">
     <path
        transform="rotate(90.155709,309.72767,189.95502)"
        d="M 184.75376,34.173622 327.3864,34.38253 326.34184,0.17199702 185.1138,0.80779512 Z"
@@ -733,7 +814,7 @@
   </g>
   <g
      id="g33"
-     transform="rotate(89.843156,174.11921,116.8722)">
+     transform="rotate(89.843156,173.73139,117.24628)">
     <path
        clip-path="none"
        d="m 139.13046,31.837598 420.88655,2.453818 -0.17383,-35.7977966 -420.42157,1.17231792 z"
@@ -752,5 +833,93 @@
        id="path33"
        sodipodi:nodetypes="ccccc"
        style="fill:#4a4a4a;fill-opacity:1" />
+  </g>
+  <g
+     id="g128"
+     transform="matrix(-1,0,0,1,744.87724,164.53533)">
+    <path
+       d="m 110.596,76.2 v 127 h 12.171 v -127 z"
+       clip-path="url(#d-78-6-8)"
+       transform="matrix(0,0.99999806,-0.99999806,0,541.86736,37.44728)"
+       fill="#3b3b3b"
+       stroke="#191919"
+       stroke-width="3.175"
+       id="path20-4-1" />
+    <path
+       transform="matrix(0.99999806,0,0,0.99999806,-119.49235,225.93591)"
+       d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+       clip-path="url(#e-0-4-2)"
+       fill="#252525"
+       stroke="#191919"
+       stroke-width="3.175"
+       id="path21-5" />
+    <path
+       clip-path="url(#e-0-4-2)"
+       d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+       transform="matrix(0.99999806,0,0,0.99999806,-43.2925,225.93591)"
+       fill="#252525"
+       stroke="#191919"
+       stroke-width="3.175"
+       id="path22-0-0" />
+    <path
+       clip-path="url(#e-0-4-2)"
+       d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+       transform="matrix(0.99999806,0,0,0.99999806,-81.39243,225.93591)"
+       fill="#252525"
+       stroke="#191919"
+       stroke-width="3.175"
+       id="path23-6-8" />
+    <path
+       d="m 114.3,76.2 v 127 h -5.291 v -127 z"
+       clip-path="url(#h-7-3-1)"
+       transform="matrix(0,0.99999806,-0.99999806,0,541.86736,37.44728)"
+       fill="#5d2f09"
+       stroke="#191919"
+       stroke-width="2.117"
+       id="path31-7-4" />
+  </g>
+  <g
+     id="g49"
+     transform="matrix(0,-1,-1,0,386.48999,533.43645)">
+    <path
+       d="m 110.596,76.2 v 127 h 12.171 v -127 z"
+       clip-path="url(#d-78-6-8)"
+       transform="matrix(0,0.99999806,-0.99999806,0,541.86736,37.44728)"
+       fill="#3b3b3b"
+       stroke="#191919"
+       stroke-width="3.175"
+       id="path45" />
+    <path
+       transform="matrix(0.99999806,0,0,0.99999806,-119.49235,225.93591)"
+       d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+       clip-path="url(#e-0-4-2)"
+       fill="#252525"
+       stroke="#191919"
+       stroke-width="3.175"
+       id="path46" />
+    <path
+       clip-path="url(#e-0-4-2)"
+       d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+       transform="matrix(0.99999806,0,0,0.99999806,-43.2925,225.93591)"
+       fill="#252525"
+       stroke="#191919"
+       stroke-width="3.175"
+       id="path47" />
+    <path
+       clip-path="url(#e-0-4-2)"
+       d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+       transform="matrix(0.99999806,0,0,0.99999806,-81.39243,225.93591)"
+       fill="#252525"
+       stroke="#191919"
+       stroke-width="3.175"
+       id="path48" />
+    <path
+       d="m 114.3,76.2 v 127 h -5.291 v -127 z"
+       clip-path="url(#h-7-3-1)"
+       transform="matrix(0,0.99999806,-0.99999806,0,541.86736,37.44728)"
+       fill="#5d2f09"
+       stroke="#191919"
+       stroke-width="2.117"
+       id="path49" />
   </g>
 </svg>

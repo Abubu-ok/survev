@@ -134,7 +134,8 @@ const mapDef: PartialMapDef = {
             ],
         },
         planes: {
-            crates: [{ name: "airdrop_crate_03mf", weight: 1 }],
+            crates: [{ name: "airdrop_crate_03mfpo", weight: 1 }],
+            factionGoldAirdrop: "airdrop_crate_04mfpo",
             timings: [
                 {
                     circleIdx: 1,
@@ -597,6 +598,11 @@ const mapDef: PartialMapDef = {
             { name: "8xscope", count: 1, weight: 2 },
             { name: "15xscope", count: 1, weight: 0.1 },
         ],
+        tier_mf_airdrop_potato: [
+            { name: "potato_cannon", count: 1, weight: 3 },
+            { name: "potato_smg", count: 1, weight: 3 },
+            { name: "potato_lmg", count: 1, weight: 1 },
+        ],
         tier_mansion_floor: [{ name: "outfitCamo", count: 1, weight: 1 }],
         tier_conch: [{ name: "outfitKeyLime", count: 1, weight: 1 }],
         tier_chrys_01: [
@@ -634,6 +640,17 @@ const mapDef: PartialMapDef = {
         ],
         tier_potato_helmet: [
             { name: "helmet03_potato", count: 1, weight: 1 },
+        ],
+        tier_flare_gun_pillbox: [
+            { name: "no2mk5", count: 1, weight: 1},
+        ],
+        tier_statue_gold: [
+            { name: "tier_airdrop_rare", count: 2, weight: 9},
+            { name: "tier_airdrop_mythic", count: 1, weight: 1},
+        ],
+        tier_statue_gold_perks: [
+            { name: "helmet03_potato", count: 1, weight: 1},
+            { name: "tier_perks", count: 1, weight: 1},
         ],
     },
     mapGen: {

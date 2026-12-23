@@ -70,6 +70,7 @@ export const scaledSprites: Record<string, number> = {
     "map/map-building-vault-ceiling.svg": 0.5,
     "map/map-building-warehouse-ceiling-01.svg": 0.5,
     "map/map-building-warehouse-ceiling-02.svg": 0.5,
+    "map/map-building-warehouse-ceiling-03.svg": 0.5,
     "map/map-bunker-conch-chamber-ceiling-01.svg": 0.5,
     "map/map-bunker-conch-chamber-ceiling-02.svg": 0.5,
     "map/map-bunker-conch-compartment-ceiling-01.svg": 0.5,

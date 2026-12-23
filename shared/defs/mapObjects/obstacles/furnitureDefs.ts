@@ -861,6 +861,23 @@ export const FurnitureDefs: Record<string, ObstacleDef> = {
             tierLoot("tier_surviv", 1, 2),
         ],
     }),
+    deposit_box_04: createDepositBox({
+        explodeParticle: "depositBoxRedBreak",
+        img: { sprite: "map-deposit-box-04.img" },
+        loot: [
+            tierLoot("tier_soviet", 2, 2),
+            tierLoot("tier_guns", 1, 2),
+            tierLoot("tier_armor", 1, 2),
+        ],
+    }),
+    deposit_box_05: createDepositBox({
+        explodeParticle: "depositBoxRedBreak",
+        img: { sprite: "map-deposit-box-05.img" },
+        loot: [
+            tierLoot("tier_airdrop_uncommon", 1, 1),
+            tierLoot("tier_armor", 1, 2),
+        ],
+    }),
     drawers_01: createDrawer({
         img: { sprite: "map-drawers-01.img" },
         loot: [tierLoot("tier_container", 1, 1)],
@@ -1042,6 +1059,10 @@ export const FurnitureDefs: Record<string, ObstacleDef> = {
     pot_05: createBottle({
         img: { sprite: "map-pot-05.img" },
         loot: [autoLoot("scout_elite", 1), tierLoot("tier_islander_outfit", 1, 1)],
+    }),
+    pot_06: createBottle({
+        img: { sprite: "map-pot-06.img" },
+        loot: [tierLoot("tier_soviet", 1, 1)],
     }),
     rack_01: createDrawer({
         collision: collider.createAabbExtents(v2.create(0, 0.2), v2.create(2, 1.25)),

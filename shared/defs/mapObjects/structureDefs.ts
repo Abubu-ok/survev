@@ -871,7 +871,7 @@ export const StructureDefs: Record<string, StructureDef> = {
                 ori: 0,
             },
             {
-                type: "pillbox_bunker_01",
+                type: "pillbox_bunker_01sv",
                 pos: v2.create(39.25, 7.75),
                 ori: 1,
             },
@@ -955,7 +955,7 @@ export const StructureDefs: Record<string, StructureDef> = {
                 ori: 0,
             },
             {
-                type: "pillbox_bunker_01",
+                type: "pillbox_bunker_01sv",
                 pos: v2.create(-3.90, -40.5),
                 ori: 0,
             },

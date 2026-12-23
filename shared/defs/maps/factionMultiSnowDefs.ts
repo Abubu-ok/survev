@@ -131,6 +131,7 @@ const mapDef: PartialMapDef = {
         },
         planes: {
             crates: [{ name: "airdrop_crate_03mf", weight: 1 }],
+            factionGoldAirdrop: "airdrop_crate_04mf",
             timings: [
                 {
                     circleIdx: 1,
@@ -493,7 +494,6 @@ const mapDef: PartialMapDef = {
             { name: "tier_katanas", count: 1, weight: 3 },
             { name: "naginata", count: 1, weight: 1 },
             { name: "fireaxe", count: 1, weight: 1 },
-            { name: "sledgehammer", count: 1, weight: 1 },
             { name: "pan", count: 1, weight: 0.5 },
             { name: "iceaxe", count: 1, weight: 1 },
         ],
@@ -565,6 +565,16 @@ const mapDef: PartialMapDef = {
             { name: "outfitCamo", count: 1, weight: 0.15 },
             { name: "outfitSnow", count: 1, weight: 0.15 },
             { name: "outfitGhillie", count: 1, weight: 0.01 },
+        ],
+        tier_flare_gun_pillbox: [
+            { name: "no2mk5", count: 1, weight: 1},
+        ],
+        tier_statue_gold: [
+            { name: "tier_airdrop_rare", count: 2, weight: 9},
+            { name: "tier_airdrop_mythic", count: 1, weight: 1},
+        ],
+        tier_statue_gold_perks: [
+            { name: "", count: 1, weight: 1},
         ],
     },
     mapGen: {
@@ -669,6 +679,7 @@ const mapDef: PartialMapDef = {
                 stone_01x: 350,
                 barrel_01: 80,
                 silo_01: 8,
+                cache_06: 20,
                 crate_01x: 42,
                 crate_02f: 7,
                 crate_22: 7,
@@ -745,6 +756,7 @@ const mapDef: PartialMapDef = {
                 hut_01: "hut_01x",
                 outhouse_01: "outhouse_01x",
                 tree_07: "tree_10",
+                stone_01: "stone_01x",
             },
         ],
         importantSpawns: [

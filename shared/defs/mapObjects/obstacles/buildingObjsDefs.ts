@@ -452,6 +452,27 @@ export const BuildingObjectDefs: Record<string, ObstacleDef> = {
         hinge: v2.create(1, 5),
         extents: v2.create(1, 5),
     }),
+    vault_door_fortress: createDoor({
+        material: "metal",
+        img: { sprite: "map-door-06.img" },
+        door: {
+            interactionRad: 1.5,
+            openSpeed: 0.23,
+            openOneWay: -1,
+            openDelay: 4.1,
+            openOnce: true,
+            canUse: false,
+            spriteAnchor: v2.create(0.2, 1),
+            sound: {
+                open: "none",
+                close: "none",
+                change: "vault_change_01",
+            },
+        },
+    }, {
+        hinge: v2.create(1, 5),
+        extents: v2.create(1, 5),
+    }),
     vault_door_eye: createDoor({
         material: "metal",
         img: { sprite: "map-door-02.img" },
@@ -1220,7 +1241,7 @@ export const BuildingObjectDefs: Record<string, ObstacleDef> = {
     }),
     faction_base_wall_02: createWall({
         material: "concrete",
-        extents: v2.create(2.0, 15),
+        extents: v2.create(2.25, 15),
     }),
     pillbox_wall_01: createWall({
         material: "concrete",
@@ -2054,6 +2075,11 @@ export const BuildingObjectDefs: Record<string, ObstacleDef> = {
             tint: 0xffffff,
             zIdx: 10,
         },
+    }),
+    stone_wall_int_3: createWall({
+        material: "stone",
+        extents: v2.create(0.5, 2.5),
+        img: wallImg("map-wall-05.img", 0x292D37),
     }),
     stone_wall_int_4: createWall({
         material: "stone",

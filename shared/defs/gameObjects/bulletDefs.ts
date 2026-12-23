@@ -224,7 +224,7 @@ export const BaseDefs: Record<string, BulletDef> = {
     },
     bullet_mk14ebr: {
         type: "bullet",
-        damage: 26.5,
+        damage: 26,
         obstacleDamage: 1,
         falloff: 0.85,
         distance: 360,

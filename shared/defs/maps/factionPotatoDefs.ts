@@ -101,6 +101,7 @@ const mapDef: PartialMapDef = {
     /* STRIP_FROM_PROD_CLIENT:START */
     gameConfig: {
         planes: {
+            factionGoldAirdrop: "airdrop_crate_04po",
             crates: [
                 { name: "airdrop_crate_03po", weight: 1110 },
                 { name: "airdrop_crate_03dev", weight: 1 },

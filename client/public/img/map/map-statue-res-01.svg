@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="120"
+   height="120"
+   viewBox="0 0 31.75 31.75"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="map-statue-res-01.svg"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:zoom="6.4416667"
+     inkscape:cx="60.07762"
+     inkscape:cy="60"
+     inkscape:window-width="1920"
+     inkscape:window-height="991"
+     inkscape:window-x="-9"
+     inkscape:window-y="-9"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg1" />
+  <path
+     d="M18.562.622c2.674.451 5.866 1.648 8.35 4.27 2.482 2.623 4.256 6.67 4.456 10.86.2 4.19-1.176 8.52-3.855 11.316-2.679 2.795-6.661 4.053-10.452 4.253-3.79.2-7.388-.66-9.986-2.087-2.597-1.427-4.193-3.422-5.208-5.532C.852 21.593.419 19.37.368 16.925c-.05-2.445.282-5.112 1.342-7.47C2.77 7.097 4.554 5.05 6.32 3.653 8.083 2.256 9.83 1.509 11.78.988 13.73.467 15.887.17 18.562.622z"
+     fill="#2d4a17"
+     fill-opacity=".704"
+     id="path1"
+     style="fill:#59410d;fill-opacity:0.704" />
+</svg>

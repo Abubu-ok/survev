@@ -43,6 +43,16 @@ const mapDef: PartialMapDef = {
         gasDamageScaleMult: 0.0125,
     },
     lootTable: {
+        tier_outfit_crate: [
+            { name: "outfitVerde", count: 1, weight: 1},
+            { name: "outfitWoodland", count: 1, weight: 2},
+            { name: "outfitCamo", count: 1, weight: 2},
+            { name: "outfitKhaki", count: 1, weight: 2},
+            { name: "outfitKeyLime", count: 1, weight: 3},
+            { name: "outfitCobaltShell", count: 1, weight: 3},
+            { name: "outfitGhillie", count: 1, weight: 0.01},
+            { name: "outfitWheat", count: 1, weight: 3 },
+        ],
         tier_scopes: [
             { name: "4xscope", count: 1, weight: 5 },
             { name: "8xscope", count: 1, weight: 1 }, // ?
@@ -66,6 +76,8 @@ const mapDef: PartialMapDef = {
             { name: "scout_elite", count: 1, weight: 3 }, // ?
             { name: "mk12", count: 1, weight: 2 }, // ?
             { name: "m39", count: 1, weight: 2 }, // ?
+            { name: "sr25", count: 1, weight: 2 },
+            { name: "mk14ebr", count: 1, weight: 1 },
             { name: "vss", count: 1, weight: 1.5 }, // ?
             { name: "mosin", count: 1, weight: 0.75 }, // ?
             { name: "mkg45", count: 1, weight: 0.75 }, // ?
@@ -87,6 +99,8 @@ const mapDef: PartialMapDef = {
             { name: "chest03", count: 1, weight: 0.2 },
         ],
         tier_airdrop_uncommon: [
+            { name: "sr25", count: 1, weight: 2 },
+            { name: "mk14ebr", count: 1, weight: 2.5 },
             { name: "mk12", count: 1, weight: 2.5 },
             { name: "scar", count: 1, weight: 0.75 },
             { name: "mosin", count: 1, weight: 2.5 },
@@ -138,6 +152,8 @@ const mapDef: PartialMapDef = {
             { name: "scar", count: 1, weight: 0.27 },
             { name: "mosin", count: 1, weight: 0.55 },
             { name: "m39", count: 1, weight: 0.55 },
+            { name: "sr25", count: 1, weight: 0.55 },
+            { name: "mk14ebr", count: 1, weight: 0.45 },
             { name: "sv98", count: 1, weight: 0.1 },
             { name: "helmet02", count: 1, weight: 1 },
             { name: "helmet03", count: 1, weight: 0.25 },
@@ -151,6 +167,7 @@ const mapDef: PartialMapDef = {
             { name: "svd", count: 1, weight: 1 },
             { name: "l86", count: 1, weight: 1 },
             { name: "saiga", count: 1, weight: 0.5 },
+            { name: "sr25", count: 1, weight: 1 },
         ],
         tier_throwables: [
             { name: "frag", count: 2, weight: 1 },

@@ -953,7 +953,7 @@ export const QuestDefs: Record<string, QuestDef> = {
     quest_lake_complex_kills: {
         type: "quest",
         event: "kill",
-        target: 3,
+        target: 4,
         xp: 30,
         filters: [
             {

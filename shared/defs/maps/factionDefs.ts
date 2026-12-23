@@ -196,6 +196,7 @@ const mapDef: PartialMapDef = {
                 },
             ],
             crates: [{ name: "airdrop_crate_03", weight: 1 }],
+            factionGoldAirdrop: "airdrop_crate_04",
         },
         roles: {
             timings: [

@@ -829,6 +829,36 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         },
         sound: { explode: "crate_break_01" },
     }),
+    crate_12mfpo: createCrate({
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(3.5, 3.5)),
+        scale: { destroy: 0.75 },
+        health: 500,
+        loot: [
+            tierLoot("tier_airdrop_ammo", 16, 20),
+            tierLoot("tier_airdrop_throwables", 10, 12),
+            tierLoot("tier_airdrop_armor", 10, 15),
+            tierLoot("tier_medical", 14, 18),
+            tierLoot("tier_mf_airdrop_scopes", 7, 8),
+            tierLoot("tier_mf_airdrop_outfits", 3, 4),
+            tierLoot("tier_mf_airdrop_melee", 6, 7),
+            tierLoot("tier_mf_airdrop_melee_light", 3, 4),
+            tierLoot("tier_mf_airdrop_uncommon", 8, 10, {
+                preloadGuns: true,
+            }),
+            tierLoot("tier_mf_airdrop_rare", 1, 3, {
+                preloadGuns: true,
+            }),
+            tierLoot("tier_mf_airdrop_potato", 1, 2,),
+            autoLoot("backpack04", 1),
+            autoLoot("helmet03_potato", 1),
+        ],
+        map: { display: false },
+        img: {
+            sprite: "map-crate-27.img",
+            residue: "map-crate-res-03.img",
+        },
+        sound: { explode: "crate_break_01" },
+    }),
     crate_12po: createCrate({
         collision: collider.createAabbExtents(v2.create(0, 0), v2.create(3.5, 3.5)),
         scale: { destroy: 0.75 },
@@ -935,6 +965,46 @@ export const CrateDefs: Record<string, ObstacleDef> = {
             autoLoot("strobe", 1),
             autoLoot("cutlass_heaven", 1),
             tierLoot("tier_airdrop_faction_outfits", 1, 3),
+        ],
+        map: { display: false },
+        img: {
+            sprite: "map-crate-28.img",
+            residue: "map-crate-res-03.img",
+        },
+        sound: { explode: "crate_break_01" },
+    }),
+    crate_13mfpo: createCrate({ //gold multifactions potato military airdrops
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(3.5, 3.5)),
+        scale: { destroy: 0.75 },
+        health: 200,
+        loot: [
+            tierLoot("tier_airdrop_ammo", 16, 22),
+            tierLoot("tier_airdrop_throwables", 10, 14),
+            tierLoot("tier_airdrop_armor", 10, 18),
+            tierLoot("tier_medical", 14, 20),
+            tierLoot("tier_mf_airdrop_scopes", 7, 10),
+            tierLoot("tier_mf_airdrop_outfits", 4, 6),
+            tierLoot("tier_mf_airdrop_melee", 6, 8),
+            tierLoot("tier_mf_airdrop_melee_light", 4, 6),
+            tierLoot("tier_mf_airdrop_uncommon", 8, 14, {
+                preloadGuns: true,
+            }),
+            tierLoot("tier_mf_airdrop_rare", 3, 5, {
+                preloadGuns: true,
+            }),
+            tierLoot("tier_mf_airdrop_mythic", 2, 4, {
+                preloadGuns: true,
+            }),
+            autoLoot("backpack04", 1),
+            autoLoot("strobe", 1),
+            autoLoot("strobe", 1),
+            autoLoot("strobe", 1),
+            autoLoot("strobe", 1),
+            autoLoot("strobe", 1),
+            autoLoot("cutlass_heaven", 1),
+            autoLoot("helmet03_potato", 1),
+            tierLoot("tier_airdrop_faction_outfits", 1, 3),
+            tierLoot("tier_airdrop_potato", 1, 3),
         ],
         map: { display: false },
         img: {
@@ -1241,7 +1311,7 @@ export const CrateDefs: Record<string, ObstacleDef> = {
             tierLoot("tier_melee_crate", 1, 2),
             tierLoot("tier_outfit_crate", 1, 2),
         ],
-        map: { display: true, color: 0x0000E1 },
+        map: { display: true, color: 0x4949FF },
         terrain: {
             grass: true,
             beach: false,
@@ -1255,7 +1325,7 @@ export const CrateDefs: Record<string, ObstacleDef> = {
             tierLoot("tier_melee_crate", 1, 2),
             tierLoot("tier_outfit_crate", 1, 2),
         ],
-        map: { display: true, color: 0x0000E1 },
+        map: { display: true, color: 0x4949FF },
         terrain: {
             grass: true,
             beach: false,
@@ -1317,6 +1387,20 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         destroyType: "crate_12mf",
         explodeParticle: "airdropCrate06",
     }),
+    airdrop_crate_03mfpo: createAirdrop({
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(4, 4)),
+        button: {
+            useImg: "map-airdrop-07.img",
+            useParticle: "airdropCrate05",
+            sound: { on: "airdrop_open_01", off: "" },
+        },
+        img: {
+            sprite: "map-airdrop-06.img",
+            residue: "none",
+        },
+        destroyType: "crate_12mfpo",
+        explodeParticle: "airdropCrate06",
+    }),
     airdrop_crate_03po: createAirdrop({
         collision: collider.createAabbExtents(v2.create(0, 0), v2.create(4, 4)),
         button: {
@@ -1371,6 +1455,20 @@ export const CrateDefs: Record<string, ObstacleDef> = {
             residue: "none",
         },
         destroyType: "crate_13mf",
+        explodeParticle: "airdropCrate06",
+    }),
+    airdrop_crate_04mfpo: createAirdrop({
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(4, 4)),
+        button: {
+            useImg: "map-airdrop-07.img",
+            useParticle: "airdropCrate05",
+            sound: { on: "airdrop_open_01", off: "" },
+        },
+        img: {
+            sprite: "map-airdrop-06.img",
+            residue: "none",
+        },
+        destroyType: "crate_13mfpo",
         explodeParticle: "airdropCrate06",
     }),
     airdrop_crate_04po: createAirdrop({

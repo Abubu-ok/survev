@@ -10113,6 +10113,302 @@ export function createWarehouse4Desert(
     return util.mergeDeep(baseDef, overrides);
 }
 
+export function createWarehouse5(
+    overrides: DeepPartial<BuildingDef>,
+    params: {
+        decoration_01?: BuildingChildObjType;
+        lootTier1?: BuildingChildObjType;
+    },
+): BuildingDef {
+    const baseDef: BuildingDef = {
+        type: "building",
+        map: {
+            display: true,
+            shapes: [
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(25, 0),
+                        v2.create(3, 12.25),
+                    ),
+                    color: 0x999999,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(-25, 0),
+                        v2.create(3, 12.25),
+                    ),
+                    color: 0x999999,
+                },
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(0, 0),
+                        v2.create(22.5, 12.25),
+                    ),
+                    color: 0x1d351d,
+                },
+            ],
+        },
+        zIdx: 1,
+        terrain: { grass: true, beach: false },
+        floor: {
+            surfaces: [
+                {
+                    type: "warehouse",
+                    collision: [
+                        collider.createAabbExtents(
+                            v2.create(0, 0),
+                            v2.create(27.5, 12.5),
+                        ),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-building-warehouse-floor-02.img",
+                    pos: v2.create(-13.72, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                    rot: 0,
+                },
+                {
+                    sprite: "map-building-warehouse-floor-02.img",
+                    pos: v2.create(13.72, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                    rot: 2,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(0, 0),v2.create(22, 12.25),),
+                    zoomOut: collider.createAabbExtents(v2.create(0, 0),v2.create(27.5, 12.5),),
+                },
+            ],
+            vision: { dist: 8, width: 5 },
+            imgs: [
+                {
+                    sprite: "map-building-warehouse-ceiling-03.img",
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        mapObjects: [
+            {
+                type: "metal_wall_ext_43",
+                pos: v2.create(0, 12),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_8",
+                pos: v2.create(-21.9, 8.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_8",
+                pos: v2.create(21.9, 8.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_43",
+                pos: v2.create(0, -12),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_8",
+                pos: v2.create(-21.9, -8.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_8",
+                pos: v2.create(21.9, -8.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
+                pos: v2.create(18.75, -8.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_01: 1, 
+                    "": 1,
+                }),
+                pos: v2.create(-18.75, 8.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(19.5, 9.25),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-19.5, -9.25),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(13, 2.5),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(13, -2.5),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(-13, 2.5),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(-13, -2.5),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "sandbags_02",
+                pos: v2.create(13, -8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "sandbags_02",
+                pos: v2.create(-13, 8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_01: 4, 
+                    crate_08: 1,
+                }),
+                pos: v2.create(8, -8.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: randomObstacleType({ 
+                    crate_01: 4, 
+                    crate_08: 1,
+                }),
+                pos: v2.create(-8, 8.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(8, -3.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-8, 3.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: params.decoration_01 || "",
+                pos: v2.create(-8, -1),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: params.decoration_01 || "",
+                pos: v2.create(8, 1),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: params.lootTier1 || "loot_tier_1",
+                pos: v2.create(4, 7),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: params.lootTier1 || "loot_tier_1",
+                pos: v2.create(-4, -7),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ crate_08: 24, crate_09: 1, }),
+                pos: v2.create(0, 0),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(4, 0),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(-4, 0),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "crate_03",
+                pos: v2.create(3.75, -9.42),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "crate_03",
+                pos: v2.create(-3.75, 9.42),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+        ],
+    };
+    return util.mergeDeep(baseDef, overrides);
+}
+
 export const BaseBuildingDefs: Record<string, BuildingDef> = {
     bank_01: createBank({ teamId: 1 }, {}),
     barn_basement_stairs_01: {
@@ -11224,6 +11520,45 @@ export const BaseBuildingDefs: Record<string, BuildingDef> = {
             imgs: [
                 {
                     sprite: "map-building-warehouse-ceiling-02.img",
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-snow-04.img",
+                    pos: v2.create(0, 4),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0xffffff,
+                    rot: 0,
+                },
+                {
+                    sprite: "map-snow-06.img",
+                    pos: v2.create(20.25, -9.75),
+                    scale: 0.75,
+                    alpha: 1,
+                    tint: 0xffffff,
+                    rot: 1,
+                },
+                {
+                    sprite: "map-snow-06.img",
+                    pos: v2.create(-20.25, 9.75),
+                    scale: 0.75,
+                    alpha: 1,
+                    tint: 0xffffff,
+                    rot: 3,
+                },
+            ],
+        },
+    }, {
+        decoration_01: "candle_lit_01",
+    }),
+    warehouse_05: createWarehouse5({}, {}),
+    warehouse_05x: createWarehouse5({
+        ceiling: {
+            imgs: [
+                {
+                    sprite: "map-building-warehouse-ceiling-03.img",
                     scale: 1,
                     alpha: 1,
                     tint: 0xffffff,

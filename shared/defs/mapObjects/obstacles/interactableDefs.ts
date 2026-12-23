@@ -287,6 +287,24 @@ export const InteractableDefs: Record<string, ObstacleDef> = {
         },
         img: { sprite: "map-control-panel-01.img" },
     }),
+    control_panel_01f: createControlPanel({
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(2.25, 1.7)),
+        destructible: false,
+        button: {
+            interactionRad: 0.75,
+            interactionText: "game-use",
+            useOnce: true,
+            useType: "cell_door_01",
+            useDelay: 1.1,
+            useDir: v2.create(-1, 0),
+            useImg: "map-control-panel-02.img",
+            sound: { 
+                on: "button_press_01",
+                off: "button_press_01", 
+            },
+        },
+        img: { sprite: "map-control-panel-01.img" },
+    }),
     control_panel_02: createControlPanel({
         collision: collider.createAabbExtents(v2.create(0, 0), v2.create(2.25, 1.7)),
         health: 175,

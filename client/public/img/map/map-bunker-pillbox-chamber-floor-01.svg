@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg
    width="2000.002"
-   height="1000.004"
-   viewBox="0 0 529.1669 264.58397"
+   height="1200.004"
+   viewBox="0 0 529.1669 317.50055"
    version="1.1"
    id="svg24"
    sodipodi:docname="map-bunker-pillbox-chamber-floor-01.svg"
@@ -21,9 +21,9 @@
      inkscape:pageopacity="0"
      inkscape:pagecheckerboard="0"
      inkscape:deskcolor="#505050"
-     inkscape:zoom="0.83297052"
-     inkscape:cx="673.49323"
-     inkscape:cy="548.03861"
+     inkscape:zoom="2.8284271"
+     inkscape:cx="662.2055"
+     inkscape:cy="1009.9253"
      inkscape:window-width="1920"
      inkscape:window-height="991"
      inkscape:window-x="-9"
@@ -148,14 +148,54 @@
          id="rect211" />
     </pattern>
     <clipPath
-       clipPathUnits="userSpaceOnUse"
-       id="clipPath1">
+       id="d-78-6">
       <path
-         d="m 71.517792,32.914365 v 59.267 h -59.267 V 253.04837 l 349.147488,0.28076 0.22461,-247.2518798 -179.8135,-0.2807551 -0.2246,86.3848699 h -59.267 v -59.266 h -8.467 v 67.734005 h 59.267 v 50.8 h 42.334 l -0.2246,-135.164438 137.48049,0.280755 0.2246,228.296443 -137.48149,-0.28076 v -59.266 h -42.334 v 59.208 l -152.399998,0.06 v -143.936 h 59.266 V 32.915365 Z"
+         d="m 110.596,76.2 v 127 h 12.171 v -127 z"
+         fill="#3b3b3b"
+         stroke-width="4.7"
+         id="path6-4-4" />
+    </clipPath>
+    <clipPath
+       id="e-0-4">
+      <path
+         d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+         fill="#252525"
+         stroke-width="1.467"
+         id="path5-0-86" />
+    </clipPath>
+    <clipPath
+       id="clipPath1-0">
+      <path
+         d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+         fill="#252525"
+         stroke-width="1.467"
+         id="path1-9" />
+    </clipPath>
+    <clipPath
+       id="clipPath2">
+      <path
+         d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+         fill="#252525"
+         stroke-width="1.467"
+         id="path2-4" />
+    </clipPath>
+    <clipPath
+       id="h-7-3">
+      <path
+         d="m 114.3,76.2 v 127 h -5.291 v -127 z"
+         fill="#5d2f09"
+         stroke-width="0.748"
+         id="path15-3-1" />
+    </clipPath>
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath28">
+      <path
+         d="m 133.75954,244.67228 -113.042748,-0.0889 v -143.936 h 59.266 V 32.915365 l -8.465,-0.0011 v 59.267058 h -59.267 V 253.04865 l 112.798178,0.13282 -0.0348,55.72024 8.74161,-7.79007 0.17781,-43.10068 z m 39.47645,8.46029 -0.0643,47.74968 -39.41505,0.22288 -8.80004,7.86042 56.92343,-0.14337 -0.12051,-55.78329 179.63879,0.29015 0.22463,-247.2518798 -179.81351,-0.2807551 -0.2246,86.3848699 h -59.267 v -59.266 h -8.467 v 67.734005 h 59.267 v 50.8 h 42.334 l -0.2246,-135.164438 137.4805,0.280755 0.22458,228.296443 -137.48148,-0.28076 v -59.266 h -42.334 v 59.208 z"
          fill="#1b1e25"
          stroke-width="2.226"
-         id="path10"
-         sodipodi:nodetypes="ccccccccccccccccccccccccccc" />
+         id="path29"
+         sodipodi:nodetypes="ccccccccccccccccccccccccccccccccccccccc" />
     </clipPath>
   </defs>
   <path
@@ -168,26 +208,27 @@
      sodipodi:nodetypes="ccccc" />
   <path
      transform="matrix(1.1983995,0,0,1.0838,124.90906,-131.00963)"
-     d="m -99.81,199.354 168.935,0.721 v 16.6 H 201.93 v 143.546 l -301.74,-0.72 z"
+     d="m -99.81,199.354 168.935,0.721 v 16.6 H 201.93 v 143.546 l -151.532341,-0.36 0.05933,48.64261 -53.5132564,0.66732 L -3.5379592,358.72897 -99.81,359.501 Z"
      fill="#130902"
      fill-opacity="0.944"
      filter="url(#b)"
-     id="path9" />
+     id="path9"
+     sodipodi:nodetypes="ccccccccccc" />
   <g
      id="g26"
      transform="matrix(0.99999844,0,0,0.97246178,-309.0587,-63.675577)">
     <rect
        style="fill:#1a1a1a;fill-opacity:1;stroke:#000000;stroke-width:0"
        id="rect26"
-       width="151.08235"
-       height="244.69641"
+       width="156.48222"
+       height="243.71652"
        x="507.12265"
        y="80.753654" />
     <rect
        style="fill:url(#pattern26);fill-opacity:1;stroke:#000000;stroke-width:0"
        id="rect2"
-       width="162.51805"
-       height="244.69641"
+       width="166.95398"
+       height="244.2345"
        x="495.68692"
        y="80.753654" />
   </g>
@@ -197,20 +238,16 @@
      id="path11" />
   <g
      id="g28">
-    <rect
-       style="fill:#1a1a1a;fill-opacity:1;stroke:#000000;stroke-width:0"
+    <path
        id="rect27"
-       width="177.12845"
-       height="151.56035"
-       x="20.503448"
-       y="92.993248" />
-    <rect
-       style="fill:url(#pattern28);fill-opacity:1;stroke:#000000;stroke-width:0"
+       style="fill:#1a1a1a;stroke:#000000;stroke-width:0"
+       d="M 20.503448,92.993248 H 197.6319 V 244.5536 l -19.91257,1.34762 -0.42991,57.80748 -47.46123,-0.0189 -0.84823,-57.97593 -108.476512,-1.16029 z"
+       sodipodi:nodetypes="ccccccccc" />
+    <path
        id="rect28"
-       width="169.10878"
-       height="156.96021"
-       x="20.820347"
-       y="92.993248" />
+       style="fill:url(#pattern28);stroke:#000000;stroke-width:0"
+       d="M 20.820347,92.993248 H 189.92913 V 249.95345 h -13.21331 l 0.90538,52.92645 -48.06765,-0.74295 -1.00046,-52.21177 -107.732743,0.0283 z"
+       sodipodi:nodetypes="ccccccccc" />
   </g>
   <path
      clip-path="url(#d)"
@@ -255,11 +292,6 @@
      stroke-opacity="0.706"
      id="path16" />
   <path
-     d="m 51.667792,239.50037 c -2.577,1.756 -5.343,1.007 -6.942,-0.89 -1.632,-2.12 -2.732,-5.936 3.639,-9.64 3.81,-1.473 4.6,-0.622 6.22,2.843 0.978,2.549 -0.596,5.337 -2.917,7.687 z"
-     fill="#0c0c0c"
-     fill-opacity="0.328"
-     id="path19" />
-  <path
      transform="translate(142.45179,-74.834634)"
      clip-path="url(#e)"
      d="m -22.25,168.075 v -9.525 h -46.568 v 9.525 z"
@@ -282,12 +314,229 @@
      stroke-opacity="0.502"
      id="path22" />
   <path
-     d="m 71.517792,32.914366 v 59.267 h -59.267 V 253.04837 H 359.65761 L 360.10682,7.3687232 H 182.034 l -0.44921,84.8126428 h -59.267 v -59.266 h -8.467 v 67.734004 h 59.267 v 50.8 h 42.334 L 215.00258,16.060327 H 350.7424 l 0.44921,228.521043 H 215.45079 v -59.266 h -42.334 v 59.208 l -152.399998,0.06 v -143.936 h 59.266 V 32.915366 Z"
-     clip-path="url(#clipPath1)"
+     d="M 133.79157,244.80541 20.716792,244.58332 v -143.936 h 59.266 V 32.915366 l -8.465,-10e-4 v 59.267 h -59.267 V 253.04837 l 121.337098,0.13329 z m 39.4725,8.24296 0.13208,47.7967 -39.62709,0.24281 -0.1116,-47.93374 -8.70075,0.0591 0.1885,47.83227 -0.20193,7.84574 56.94596,-0.0815 0.0988,-55.6828 177.66952,-0.0792 0.44921,-245.6796468 H 182.034 l -0.44921,84.8126428 h -59.267 v -59.266 h -8.467 V 100.6488 h 59.267 v 50.8 h 42.334 L 215.00258,16.060327 352.64823,16.298556 352.7798,244.58137 H 215.45079 v -59.266 h -42.334 v 59.208 z"
+     clip-path="url(#clipPath28)"
      fill="#1b1e25"
      stroke="#000000"
      stroke-width="3.175"
      stroke-opacity="0.706"
      id="path24"
-     sodipodi:nodetypes="ccccccccccccccccccccccccccc" />
+     sodipodi:nodetypes="ccccccccccccccccccccccccccccccccccccccc" />
+  <g
+     id="g128"
+     transform="matrix(-0.99999815,0,0,0.99999815,686.66005,84.753327)">
+    <path
+       d="m 110.596,76.2 v 127 h 12.171 v -127 z"
+       clip-path="url(#d-78-6)"
+       transform="matrix(0,0.99999806,-1.0807976,0,553.41479,37.44728)"
+       fill="#3b3b3b"
+       stroke="#191919"
+       stroke-width="3.175"
+       id="path20-4-1" />
+    <path
+       transform="matrix(0.99999806,0,0,0.99999806,-119.49235,225.93591)"
+       d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+       clip-path="url(#e-0-4)"
+       fill="#252525"
+       stroke="#191919"
+       stroke-width="3.175"
+       id="path21-5" />
+    <path
+       clip-path="url(#e-0-4)"
+       d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+       transform="matrix(0.99999806,0,0,0.99999806,-43.2925,225.93591)"
+       fill="#252525"
+       stroke="#191919"
+       stroke-width="3.175"
+       id="path22-0-0" />
+    <path
+       clip-path="url(#e-0-4)"
+       d="m 496.26,-65.722 v -10.054 h -25.4 v 10.054 z"
+       transform="matrix(0.99999806,0,0,0.99999806,-81.39243,225.93591)"
+       fill="#252525"
+       stroke="#191919"
+       stroke-width="3.175"
+       id="path23-6-8" />
+    <path
+       d="m 114.3,76.2 v 127 h -5.291 v -127 z"
+       clip-path="url(#h-7-3)"
+       transform="matrix(0,0.99999806,-1.0823608,0,553.64622,37.44728)"
+       fill="#5d2f09"
+       stroke="#191919"
+       stroke-width="2.117"
+       id="path31-7-4" />
+  </g>
+  <g
+     style="fill:#391212"
+     transform="matrix(-0.39744037,0,0,0.39744037,256.83654,41.81603)"
+     id="g82">
+    <ellipse
+       cx="17.816"
+       cy="279.992"
+       rx="11.982"
+       ry="11.713"
+       id="ellipse46" />
+    <circle
+       cx="30.785"
+       cy="267.741"
+       r="2.6930001"
+       id="circle48-9" />
+    <circle
+       cx="21.496"
+       cy="271.82401"
+       r="4.8920002"
+       id="circle50-41" />
+    <circle
+       cx="6.8660002"
+       cy="276.806"
+       r="2.8269999"
+       id="circle52-3" />
+    <circle
+       cx="28.271999"
+       cy="281.11401"
+       r="2.9619999"
+       id="circle54-7" />
+    <circle
+       cx="21.629999"
+       cy="263.16299"
+       r="2.0190001"
+       id="circle56-88" />
+    <circle
+       cx="32.311001"
+       cy="270.07401"
+       r="0.76300001"
+       id="circle58-3" />
+    <circle
+       cx="34.509998"
+       cy="287.98001"
+       r="1.84"
+       id="circle60" />
+    <circle
+       cx="27.24"
+       cy="293.09601"
+       r="2.1989999"
+       id="circle62" />
+    <circle
+       cx="4.802"
+       cy="286.095"
+       r="0.85299999"
+       id="circle64" />
+    <circle
+       cx="11.399"
+       cy="289.91"
+       r="3.2309999"
+       id="circle66" />
+    <circle
+       cx="8.1669998"
+       cy="278.95999"
+       r="1.436"
+       id="circle68" />
+    <circle
+       cx="8.7959995"
+       cy="267.29199"
+       r="1.705"
+       id="circle70" />
+    <circle
+       cx="22.124001"
+       cy="288.698"
+       r="3.1860001"
+       id="circle72" />
+    <circle
+       cx="14.316"
+       cy="268.952"
+       r="0.85299999"
+       id="circle74" />
+    <circle
+       cx="28.855"
+       cy="275.59399"
+       r="0.76300001"
+       id="circle76" />
+    <circle
+       cx="27.868"
+       cy="291.121"
+       r="0.67299998"
+       id="circle78" />
+    <circle
+       cx="7.4489999"
+       cy="268.36899"
+       r="0.898"
+       id="circle80" />
+  </g>
+  <g
+     style="fill:#391212"
+     transform="matrix(-0.34061604,0.3808379,-0.3808379,-0.34061604,411.863,145.43503)"
+     id="g40">
+    <circle
+       r="11.264"
+       cy="278.017"
+       cx="19.162001"
+       id="circle14" />
+    <circle
+       r="3.7249999"
+       cy="270.02899"
+       cx="10.187"
+       id="circle16" />
+    <circle
+       r="2.6930001"
+       cy="265.85599"
+       cx="28.093"
+       id="circle18" />
+    <circle
+       r="4.8920002"
+       cy="276.40201"
+       cx="27.868"
+       id="circle20" />
+    <circle
+       r="2.8269999"
+       cy="285.82599"
+       cx="5.4299998"
+       id="circle22-8" />
+    <circle
+       r="2.9619999"
+       cy="287.66599"
+       cx="23.605"
+       id="circle24-1" />
+    <circle
+       r="2.0190001"
+       cy="263.388"
+       cx="16.829"
+       id="circle26-5" />
+    <circle
+       r="0.76300001"
+       cy="270.29901"
+       cx="32.445999"
+       id="circle28-35" />
+    <circle
+       r="1.84"
+       cy="284.92801"
+       cx="33.702"
+       id="circle30-4" />
+    <circle
+       r="2.1989999"
+       cy="291.66"
+       cx="29.573"
+       id="circle32-3" />
+    <circle
+       r="0.85299999"
+       cy="277.20999"
+       cx="3.276"
+       id="circle34-65" />
+    <circle
+       r="3.2309999"
+       cy="289.19199"
+       cx="14.63"
+       id="circle36-9" />
+    <circle
+       r="1.436"
+       cy="278.95999"
+       cx="8.1669998"
+       id="circle38-5" />
+  </g>
+  <rect
+     style="fill:#1c1f26;fill-opacity:1;stroke:#333333;stroke-width:0"
+     id="rect23"
+     width="5.2858934"
+     height="23.187582"
+     x="126.68827"
+     y="249.29253" />
 </svg>
