@@ -26,6 +26,7 @@ export class EditMsg implements AbstractMsg {
     preventGameStart = false;
     infiniteMagazine = false;
     autoFillStrobe = false;
+    strikeDelay = 3;
 
     lakeCurrentEnabled = true;
     lakeCurrentSpeed = 0.5;
@@ -73,6 +74,7 @@ export class EditMsg implements AbstractMsg {
         s.writeBoolean(this.preventGameStart);
         s.writeBoolean(this.infiniteMagazine);
         s.writeBoolean(this.autoFillStrobe);
+        s.writeFloat32(this.strikeDelay);
 
         s.writeBoolean(this.lakeCurrentEnabled);
         if (this.lakeCurrentEnabled) {
@@ -124,6 +126,7 @@ export class EditMsg implements AbstractMsg {
         this.preventGameStart = s.readBoolean();
         this.infiniteMagazine = s.readBoolean();
         this.autoFillStrobe = s.readBoolean();
+        this.strikeDelay = s.readFloat32();
 
         this.lakeCurrentEnabled = s.readBoolean();
         if (this.lakeCurrentEnabled) {

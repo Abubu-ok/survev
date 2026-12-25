@@ -32,6 +32,7 @@ export const debugToolsConfig = {
     preventGameStart: false,
     infiniteMagazine: false,
     autoFillStrobe: false,
+    strikeDelay: 3,
 
     lakeCurrentEnabled: true,
     lakeCurrentSpeed: 80,

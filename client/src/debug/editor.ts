@@ -258,6 +258,12 @@ export class Editor {
             folder.addBinding(this.toolParams, "autoFillStrobe", {
                 label: "Auto Fill Strobe",
             });
+            folder.addBinding(this.toolParams, "strikeDelay", {
+                label: "Strike Delay",
+                min: 0.1,
+                max: 3,
+                step: 0.1,
+            });
             folder.addBinding(this.toolParams, "damageReduction", {
                 label: "Damage Reduction",
                 min: 0,
@@ -504,6 +510,7 @@ export class Editor {
         msg.preventGameStart = this.toolParams.preventGameStart;
         msg.infiniteMagazine = this.toolParams.infiniteMagazine;
         msg.autoFillStrobe = this.toolParams.autoFillStrobe;
+        msg.strikeDelay = this.toolParams.strikeDelay;
 
         msg.lakeCurrentEnabled = this.toolParams.lakeCurrentEnabled;
         msg.lakeCurrentSpeed = this.toolParams.lakeCurrentSpeed;

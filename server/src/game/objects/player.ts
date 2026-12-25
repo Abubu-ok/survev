@@ -1442,6 +1442,7 @@ export class Player extends BaseGameObject {
         godMode: false,
         infiniteMagazine: false,
         autoFillStrobe: false,
+        strikeDelay: 3,
         damageReduction: 0,
 
         /** drag and drop loot, obstacles, and buildings */
@@ -4817,6 +4818,7 @@ export class Player extends BaseGameObject {
         this.debug.godMode = msg.godMode;
         this.debug.infiniteMagazine = msg.infiniteMagazine;
         this.debug.autoFillStrobe = msg.autoFillStrobe;
+        this.debug.strikeDelay = msg.strikeDelay;
         this.debug.damageReduction = msg.damageReduction;
 
         this.debug.moveObjMode.enabled = msg.moveObjs;
