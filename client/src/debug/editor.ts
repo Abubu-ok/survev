@@ -255,6 +255,9 @@ export class Editor {
             folder.addBinding(this.toolParams, "infiniteMagazine", {
                 label: "Infinite Magazine",
             });
+            folder.addBinding(this.toolParams, "autoFillStrobe", {
+                label: "Auto Fill Strobe",
+            });
             folder.addBinding(this.toolParams, "damageReduction", {
                 label: "Damage Reduction",
                 min: 0,
@@ -500,6 +503,7 @@ export class Editor {
         msg.moveObjs = this.toolParams.moveObjs;
         msg.preventGameStart = this.toolParams.preventGameStart;
         msg.infiniteMagazine = this.toolParams.infiniteMagazine;
+        msg.autoFillStrobe = this.toolParams.autoFillStrobe;
 
         msg.lakeCurrentEnabled = this.toolParams.lakeCurrentEnabled;
         msg.lakeCurrentSpeed = this.toolParams.lakeCurrentSpeed;

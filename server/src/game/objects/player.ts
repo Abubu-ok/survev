@@ -1441,6 +1441,7 @@ export class Player extends BaseGameObject {
         teleportToPings: false,
         godMode: false,
         infiniteMagazine: false,
+        autoFillStrobe: false,
         damageReduction: 0,
 
         /** drag and drop loot, obstacles, and buildings */
@@ -2553,6 +2554,11 @@ export class Player extends BaseGameObject {
         // Weapon stuff
         //
         this.weaponManager.update(dt);
+
+        // Editor setting: auto-fill strobe back up to backpack capacity after each use
+        if (this.debug.autoFillStrobe) {
+            this.invManager.give("strobe", this.invManager.getMaxCapacity("strobe"));
+        }
 
         this.shotSlowdownTimer -= dt;
         if (this.shotSlowdownTimer <= 0) {
@@ -4810,6 +4816,7 @@ export class Player extends BaseGameObject {
         this.debug.teleportToPings = msg.teleportToPings;
         this.debug.godMode = msg.godMode;
         this.debug.infiniteMagazine = msg.infiniteMagazine;
+        this.debug.autoFillStrobe = msg.autoFillStrobe;
         this.debug.damageReduction = msg.damageReduction;
 
         this.debug.moveObjMode.enabled = msg.moveObjs;
