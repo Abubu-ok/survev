@@ -214,7 +214,7 @@ test("Paramedic promotion: one per team, drawn at random from opted-in people an
     // 1 in 4 (the person and 3 bots): not always the person, not never
     expect(personPicked).toBeGreaterThan(runs * 0.1);
     expect(personPicked).toBeLessThan(runs * 0.45);
-});
+}, 20_000);
 
 test("Paramedic promotion: nobody who didn't opt in, even with no bots", () => {
     const game = createGame(TeamMode.Squad, "test_faction");

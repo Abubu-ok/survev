@@ -63,6 +63,10 @@ export const LootSpawnerDefs: Record<string, LootSpawnerDef> = {
         type: "loot_spawner",
         loot: [tierLoot("tier_iceaxe", 1, 1)],
     },
+    loot_tier_tachis: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_tachis", 1, 1)],
+    },
     loot_tier_barn_melee: {
         type: "loot_spawner",
         loot: [tierLoot("tier_barn_melee", 1, 1)],

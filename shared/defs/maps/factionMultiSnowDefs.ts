@@ -567,7 +567,8 @@ const mapDef: PartialMapDef = {
             { name: "outfitGhillie", count: 1, weight: 0.01 },
         ],
         tier_flare_gun_pillbox: [
-            { name: "no2mk5", count: 1, weight: 1},
+            { name: "no2mk5", count: 1, weight: 19},
+            { name: "no2mk5_dual", count: 1, weight: 1},
         ],
         tier_statue_gold: [
             { name: "tier_throwables", count: 2, weight: 1},
@@ -593,9 +594,10 @@ const mapDef: PartialMapDef = {
                     {
                         odds: 1,
                         innerRad: 115,
-                        outerRad: 140,
+                        outerRad: 135,
                         centerObj: "lake_complex_01x",
                         noRiverObjs: false,
+                        riverMaskRad: 300,
                         spawnBound: {
                             pos: v2.create(0.50, 0.50),
                             rad: 20,
@@ -603,8 +605,8 @@ const mapDef: PartialMapDef = {
                     },
                 ],
                 weights: [
-                    { weight: 1, widths: [20] },
-                    { weight: 1, widths: [20] },
+                    { weight: 1, widths: [7, 6, 6, 5] },
+                    { weight: 1, widths: [6, 6, 5, 5] },
                 ],
                 smoothness: 0.15,
             },

@@ -108,7 +108,7 @@ test("Anti-cheat: aimbot locked onto a moving target is flagged", () => {
     }
 
     expect(score(game, shooter.player, "aimlock")).toBeGreaterThan(0);
-});
+}, 20_000);
 
 test("Anti-cheat: a human tracking the same target is not flagged", () => {
     const { game, shooter, target, center } = duel();

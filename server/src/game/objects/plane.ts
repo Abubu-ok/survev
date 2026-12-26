@@ -334,7 +334,7 @@ export class PlaneBarn {
         }, players[0]);
 
         const pos = v2.add(furthestLosingTeamPlayer.pos, v2.randomUnit(5));
-        this.addAirdrop(pos, this.game.map.potatoMode ? "airdrop_crate_04po" : "airdrop_crate_04");
+        this.addAirdrop(pos, this.goldenCrate());
 
         this.sentHelp = true;
         this.sentGolden = true;
@@ -370,16 +370,7 @@ export class PlaneBarn {
         const mine = alive(team);
         // a big gap gets the golden crate, a smaller one the map's regular crate
         const big = !this.sentGolden && (mine <= avg * COMEBACK_GOLDEN_RATIO || avg - mine >= COMEBACK_GOLDEN_GAP);
-        let type: string;
-        if (!big) {
-            type = util.weightedRandom(this.game.map.mapDef.gameConfig.planes.crates).name;
-        } else if (this.game.map.potatoMode) {
-            type = "airdrop_crate_04po"; // Potato factions, specifically
-        } else if (this.game.map.multiFactionMode) {
-            type = "airdrop_crate_04mf"; // multifactions
-        } else {
-            type = "airdrop_crate_04";
-        }
+        const type = big ? this.goldenCrate() : util.weightedRandom(this.game.map.mapDef.gameConfig.planes.crates).name;
 
         const landing = this.addAirdrop(pos, type);
         if (!landing) return;
@@ -474,6 +465,13 @@ export class PlaneBarn {
     }
 
     /** returns where the crate will land (after nudging it clear of obstacles), or undefined if it couldn't */
+    /** The map's golden crate (each faction map names its own), else by mode */
+    goldenCrate(): string {
+        const map = this.game.map;
+        return map.mapDef.gameConfig.planes.factionGoldAirdrop
+            ?? (map.potatoMode ? "airdrop_crate_04po" : map.multiFactionMode ? "airdrop_crate_04mf" : "airdrop_crate_04");
+    }
+
     addAirdrop(pos: Vec2, type?: string): Vec2 | undefined {
         let id = 1;
         if (this.idNext < MAX_ID) {

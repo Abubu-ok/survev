@@ -1889,6 +1889,40 @@ export const ParticleDefs: Record<string, ParticleDef> = {
             return util.rgbToInt(util.hsvToRgb(0.05, 1, util.random(0.25, 0.35)));
         },
     },
+    woodPlankGreen: {
+        image: ["part-plank-01.img"],
+        life: new Range(1, 1.5),
+        drag: new Range(1, 5),
+        rotVel: new Range(Math.PI * 3, Math.PI * 3),
+        scale: {
+            start: new Range(0.1, 0.2),
+            end: new Range(0.08, 0.18),
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.9, 1),
+        },
+        color: 0x374625,
+    },
+    woodPlankBlack: {
+        image: ["part-plank-01.img"],
+        life: new Range(1, 1.5),
+        drag: new Range(1, 5),
+        rotVel: new Range(Math.PI * 3, Math.PI * 3),
+        scale: {
+            start: new Range(0.1, 0.2),
+            end: new Range(0.08, 0.18),
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.9, 1),
+        },
+        color: 0x292929,
+    },
     woodShard: {
         image: ["part-spark-02.img"],
         life: new Range(1, 1.5),

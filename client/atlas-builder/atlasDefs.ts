@@ -34,6 +34,7 @@ export const Atlases: Record<Atlas, AtlasDef> = {
     // 25v25v25v25 spring loads main + multifaction, the snow one multifaction + snow
     multifaction_no_main: without(MultiFactionAtlas, MainAtlas),
     snow_no_multifaction: without(SnowAtlas, MultiFactionAtlas),
+    turkey_no_multifaction: without(TurkeyAtlas, MultiFactionAtlas),
     halloween: HalloweenAtlas,
     potato: PotatoAtlas,
     snow: SnowAtlas,

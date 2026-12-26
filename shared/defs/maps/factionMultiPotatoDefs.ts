@@ -488,6 +488,20 @@ const mapDef: PartialMapDef = {
         bleedDamageMult: 1.25,
     },
     lootTable: {
+        tier_eye_block: [
+            { name: "potato_cannon", count: 1, weight: 1 },
+            { name: "potato_lmg", count: 1, weight: 1 },
+            { name: "potato_smg", count: 1, weight: 1 },
+            { name: "m9", count: 1, weight: 1 },
+            { name: "ots38_dual", count: 1, weight: 1 },
+            { name: "flare_gun", count: 1, weight: 1 },
+            { name: "colt45", count: 1, weight: 1 },
+            { name: "painkiller", count: 1, weight: 1 },
+            { name: "m4a1", count: 1, weight: 1 },
+            { name: "m249", count: 1, weight: 1 },
+            { name: "awc", count: 1, weight: 1 },
+            { name: "pkp", count: 1, weight: 1 },
+        ],
         tier_chrys_case: [
             { name: "", count: 1, weight: 2 }, // ?
             { name: "helmet03_potato", count: 1, weight: 3 },
@@ -514,6 +528,7 @@ const mapDef: PartialMapDef = {
             { name: "mirv", count: 2, weight: 0.1 },
             { name: "potato", count: 10, weight: 1 },
             { name: "tomato", count: 10, weight: 1 },
+            { name: "strobe", count: 1, weight: 0.01 },
         ],
         tier_ammo: [
             { name: "9mm", count: 60, weight: 1 },
@@ -543,6 +558,10 @@ const mapDef: PartialMapDef = {
             { name: "p90", count: 1, weight: 1 },
             { name: "marlin25mg", count: 1, weight: 0.01 },
             { name: "american180", count: 1, weight: 0.01 },
+            { name: "mkg45", count: 1, weight: 0.05 },
+            { name: "m1a1", count: 1, weight: 5 },
+            { name: "ump45", count: 1, weight: 2 },
+            { name: "m1911", count: 1, weight: 16 },
             { name: "famas", count: 1, weight: 0.9 },
             { name: "hk416", count: 1, weight: 4 },
             { name: "mk12", count: 1, weight: 0.1 },
@@ -652,21 +671,13 @@ const mapDef: PartialMapDef = {
         tier_police: [
             { name: "scar", count: 1, weight: 0.5 },
             { name: "helmet03", count: 1, weight: 0.15 },
-            {
-                name: "helmet03_potato",
-                count: 1,
-                weight: 0.1,
-            },
+            { name: "helmet03_potato", count: 1, weight: 0.1, },
             { name: "chest03", count: 1, weight: 0.1 },
             { name: "backpack03", count: 1, weight: 0.25 },
         ],
         tier_airdrop_armor: [
             { name: "helmet03", count: 1, weight: 1 },
-            {
-                name: "helmet03_potato",
-                count: 1,
-                weight: 0.1,
-            },
+            { name: "helmet03_potato", count: 1, weight: 0.1, },
             { name: "chest03", count: 1, weight: 1 },
             { name: "backpack03", count: 1, weight: 1 },
         ],
@@ -674,6 +685,7 @@ const mapDef: PartialMapDef = {
             { name: "marlin25mg", count: 1, weight: 1 },
             { name: "american180", count: 1, weight: 1 },
             { name: "fiveseven_dual", count: 1, weight: 1 },
+            { name: "mkg45", count: 1, weight: 1 },
             { name: "vector", count: 1, weight: 2 },
             { name: "vss", count: 1, weight: 2 },
             { name: "m39", count: 1, weight: 2 },
@@ -718,11 +730,7 @@ const mapDef: PartialMapDef = {
         tier_airdrop_outfits: [
             { name: "", count: 1, weight: 25 },
             { name: "outfitHeaven", count: 1, weight: 1 },
-            {
-                name: "outfitGhillie",
-                count: 1,
-                weight: 0.5,
-            },
+            { name: "outfitGhillie", count: 1, weight: 0.5, },
         ],
         tier_airdrop_scopes: [
             { name: "", count: 1, weight: 12 },
@@ -734,6 +742,7 @@ const mapDef: PartialMapDef = {
             { name: "marlin25mg", count: 1, weight: 1 },
             { name: "american180", count: 1, weight: 1 },
             { name: "fiveseven_dual", count: 1, weight: 1 },
+            { name: "mkg45", count: 1, weight: 1 },
             { name: "vector", count: 1, weight: 2 },
             { name: "vss", count: 1, weight: 2 },
             { name: "m39", count: 1, weight: 2 },
@@ -852,7 +861,8 @@ const mapDef: PartialMapDef = {
             { name: "helmet03_potato", count: 1, weight: 1 },
         ],
         tier_flare_gun_pillbox: [
-            { name: "no2mk5", count: 1, weight: 1 },
+            { name: "no2mk5", count: 1, weight: 19},
+            { name: "no2mk5_dual", count: 1, weight: 1},
         ],
         tier_statue_gold: [
             { name: "tier_throwables", count: 2, weight: 1 },
@@ -881,9 +891,10 @@ const mapDef: PartialMapDef = {
                     {
                         odds: 1,
                         innerRad: 115,
-                        outerRad: 140,
+                        outerRad: 135,
                         centerObj: "lake_complex_01po",
                         noRiverObjs: false,
+                        riverMaskRad: 300,
                         spawnBound: {
                             pos: v2.create(0.50, 0.50),
                             rad: 20,
@@ -891,8 +902,8 @@ const mapDef: PartialMapDef = {
                     },
                 ],
                 weights: [
-                    { weight: 1, widths: [20] },
-                    { weight: 1, widths: [20] },
+                    { weight: 1, widths: [7, 6, 6, 5] },
+                    { weight: 1, widths: [6, 6, 5, 5] },
                 ],
                 smoothness: 0.15,
             },

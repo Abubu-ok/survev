@@ -725,15 +725,11 @@ export class GameMap {
 
             for (let i = 0; i < widths.length; i++) {
                 // in factions mode, we always assume the first width in widths is the main faction river
-                const isFactionRiver = this.factionMode && !this.multiFactionMode;
-                const hasMultiFactionRiver1 = this.multiFactionMode
-                const hasMultiFactionRiver2 = this.multiFactionMode
+                const isFactionRiver = this.factionMode == true && this.multiFactionMode == false;
 
                 this.trySpawn(`river_${widths[i]}`, () => {
-                    const riverPoints = riverCreator.create(widths[i], isFactionRiver, hasMultiFactionRiver1, hasMultiFactionRiver2);
-                    //const altRiverPoints = riverCreator.create(widths[i], isMultiFactionRiver, isMultiFactionRiver)
+                    const riverPoints = riverCreator.create(widths[i], isFactionRiver);
                     if (riverPoints.length < 12) return false;
-                    //if (altRiverPoints.length < 12) return false
 
                     this.riverDescs.push({
                         width: widths[i],

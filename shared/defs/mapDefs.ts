@@ -15,6 +15,7 @@ import { FactionMulti } from "./maps/factionMultiDefs.ts";
 import { FactionMultiSpring } from "./maps/factionMultiSpringDefs.ts";
 import { FactionMultiSnow } from "./maps/factionMultiSnowDefs.ts";
 import { FactionMultiPotato } from "./maps/factionMultiPotatoDefs.ts"
+import { FactionMultiTurkey } from "./maps/factionMultiTurkeyDefs.ts"
 import { Halloween } from "./maps/halloweenDefs.ts";
 import { MainSpring } from "./maps/mainSpringDefs.ts";
 import { MainSummer } from "./maps/mainSummerDefs.ts";
@@ -38,6 +39,7 @@ export type Atlas =
     | "multifaction"
     | "multifaction_no_main"
     | "snow_no_multifaction"
+    | "turkey_no_multifaction"
     | "halloween"
     | "potato"
     | "snow"
@@ -59,6 +61,7 @@ const _MapDefs = {
     faction_multi_spring: FactionMultiSpring,
     faction_multi_snow: FactionMultiSnow,
     faction_multi_potato: FactionMultiPotato,
+    faction_multi_turkey: FactionMultiTurkey,
     halloween: Halloween,
     potato: Potato,
     potato_spring: PotatoSpring,

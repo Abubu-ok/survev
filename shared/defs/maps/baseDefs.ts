@@ -681,7 +681,7 @@ export const Main: MapDef = {
         ],
         tier_tachis: [
             { name: "tachi", count: 1, weight: 4 },
-            { name: "tachi_gloriosa", count: 1, weight: 4 },
+            { name: "tachi_gloriosa", count: 1, weight: 1 },
         ],
         tier_stonehammer: [{ name: "stonehammer", count: 1, weight: 1 }],
         tier_iceaxe: [{ name: "iceaxe", count: 1, weight: 1 }],
@@ -865,7 +865,8 @@ export const Main: MapDef = {
             { name: "pan", count: 1, weight: 0.01},
         ],
         tier_flare_gun_pillbox: [
-            { name: "flare_gun", count: 1, weight: 1},
+            { name: "flare_gun", count: 1, weight: 19},
+            { name: "flare_gun_dual", count: 1, weight: 1},
         ],
     },
     mapGen: {

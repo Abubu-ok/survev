@@ -31,7 +31,7 @@ test.each(["faction", "faction_potato"] as const)("%s: the gas closes over a bun
 }, TIMEOUT);
 
 test.each(
-    ["faction_multi", "faction_multi_spring", "faction_multi_snow", "faction_multi_potato"] as const,
+    ["faction_multi", "faction_multi_spring", "faction_multi_snow", "faction_multi_potato", "faction_multi_turkey"] as const,
 )("%s: the gas closes over the center, slower after two closures", (mapName) => {
     const { map, gas } = createGame(TeamMode.Squad, mapName);
     const end = closeGas(gas);

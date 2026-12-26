@@ -861,8 +861,8 @@ export const StructureDefs: Record<string, StructureDef> = {
         stairs: [
             {
                 collision: collider.createAabbExtents(
-                    v2.create(32, -12),
-                    v2.create(3.5, 2),
+                    v2.create(31.5, -12),
+                    v2.create(3, 2),
                 ),
                 downDir: v2.create(1, 0),
             },
@@ -889,8 +889,8 @@ export const StructureDefs: Record<string, StructureDef> = {
         stairs: [
             {
                 collision: collider.createAabbExtents(
-                    v2.create(32, -12),
-                    v2.create(3.5, 2),
+                    v2.create(31.5, -12),
+                    v2.create(3, 2),
                 ),
                 downDir: v2.create(1, 0),
             },
@@ -917,8 +917,8 @@ export const StructureDefs: Record<string, StructureDef> = {
         stairs: [
             {
                 collision: collider.createAabbExtents(
-                    v2.create(32, -12),
-                    v2.create(3.5, 2),
+                    v2.create(31.5, -12),
+                    v2.create(3, 2),
                 ),
                 downDir: v2.create(1, 0),
             },
@@ -945,8 +945,8 @@ export const StructureDefs: Record<string, StructureDef> = {
         stairs: [
             {
                 collision: collider.createAabbExtents(
-                    v2.create(32, -12),
-                    v2.create(3.5, 2),
+                    v2.create(31.5, -12),
+                    v2.create(3, 2),
                 ),
                 downDir: v2.create(1, 0),
             },
@@ -973,8 +973,8 @@ export const StructureDefs: Record<string, StructureDef> = {
         stairs: [
             {
                 collision: collider.createAabbExtents(
-                    v2.create(-23.70, -33),
-                    v2.create(2, 3.5),
+                    v2.create(-23.70, -32.75),
+                    v2.create(2, 3),
                 ),
                 downDir: v2.create(0, -1),
             },
@@ -1001,8 +1001,8 @@ export const StructureDefs: Record<string, StructureDef> = {
         stairs: [
             {
                 collision: collider.createAabbExtents(
-                    v2.create(-23.70, -33),
-                    v2.create(2, 3.5),
+                    v2.create(-23.70, -32.75),
+                    v2.create(2, 3),
                 ),
                 downDir: v2.create(0, -1),
             },
@@ -1029,8 +1029,8 @@ export const StructureDefs: Record<string, StructureDef> = {
         stairs: [
             {
                 collision: collider.createAabbExtents(
-                    v2.create(-23.70, -33),
-                    v2.create(2, 3.5),
+                    v2.create(-23.70, -32.75),
+                    v2.create(2, 3),
                 ),
                 downDir: v2.create(0, -1),
             },
@@ -1057,8 +1057,8 @@ export const StructureDefs: Record<string, StructureDef> = {
         stairs: [
             {
                 collision: collider.createAabbExtents(
-                    v2.create(-23.70, -33),
-                    v2.create(2, 3.5),
+                    v2.create(-23.70, -32.75),
+                    v2.create(2, 3),
                 ),
                 downDir: v2.create(0, -1),
             },
@@ -1565,6 +1565,35 @@ export const StructureDefs: Record<string, StructureDef> = {
             },
             {
                 type: "bunker_fortress_sublevel_01x",
+                pos: v2.create(0, -10.75),
+                ori: 0,
+            },
+        ],
+        stairs: [
+            {
+                collision: collider.createAabbExtents(
+                    v2.create(0, -2.0),
+                    v2.create(2.5, 2.0),
+                ),
+                downDir: v2.create(0, -1),
+            },
+        ],
+        mask: [collider.createAabbExtents(v2.create(0, -3.7), v2.create(10, 9.5))],
+    },
+    bunker_structure_11po: {
+        type: "structure",
+        terrain: { grass: true, beach: false },
+        mapObstacleBounds: [
+            collider.createAabbExtents(v2.create(0, 5), v2.create(7.5, 12.5)),
+        ],
+        layers: [
+            {
+                type: "bunker_fortress_01",
+                pos: v2.create(0, 0),
+                ori: 1,
+            },
+            {
+                type: "bunker_fortress_sublevel_01po",
                 pos: v2.create(0, -10.75),
                 ori: 0,
             },
