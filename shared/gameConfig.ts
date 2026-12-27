@@ -106,6 +106,7 @@ export enum MapId {
     Birthday = 8,
     Beach = 9,
     FactionPotato = 10,
+    Jungle = 12,
 }
 
 export enum Plane {

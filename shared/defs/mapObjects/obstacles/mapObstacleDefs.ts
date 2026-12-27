@@ -1491,6 +1491,17 @@ export const MapObstacleDefs: Record<string, ObstacleDef> = {
         },
         terrain: { grass: true, beach: false, riverShore: true },
     }),
+    tree_08ju: createTree({
+        scale: { createMin: 1.2, createMax: 1.4 },
+        health: 225,
+        map: { color: 0x21500d, scale: 2.5 },
+        img: {
+            sprite: "map-tree-08su.img",
+            residue: "map-tree-res-01.img",
+            scale: 0.35,
+            zIdx: 801,
+        },
+    }),
     tree_09: createTree({
         health: 120,
         collision: collider.createCircle(v2.create(0, 0), 1.6),
