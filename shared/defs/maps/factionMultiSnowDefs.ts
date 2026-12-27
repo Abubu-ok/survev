@@ -116,7 +116,7 @@ const mapDef: PartialMapDef = {
         unlocks: {
             timings: [
                 {
-                    type: "bunker_fortress_sublevel_01",
+                    type: "bunker_fortress_sublevel_01x",
                     stagger: 0.2,
                     circleIdx: 1,
                     wait: 30,
