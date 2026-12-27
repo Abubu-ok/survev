@@ -284,6 +284,14 @@ const mapDef: PartialMapDef = {
         bleedDamageMult: 1.25,
     },
     lootTable: {
+        tier_eye_block: [
+            { name: "flare_gun", count: 1, weight: 1.5 },
+            { name: "svd_winter", count: 1, weight: 1.5 },
+            { name: "scar", count: 1, weight: 1.5 },
+            { name: "sv98_winter", count: 1, weight: 1 },
+            { name: "awc_winter", count: 1, weight: 0.75 },
+            { name: "pkp", count: 1, weight: 0.75 },
+        ],
         tier_outfit_crate: [
             { name: "outfitVerde", count: 1, weight: 1},
             { name: "outfitSpetsnaz", count: 1, weight: 3},
