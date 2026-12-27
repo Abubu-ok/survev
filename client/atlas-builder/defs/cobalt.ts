@@ -7,6 +7,7 @@ export const CobaltAtlas: AtlasDef = {
         ...BuildingSprites.bunker_hydra,
         ...BuildingSprites.warehouse_complex,
         ...BuildingSprites.bunker_twins,
+        ...BuildingSprites.pillbox,
 
         "map/map-case-twins-01.svg",
 
@@ -50,5 +51,8 @@ export const CobaltAtlas: AtlasDef = {
         "map/map-tree-03cb.svg",
 
         "map/map-vat-03.svg",
+
+        "map/map-sink-01.svg",
+        "map/map-sink-res-01.svg",
     ],
 };
