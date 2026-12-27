@@ -162,7 +162,7 @@ export const GameConfig = {
     // the protocol we originated from was 78
     // remember to bump this every time a serialization function is changed
     // or a definition item added, removed or moved
-    protocolVersion: 1041,
+    protocolVersion: 1042,
     Action,
     Anim,
     DamageType,
@@ -234,7 +234,8 @@ export const GameConfig = {
         minSpawnRad: 25,
         perkModeRoleSelectDuration: 20,
         maxPerks: 8, // index.html needs a ui-perk box for each, and net.ts can send 15 at most
-        doubleRolesTeamSize: 50, // once a faction team is this big, all teams get 2 of every role besides the leader
+        playersPerRole: 25, // faction teams get one of every role (besides the leader) per this many players
+        maxRolesPerTeam: 40, // and at most this many of each
         doubleOptInRoleBots: 200, // opt-in roles (paramedic): each team gets 2 bot ones once the match has this many bots
 
         /* STRIP_FROM_PROD_CLIENT:START */

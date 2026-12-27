@@ -36,6 +36,8 @@ export interface SaveGameBody {
 export interface ServerGameConfig {
     readonly mapName: MapDefKey;
     readonly teamMode: TeamMode;
+    /** everyone starts with level 3 armor and two random guns (an option for bot matches and hosted games) */
+    readonly gearedStart?: boolean;
 }
 
 export const zFindGamePrivateBody = z.object({

@@ -231,6 +231,11 @@ export class Application {
             probBots.on("change", () => {
                 this.config.set("probabilityBots", probBots.prop("checked"));
             });
+            const geared = $<HTMLInputElement>("#geared-start-checkbox");
+            geared.prop("checked", !!this.config.get("gearedStart"));
+            geared.on("change", () => {
+                this.config.set("gearedStart", geared.prop("checked"));
+            });
             const paramedicRole = $<HTMLInputElement>("#paramedic-role-checkbox");
             paramedicRole.prop("checked", !!this.config.get("paramedicRole"));
             paramedicRole.on("change", () => {
@@ -856,6 +861,7 @@ export class Application {
                     this.customBots(),
                     levels,
                     !!this.config.get("probabilityBots"),
+                    !!this.config.get("gearedStart"),
                 ),
             ],
             joinToken: `offline-${Date.now()}-${Math.random().toString(36).slice(2)}`,

@@ -4,7 +4,7 @@ import { GameConfig, Input, TeamMode, WeaponSlot } from "../../shared/gameConfig
 import * as net from "../../shared/net/net.ts";
 import { ObjectType } from "../../shared/net/objectSerializeFns.ts";
 import { math } from "../../shared/utils/math.ts";
-import { v2 } from "../../shared/utils/v2.ts";
+import { v2, type Vec2 } from "../../shared/utils/v2.ts";
 import type { Ambiance } from "./ambiance.ts";
 import type { AudioManager } from "./audioManager.ts";
 import { Camera } from "./camera.ts";
@@ -18,7 +18,7 @@ import type { Editor } from "./debug/editor.ts";
 
 import { GameObjectDefs } from "../../shared/defs/register.ts";
 import { type Connection, ConnectionState, WebsocketConnection } from "../../shared/net/connection.ts";
-import { SpectateAction } from "../../shared/net/spectateMsg.ts";
+import { FREECAM_MAX_ZOOM, FREECAM_MIN_ZOOM, SpectateAction } from "../../shared/net/spectateMsg.ts";
 import type { GameWsDisconnectReason } from "../../shared/types/api.ts";
 import { device } from "./device.ts";
 import { EmoteBarn } from "./emote.ts";
@@ -26,7 +26,7 @@ import { errorLogManager } from "./errorLogs.ts";
 import { Gas } from "./gas.ts";
 import { helpers } from "./helpers.ts";
 import { hostedConnection, isHostedUrl } from "./host/hostSession.ts";
-import { type InputHandler, Key } from "./input.ts";
+import { type InputHandler, Key, MouseWheel } from "./input.ts";
 import type { InputBinds, InputBindUi } from "./inputBinds.ts";
 import type { SoundHandle } from "./lib/createJS.ts";
 import { Map } from "./map.ts";
@@ -121,6 +121,10 @@ export class Game {
     private editorLoading = false;
     /** this match runs in the browser against bots */
     offline = false;
+    /** the dead can fly a free camera around (bot matches and hosted games: the server checks, see Client.canFreecam) */
+    freecamAllowed = false;
+    /** the free camera: where it is, how far it sees, and what we last told the server */
+    freecam?: { pos: Vec2; zoom: number; sentPos?: Vec2; sentZoom: number; sentAt: number };
     debugHUD!: DebugHUD;
 
     seq!: number;
@@ -177,6 +181,8 @@ export class Game {
         this.connecting = true;
         this.connected = false;
         this.offline = isOfflineUrl(url);
+        this.freecamAllowed = isOfflineUrl(url) || isHostedUrl(url);
+        this.freecam = undefined;
         // the editor stays shut in matches where it isn't allowed
         if (!this.editorAllowed && this.editor?.enabled) this.editor.setEnabled(false);
         try {
@@ -252,10 +258,64 @@ export class Game {
     onTakeOver(playerId: number) {
         this.m_localId = playerId;
         this.m_spectating = false;
+        this.freecam = undefined;
+        this.m_uiManager.setFreecam(false);
         this.m_uiManager.endSpectating();
         this.m_touch.display = true;
         // playing again: the stats board comes back with the next death, or the end of the match
         matchSummaryUi.reset();
+    }
+
+    /** Free camera on or off (dead and watching only). */
+    toggleFreecam(on = !this.freecam) {
+        if (on) {
+            if (!this.freecamAllowed || !this.m_spectating || this.freecam) return;
+            const zoom = math.clamp(this.m_activePlayer.m_getZoom(), FREECAM_MIN_ZOOM, FREECAM_MAX_ZOOM);
+            this.freecam = { pos: v2.copy(this.m_camera.m_pos), zoom, sentZoom: 0, sentAt: -Infinity };
+        } else if (this.freecam) {
+            this.freecam = undefined;
+            const msg = new net.SpectateMsg();
+            msg.action = SpectateAction.FreecamEnd;
+            this.m_sendMessage(net.MsgType.Spectate, msg, 128);
+        }
+        this.m_uiManager.setFreecam(!!this.freecam);
+    }
+
+    /**
+     * Flies the free camera: the move keys (or arrows), Shift for faster, the mouse wheel or +/- to zoom. Tells the
+     * server where it is a few times a second, so it sends what's around it.
+     */
+    private updateFreecam(dt: number) {
+        const fc = this.freecam!;
+        const binds = this.m_inputBinds;
+        const input = this.m_input;
+        const held = (bind: Input, key: Key) => binds.isBindDown(bind) || input.keyDown(key);
+        const dir = v2.create(
+            (held(Input.MoveRight, Key.Right) ? 1 : 0) - (held(Input.MoveLeft, Key.Left) ? 1 : 0),
+            (held(Input.MoveUp, Key.Up) ? 1 : 0) - (held(Input.MoveDown, Key.Down) ? 1 : 0),
+        );
+        // (about a screen and a half a second, three times that with Shift)
+        const speed = fc.zoom * 1.5 * (input.keyDown(Key.Shift) ? 3 : 1);
+        fc.pos = v2.add(fc.pos, v2.mul(v2.normalizeSafe(dir, v2.create(0, 0)), speed * dt));
+        fc.pos.x = math.clamp(fc.pos.x, 0, this.m_map.width);
+        fc.pos.y = math.clamp(fc.pos.y, 0, this.m_map.height);
+        const wheel = input.mouseWheel();
+        if (wheel === MouseWheel.Up || input.keyPressed(Key.Plus)) fc.zoom /= 1.15;
+        if (wheel === MouseWheel.Down || input.keyPressed(Key.Minus)) fc.zoom *= 1.15;
+        fc.zoom = math.clamp(fc.zoom, FREECAM_MIN_ZOOM, FREECAM_MAX_ZOOM);
+
+        const now = performance.now() / 1000;
+        const moved = !fc.sentPos || v2.distance(fc.sentPos, fc.pos) > 0.5 || fc.sentZoom !== fc.zoom;
+        if (moved && now - fc.sentAt > 0.1) {
+            const msg = new net.SpectateMsg();
+            msg.action = SpectateAction.Freecam;
+            msg.camPos = v2.copy(fc.pos);
+            msg.camZoom = fc.zoom;
+            this.m_sendMessage(net.MsgType.Spectate, msg, 128);
+            fc.sentPos = v2.copy(fc.pos);
+            fc.sentZoom = fc.zoom;
+            fc.sentAt = now;
+        }
     }
 
     init() {
@@ -478,9 +538,13 @@ export class Game {
         );
         this.updateAmbience();
 
-        this.m_camera.m_pos = v2.copy(this.m_activePlayer.m_visualPos);
+        // free camera (dead, watching): F or the button; leaves it where the player we were watching is
+        if (this.freecamAllowed && this.m_spectating && this.m_input.keyPressed(Key.F)) this.toggleFreecam();
+        if (this.freecam && !this.m_spectating) this.toggleFreecam(false);
+        if (this.freecam) this.updateFreecam(dt);
+        this.m_camera.m_pos = v2.copy(this.freecam?.pos ?? this.m_activePlayer.m_visualPos);
         this.m_camera.m_applyShake();
-        const zoom = this.m_activePlayer.m_getZoom();
+        const zoom = this.freecam?.zoom ?? this.m_activePlayer.m_getZoom();
 
         const minDim = math.min(
             this.m_camera.m_screenWidth,
@@ -766,7 +830,8 @@ export class Game {
         }
 
         let specAction = this.m_uiManager.specAction;
-        if (specAction === SpectateAction.None && this.m_spectating) {
+        // (the arrow keys fly the free camera instead)
+        if (specAction === SpectateAction.None && this.m_spectating && !this.freecam) {
             if (this.m_input.keyPressed(Key.Right)) {
                 specAction = SpectateAction.Next;
             } else if (this.m_input.keyPressed(Key.Left)) {
@@ -775,6 +840,8 @@ export class Game {
         }
 
         if (specAction !== SpectateAction.None) {
+            // watching someone else: back to following them
+            if (specAction === SpectateAction.Next || specAction === SpectateAction.Prev) this.toggleFreecam(false);
             const specMsg = new net.SpectateMsg();
             specMsg.action = specAction;
             this.m_sendMessage(net.MsgType.Spectate, specMsg, 128);
@@ -1247,6 +1314,7 @@ export class Game {
             );
             this.m_touch.hideAll();
         }
+        this.m_uiManager.setFreecamVisible(this.m_spectating && this.freecamAllowed);
         if (this.offline) {
             // a living, standing teammate (every other player is a bot offline) can be taken over
             const watched = this.m_activePlayer.m_netData;

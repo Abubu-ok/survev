@@ -3,14 +3,14 @@ import { GameObjectDefs } from "../../../shared/defs/register.ts";
 import { GameConfig } from "../../../shared/gameConfig.ts";
 import * as net from "../../../shared/net/net.ts";
 import { ObjectType } from "../../../shared/net/objectSerializeFns.ts";
-import { SpectateAction } from "../../../shared/net/spectateMsg.ts";
+import { FREECAM_MAX_ZOOM, FREECAM_MIN_ZOOM, SpectateAction } from "../../../shared/net/spectateMsg.ts";
 import type { Emote, GroupStatus } from "../../../shared/net/updateMsg.ts";
 import type { GameWsDisconnectReason } from "../../../shared/types/api.ts";
 import { coldet } from "../../../shared/utils/coldet.ts";
 import { collider } from "../../../shared/utils/collider.ts";
 import { math } from "../../../shared/utils/math.ts";
 import { util } from "../../../shared/utils/util.ts";
-import { v2 } from "../../../shared/utils/v2.ts";
+import { v2, type Vec2 } from "../../../shared/utils/v2.ts";
 import { Config } from "../config.ts";
 
 import type { Game, JoinTokenData, SpectateTokenData } from "./game.ts";
@@ -337,6 +337,9 @@ export class Client {
 
     spectateNewPlayerTicker = 0;
 
+    /** a free camera (dead, nobody alive on our side to tell what it sees: see canFreecam): what's sent is around it */
+    freecam?: { pos: Vec2; zoom: number };
+
     private _firstUpdate = true;
     visibleObjects = new Set<GameObject>();
     visibleMapIndicators = new Set<MapIndicator>();
@@ -429,7 +432,8 @@ export class Client {
             }
         }
 
-        const targetZoom = this.spectating?.zoom ?? this.player?.zoom ?? 1;
+        if (this.freecam && !this.canFreecam()) this.freecam = undefined;
+        const targetZoom = this.freecam?.zoom ?? this.spectating?.zoom ?? this.player?.zoom ?? 1;
 
         // lerp towards the target zoom
         if (math.eqAbs(this._cullingZoom, targetZoom, 0.1)) {
@@ -500,7 +504,7 @@ export class Client {
             width = height;
             height = tmp;
         }
-        const rect = collider.createAabbExtents(player.pos, v2.create(width, height));
+        const rect = collider.createAabbExtents(this.freecam?.pos ?? player.pos, v2.create(width, height));
 
         const newVisibleObjects = game.grid.intersectAABBSet(rect);
         // client crashes if active player is not visible
@@ -835,6 +839,19 @@ export class Client {
         return this.getSpectablePlayers()[0];
     }
 
+    /**
+     * A free camera is only for the dead, and only once nobody alive on their side could be told what it sees: in a
+     * bot match always, with other people on the team once they're all dead too (or gone).
+     */
+    canFreecam(): boolean {
+        const p = this.player;
+        if (!p?.dead) return false;
+        const side = p.team ?? p.group;
+        return !side?.livingPlayers.some(
+            (m) => m !== p && !(m.client.socket instanceof NoOpSocket) && !m.client.socket.closed(),
+        );
+    }
+
     handleSpectateMsg(spectateMsg: net.SpectateMsg): void {
         if (this.player && !this.player.dead) return;
 
@@ -846,6 +863,22 @@ export class Client {
             case SpectateAction.Next:
             case SpectateAction.Prev:
                 this._specAction = spectateMsg.action;
+                break;
+            case SpectateAction.Freecam: {
+                if (!this.canFreecam()) break;
+                // (the client still needs someone to be: whoever it was watching)
+                if (!this.spectating) this.spectating = this.getNewPlayerToSpectate();
+                const { camPos, camZoom } = spectateMsg;
+                if (!Number.isFinite(camPos.x) || !Number.isFinite(camPos.y) || !Number.isFinite(camZoom)) break;
+                const map = this.game.map;
+                this.freecam = {
+                    pos: v2.create(math.clamp(camPos.x, 0, map.width), math.clamp(camPos.y, 0, map.height)),
+                    zoom: math.clamp(camZoom, FREECAM_MIN_ZOOM, FREECAM_MAX_ZOOM),
+                };
+                break;
+            }
+            case SpectateAction.FreecamEnd:
+                this.freecam = undefined;
                 break;
         }
     }

@@ -190,6 +190,7 @@ export class HostMenu {
         $("#host-fill").on("change", () => host()?.setSettings({ fillSquads: $("#host-fill").prop("checked") }));
         $("#host-custom").on("change", () => host()?.setSettings({ customBots: $("#host-custom").prop("checked") }));
         $("#host-prob").on("change", () => host()?.setSettings({ probability: $("#host-prob").prop("checked") }));
+        $("#host-geared").on("change", () => host()?.setSettings({ gearedStart: $("#host-geared").prop("checked") }));
         // typing mustn't set off menu hotkeys
         $("#modal-host-game input").on("keydown", (e) => e.stopPropagation());
         $("#host-join-code").on("keydown", (e) => {
@@ -279,6 +280,7 @@ export class HostMenu {
             $("#host-fill").prop("checked", set.fillSquads);
             $("#host-custom").prop("checked", set.customBots);
             $("#host-prob").prop("checked", set.probability);
+            $("#host-geared").prop("checked", set.gearedStart);
             const own = this.customBots().length;
             $("#host-custom-count").text(own ? `(${own})` : "(none yet)");
             // (only squads in duo/squad matches have empty seats of their own to fill)
@@ -292,7 +294,7 @@ export class HostMenu {
                             levelLabel(set.botLevel).toLowerCase()
                         })`
                         : "no bots"
-                }`,
+                }${set.gearedStart ? "  ·  geared start" : ""}`,
             );
         }
 

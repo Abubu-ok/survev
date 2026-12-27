@@ -178,6 +178,9 @@ export class UiManager {
     /** offline: play on as the living bot teammate being watched */
     specTakeOverButton = $("#btn-spectate-take-over");
     private takeOverShown = false;
+    /** dead: fly a free camera around instead of following someone (see Game.toggleFreecam) */
+    specFreecamButton = $("#btn-spectate-freecam");
+    private freecamShown = false;
     specAction = SpectateAction.None;
     specNextButton = $("#btn-spectate-next-player");
     specPrevButton = $("#btn-spectate-prev-player");
@@ -382,6 +385,9 @@ export class UiManager {
         });
         this.specTakeOverButton.on("click", () => {
             this.game.requestTakeOver();
+        });
+        this.specFreecamButton.on("click", () => {
+            this.game.toggleFreecam();
         });
         $("#btn-game-quit").on("mousedown", (e) => {
             e.stopPropagation();
@@ -598,6 +604,7 @@ export class UiManager {
         this.resumeButton.off("click");
         $("#btn-spectate-quit").off("click");
         this.specTakeOverButton.off("click");
+        this.specFreecamButton.off("click");
         $("#btn-game-quit").off("mousedown");
         $("#btn-game-quit").off("click");
         this.specStatsButton.off("click");
@@ -1935,6 +1942,19 @@ export class UiManager {
             this.actionSeq = -1;
             this.m_pieTimer.stop();
         }
+    }
+
+    setFreecamVisible(show: boolean) {
+        if (show === this.freecamShown) return;
+        this.freecamShown = show;
+        this.specFreecamButton.css("display", show ? "block" : "none");
+        if (!show) this.setFreecam(false);
+    }
+
+    /** The free camera's on: the button takes you back, and how to fly it shows at the top. */
+    setFreecam(on: boolean) {
+        this.specFreecamButton.text(on ? "Back to Player (F)" : "Free Camera (F)");
+        $("#ui-freecam-hint").css("display", on ? "block" : "none");
     }
 
     setTakeOverVisible(show: boolean) {

@@ -7648,7 +7648,7 @@ input [type="image"]:focus {
     margin: 6px 0;
 }
 
-#buffed-roles-option, #paramedic-role-option, #prob-bots-option {
+#buffed-roles-option, #paramedic-role-option, #prob-bots-option, #geared-start-option {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -7660,10 +7660,14 @@ input [type="image"]:focus {
 }
 
 #prob-bots-option {
-    margin: 2px 0 6px;
+    margin: 2px 0 2px;
 }
 
-#buffed-roles-checkbox, #paramedic-role-checkbox, #prob-bots-checkbox {
+#geared-start-option {
+    margin: 0 0 6px;
+}
+
+#buffed-roles-checkbox, #paramedic-role-checkbox, #prob-bots-checkbox, #geared-start-checkbox {
     width: 16px;
     height: 16px;
     margin: 0;

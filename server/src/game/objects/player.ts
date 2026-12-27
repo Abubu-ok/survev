@@ -388,13 +388,13 @@ export class PlayerBarn {
 
                     if (!finalPlayers.length) continue;
 
-                    // once any faction team is big enough, every team gets two of every role, except for the commander
-                    // counts everyone who joined the team, so early deaths don't take the second one away
+                    // the bigger the faction teams, the more of every role each team gets (one per playersPerRole
+                    // players, so 2 at 50 a side, 4 at 100), except for the commander. Counts everyone who joined the
+                    // biggest team, so early deaths don't take roles away, and every team gets the same number
                     const teamSize = Math.max(0, ...this.teams.map((team) => team.players.length));
-                    const count = this.game.map.factionMode
-                            && scheduledRole.role !== "leader"
-                            && teamSize >= GameConfig.player.doubleRolesTeamSize
-                        ? 2
+                    const { playersPerRole, maxRolesPerTeam } = GameConfig.player;
+                    const count = this.game.map.factionMode && scheduledRole.role !== "leader"
+                        ? math.clamp(Math.floor(teamSize / playersPerRole), 1, maxRolesPerTeam)
                         : 1;
 
                     const promote = (n: number, eligible: (p: Player) => boolean) => {
@@ -1576,8 +1576,44 @@ export class Player extends BaseGameObject {
             this.invManager.give("2xscope", 1);
         }
 
+        if (this.game.config.gearedStart) this.giveGearedStart();
+
         this.weaponManager.showNextThrowable();
         this.recalculateScale();
+    }
+
+    /**
+     * Geared start (a match option): level 3 helmet and vest, and two different random guns from the map's own gun
+     * loot, loaded, with a few magazines of ammo each. So nobody spends the match punching for want of a gun.
+     */
+    giveGearedStart() {
+        this.helmet = "helmet03";
+        this.chest = "chest03";
+        const lootTable = this.game.map.mapDef.lootTable;
+        const guns = new Set<string>();
+        const collect = (tier: string, depth: number) => {
+            for (const item of lootTable[tier] ?? []) {
+                if (item.name.startsWith("tier_")) {
+                    if (depth < 3) collect(item.name, depth + 1);
+                    continue;
+                }
+                const def = GameObjectDefs.typeToDefSafe(item.name) as GunDef | undefined;
+                if (def?.type === "gun" && def.ammo !== "flare" && item.name !== "bugle") guns.add(item.name);
+            }
+        };
+        collect("tier_guns", 0);
+        const pool = [...guns];
+        for (const slot of [GameConfig.WeaponSlot.Primary, GameConfig.WeaponSlot.Secondary]) {
+            if (!pool.length) break;
+            const type = util.randomItem(pool);
+            util.removeFrom(pool, type);
+            const def = GameObjectDefs.typeToDef(type, "gun");
+            this.weaponManager.setWeapon(slot, type, def.maxClip);
+            if (this.invManager.isValid(def.ammo)) {
+                const max = this.invManager.getMaxCapacity(def.ammo);
+                this.invManager.set(def.ammo, Math.min(this.invManager.get(def.ammo) + def.maxClip * 3, max));
+            }
+        }
     }
 
     update(dt: number): void {

@@ -37,6 +37,8 @@ export interface HostSettings {
     customBots: boolean;
     /** the bots are probability bots (see client/src/offline/probabilityBots.ts) */
     probability: boolean;
+    /** everyone starts with level 3 armor and two random guns */
+    gearedStart: boolean;
 }
 
 export interface LobbyPlayer {
@@ -90,6 +92,7 @@ export function cleanSettings(s: Partial<HostSettings> | undefined): HostSetting
         fillSquads: s?.fillSquads !== false,
         customBots: !!s?.customBots,
         probability: !!s?.probability,
+        gearedStart: !!s?.gearedStart,
     };
 }
 
@@ -364,6 +367,7 @@ export class HostSession {
             botLevel: this.settings.botLevel,
             customBots,
             probability: this.settings.probability,
+            gearedStart: this.settings.gearedStart,
             joinToken: players[0].joinToken,
             hosted: { players, fillSquads: this.settings.fillSquads },
         });

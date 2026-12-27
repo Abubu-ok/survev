@@ -141,6 +141,8 @@ const defaultConfig = {
     customBotsOn: true,
     /** offline bot matches use the probability bots (see client/src/offline/probabilityBots.ts) */
     probabilityBots: false,
+    /** offline bot matches: everyone starts with level 3 armor and two random guns */
+    gearedStart: false,
 
     /** the last settings used to host a game (see host/hostSession.ts) */
     hostSettings: {} as { modeIdx?: number; bots?: number; botLevel?: number; fillSquads?: boolean },

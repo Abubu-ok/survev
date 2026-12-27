@@ -19,6 +19,8 @@ export type OfflineToWorker =
         hosted?: HostedSetup;
         /** the bots are probability bots (see probabilityBots.ts) */
         probability?: boolean;
+        /** everyone starts with level 3 armor and two random guns */
+        gearedStart?: boolean;
     }
     // (`conn`: whose messages these are in a hosted game; 0 or left out is the person whose page this is)
     | { type: "data"; data: ArrayBuffer; conn?: number }
@@ -143,9 +145,11 @@ export function makeOfflineUrl(
     customBots: CustomBot[] = [],
     levelCounts?: number[],
     probability = false,
+    gearedStart = false,
 ) {
     const params = new URLSearchParams({ teamMode: `${teamMode}`, map: mapName, level: `${botLevel}` });
     if (probability) params.set("prob", "1");
+    if (gearedStart) params.set("geared", "1");
     if (botCount > 0) params.set("bots", `${botCount}`);
     if (customBots.length) params.set("custom", JSON.stringify(customBots));
     if (levelCounts?.some((n) => n > 0)) params.set("levels", cleanLevelCounts(levelCounts).join(","));
@@ -229,7 +233,19 @@ export class WorkerConnection extends Connection {
         };
 
         const probability = params.get("prob") === "1";
-        this.post({ type: "create", teamMode, mapName, botCount, botLevel, customBots, plan, joinToken, probability });
+        const gearedStart = params.get("geared") === "1";
+        this.post({
+            type: "create",
+            teamMode,
+            mapName,
+            botCount,
+            botLevel,
+            customBots,
+            plan,
+            joinToken,
+            probability,
+            gearedStart,
+        });
     }
 
     private post(msg: OfflineToWorker, transfer: Transferable[] = []) {

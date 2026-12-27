@@ -768,6 +768,9 @@
                         </div>
                     </div>
                 </div>
+                <div id="ui-freecam-hint" style="display: none">
+                    Free camera: move keys or arrows to fly, Shift for faster, mouse wheel or +/- to zoom, F to go back
+                </div>
                 <div id="ui-spectate-options-wrapper">
                     <div id="ui-spectate-options" class="ui-spectate-mode js-ui-hud-show click-through">
                         <div id="ui-spectate-buttons" class="ui-bg-standard">
@@ -787,6 +790,12 @@
                                 data-l10n="game-take-over"
                                 style="display: none"
                             >Take Over This Bot</a>
+                            <a
+                                class="menu-option btn-darken"
+                                id="btn-spectate-freecam"
+                                title="Fly the camera anywhere on the map: move keys or arrows, Shift for faster, mouse wheel or +/- to zoom"
+                                style="display: none"
+                            >Free Camera (F)</a>
                             <a
                                 class="menu-option btn-darken"
                                 id="btn-spectate-view-stats"
@@ -1292,6 +1301,13 @@
                                     >
                                         <input type="checkbox" id="prob-bots-checkbox" />
                                         <span>Probability Bots</span>
+                                    </label>
+                                    <label
+                                        id="geared-start-option"
+                                        title="Everyone (you and the bots) starts with a level 3 helmet and vest and two random guns with ammo, so nobody fights with melee all match for want of loot"
+                                    >
+                                        <input type="checkbox" id="geared-start-checkbox" />
+                                        <span>Geared Start</span>
                                     </label>
                                     <a
                                         class="btn-darken menu-option"
@@ -2396,6 +2412,13 @@
                             >
                                 <input type="checkbox" id="host-prob" />
                                 <span>Probability bots</span>
+                            </label>
+                            <label
+                                class="custom-bots-toggle"
+                                title="Everyone starts with a level 3 helmet and vest and two random guns with ammo"
+                            >
+                                <input type="checkbox" id="host-geared" />
+                                <span>Geared start</span>
                             </label>
                             <label
                                 class="custom-bots-toggle"

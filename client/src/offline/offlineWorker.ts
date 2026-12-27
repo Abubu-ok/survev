@@ -242,6 +242,7 @@ self.onmessage = (e: MessageEvent<OfflineToWorker>) => {
             game = new Game(`${msg.hosted ? "hosted" : "offline"}-${Date.now().toString(16)}`, {
                 teamMode: msg.teamMode as TeamMode,
                 mapName: msg.mapName as MapDefKey,
+                gearedStart: !!msg.gearedStart,
             });
             console.log(
                 `[offline] created ${msg.mapName} game (${msg.botCount} ${
