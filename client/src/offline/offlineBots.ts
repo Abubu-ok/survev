@@ -318,10 +318,22 @@ interface BattleRead {
 }
 const NO_READ: BattleRead = { range: 0, strafe: 1, cover: 0, chase: 0, flank: false, why: [] };
 
+/**
+ * Habits only the classic bots have: tested against the probability bots too, they made no difference alone and
+ * cost them in squads (their fights go by the rolls in probabilityBots.ts instead)
+ */
+const CLASSIC_ONLY = new Set<string>(["reloadBackOff", "healCancel", "hurtPass"]);
+
 /** Fight habits (switches, for testing each one against the bots without it). */
 const BATTLE = {
     preAim: true,
     lullReload: true,
+    /** reloading close in: back off sideways until it's loaded instead of walking at them with an empty gun */
+    reloadBackOff: true,
+    /** caught mid heal by someone shooting us: put it away and fight back */
+    healCancel: true,
+    /** badly hurt, a fresh enemy who hasn't noticed us: leave them be and heal first (see fightToPass) */
+    hurtPass: true,
     stutter: false,
     dryFeet: true,
     noPlantUnderFire: false,
@@ -329,8 +341,6 @@ const BATTLE = {
     finishSafe: true,
     shootRevivers: true,
     trade: false,
-    /** turn the strafe around before running into a wall or tree (and standing still against it) */
-    wallStrafe: true,
     /** keep an enemy with only a melee weapon (or no ammo) at gun range */
     kiteMelee: true,
     /** bolt-action: duck behind cover between shots, out again once it's ready */
@@ -876,6 +886,15 @@ const BUNKER_MIN_LEFT = 3;
 const BUNKER_PULL = BUNKER_BONUS + 24 * BUNKER_SITE_MULT;
 /** most a surface building's loot adds to a container's explore score (see buildingPull) */
 const BUILDING_PULL_MAX = 6 + 6 * 2 + 4 * 4;
+/** How long a change of plan takes to sink in, in seconds: 0.7 at level 1 down to 0.1 at level 10 (see chooseIntent) */
+export function switchDelayAt(level: number): number {
+    return math.lerp((math.clamp(level, 1, 10) - 1) / 9, 0.7, 0.1);
+}
+/** Shorter moves than this (out of 1) are standing still near enemies: see act */
+const MOVE_DEADZONE = 0.2;
+/** Size of the squares players are sorted into, and how many players it takes to bother (see playersNear) */
+const PLAYER_CELL = 32;
+const PLAYER_GRID_MIN = 64;
 /** how much further than crateRange we go for a container in a building that draws us at least BUILDING_DRAW */
 const BUILDING_REACH = 1.45;
 const BUILDING_DRAW = 14;
@@ -1546,6 +1565,20 @@ export class SquadComms {
     time = 0;
     /** what every bot is currently fighting, for focus fire */
     targets = new Map<Player, Player | undefined>();
+    /** who has each enemy as their target (targets the other way round) */
+    private targetedBy = new Map<Player, Set<Player>>();
+
+    setTarget(p: Player, target: Player | undefined) {
+        const old = this.targets.get(p);
+        if (old === target && this.targets.has(p)) return;
+        if (old) this.targetedBy.get(old)?.delete(p);
+        this.targets.set(p, target);
+        if (target) {
+            let by = this.targetedBy.get(target);
+            if (!by) this.targetedBy.set(target, (by = new Set()));
+            by.add(p);
+        }
+    }
     /** each bot's playstyle, for handing out squad roles */
     styles = new Map<Player, PlayStyle>();
     private calls = new Map<number, SquadCall[]>();
@@ -2190,7 +2223,12 @@ export class SquadComms {
                 }
             }
             for (const [p] of this.targets) {
-                if (p.dead) this.targets.delete(p);
+                if (!p.dead) continue;
+                this.setTarget(p, undefined);
+                this.targets.delete(p);
+            }
+            for (const [enemy, by] of this.targetedBy) {
+                if (enemy.dead || !by.size) this.targetedBy.delete(enemy);
             }
             for (const [down, p] of this.revivers) {
                 if (!down.downed || down.dead || p.dead || p.downed) this.revivers.delete(down);
@@ -2278,11 +2316,83 @@ export class SquadComms {
         return this.sightings.get(teamId)?.values() ?? [];
     }
 
+    private playerCells?: {
+        at: number;
+        count: number;
+        cols: number;
+        rows: number;
+        cells: Player[][];
+        groups: Map<number, Player[]>;
+    };
+
+    /** Everyone alive by 32-unit square and by group, sorted out again each tick (or when someone joins or dies) */
+    private playerIndex() {
+        const living = this.game.playerBarn.livingPlayers;
+        let g = this.playerCells;
+        if (!g) {
+            const cols = Math.ceil(this.game.map.width / PLAYER_CELL) + 1;
+            const rows = Math.ceil(this.game.map.height / PLAYER_CELL) + 1;
+            g = this.playerCells = {
+                at: -1,
+                count: -1,
+                cols,
+                rows,
+                cells: Array.from({ length: cols * rows }, () => []),
+                groups: new Map(),
+            };
+        }
+        if (g.at !== this.time || g.count !== living.length) {
+            g.at = this.time;
+            g.count = living.length;
+            for (const cell of g.cells) cell.length = 0;
+            g.groups.clear();
+            for (const pl of living) {
+                const x = math.clamp(Math.floor(pl.pos.x / PLAYER_CELL), 0, g.cols - 1);
+                const y = math.clamp(Math.floor(pl.pos.y / PLAYER_CELL), 0, g.rows - 1);
+                g.cells[y * g.cols + x].push(pl);
+                let group = g.groups.get(pl.groupId);
+                if (!group) g.groups.set(pl.groupId, (group = []));
+                group.push(pl);
+            }
+        }
+        return g;
+    }
+
+    /**
+     * The living players that may be within `range` of `pos` (check the distance yourself). In small matches simply
+     * everyone; in big ones only those in the squares around it, so a thousand bots don't each look through everyone.
+     */
+    playersNear(pos: Vec2, range: number): readonly Player[] {
+        const living = this.game.playerBarn.livingPlayers;
+        if (living.length < PLAYER_GRID_MIN) return living;
+        const g = this.playerIndex();
+        // (a few units over: anyone moved since the squares were sorted out is still found)
+        const r = range + 4;
+        const x0 = math.clamp(Math.floor((pos.x - r) / PLAYER_CELL), 0, g.cols - 1);
+        const x1 = math.clamp(Math.floor((pos.x + r) / PLAYER_CELL), 0, g.cols - 1);
+        const y0 = math.clamp(Math.floor((pos.y - r) / PLAYER_CELL), 0, g.rows - 1);
+        const y1 = math.clamp(Math.floor((pos.y + r) / PLAYER_CELL), 0, g.rows - 1);
+        const out: Player[] = [];
+        for (let y = y0; y <= y1; y++) {
+            for (let x = x0; x <= x1; x++) {
+                for (const pl of g.cells[y * g.cols + x]) if (!pl.dead) out.push(pl);
+            }
+        }
+        return out;
+    }
+
+    /** Everyone alive in a group (downed included) */
+    groupLiving(groupId: number): readonly Player[] {
+        const living = this.game.playerBarn.livingPlayers;
+        if (living.length < PLAYER_GRID_MIN) return living.filter((o) => o.groupId === groupId);
+        return (this.playerIndex().groups.get(groupId) ?? []).filter((o) => !o.dead);
+    }
+
     /** How many of my groupmates are shooting at `enemy`. */
     focusOn(me: Player, enemy: Player) {
         let n = 0;
-        for (const [mate, t] of this.targets) {
-            if (t === enemy && mate !== me && mate.groupId === me.groupId && !mate.dead) n++;
+        for (const mate of this.targetedBy.get(enemy) ?? []) {
+            if (mate !== me && mate.groupId === me.groupId && !mate.dead) n++;
         }
         return n;
     }
@@ -2308,7 +2418,7 @@ export class SquadComms {
         const cached = this.planners.get(p.groupId);
         if (cached && this.time - cached.time < 0.5 && cached.planner && !cached.planner.dead) return cached.planner;
         let planner: Player | undefined;
-        for (const other of this.game.playerBarn.livingPlayers) {
+        for (const other of this.groupLiving(p.groupId)) {
             if (other.groupId !== p.groupId || !other.bot || other.downed) continue;
             if (!planner || other.__id < planner.__id) planner = other;
         }
@@ -2322,7 +2432,7 @@ export class SquadComms {
         const cached = this.leaders.get(p.groupId);
         if (cached && this.time - cached.time < 0.5 && cached.leader && !cached.leader.dead) return cached.leader;
         let leader: Player | undefined;
-        for (const other of this.game.playerBarn.livingPlayers) {
+        for (const other of this.groupLiving(p.groupId)) {
             if (other.groupId !== p.groupId || other.downed) continue;
             if (!leader) leader = other;
             else if (!other.bot && leader.bot) leader = other;
@@ -2673,6 +2783,10 @@ export class OfflineBot {
     /** which way steer() last slid around an obstacle, and when */
     steerSide = 1;
     steerSideAt = -Infinity;
+    /** a different intent that's come out best, and when we act on it (see chooseIntent) */
+    switchTo?: { intent: Intent; at: number };
+    /** a sharp turn away from a wall, kept for a moment (see steer) */
+    steerHeld?: { dir: Vec2; goal: Vec2; until: number };
     moveDir = v2.create(0, 0);
     aimDir = v2.create(1, 0);
     desiredAim = v2.create(1, 0);
@@ -2806,7 +2920,7 @@ export class OfflineBot {
         this.habitRolls.clear();
         this.scanObstacles();
         this.pickTarget();
-        this.comms.targets.set(p, this.target);
+        this.comms.setTarget(p, this.target);
         // overwatch's whole job is accurate fire from range: it stands still to shoot far more often
         const watching = this.role === "overwatch" && !!this.plan
             && (this.plan.strategy === "push" || this.plan.strategy === "engage");
@@ -3059,8 +3173,10 @@ export class OfflineBot {
                 }
             }
         }
-        for (const other of this.game.playerBarn.livingPlayers) {
-            if (!this.isHostile(other)) continue;
+        // (in big matches only those around us are looked at: see playersNear)
+        const near = this.comms.playersNear(p.pos, sight);
+        for (const other of ambusher && !near.includes(ambusher) ? [...near, ambusher] : near) {
+            if (other.dead || !this.isHostile(other)) continue;
             if (!util.sameLayer(other.layer, p.layer) && !(other.layer & 2) && !(p.layer & 2)) continue;
             const d = v2.distance(p.pos, other.pos);
             if (d > sight && other !== ambusher) continue;
@@ -3784,10 +3900,19 @@ export class OfflineBot {
     pickHeal() {
         const p = this.player;
         const sk = this.skill;
-        if (p.downed || p.actionType !== GameConfig.Action.None || this.throwPlan) return;
         const inv = p.invManager;
-
         const enemyDist = this.target ? v2.distance(p.pos, this.target.pos) : Infinity;
+        // caught mid heal: someone in view is hitting us. Seconds more at half speed with no gun up is how that
+        // ends (one in seven deaths), so put it away and fight back; it gets finished once things are quiet again
+        if (
+            p.actionType === GameConfig.Action.UseItem && !p.downed && this.target && this.targetVisible
+            && !this.target.downed && isArmed(this.target) && enemyDist < 30 && this.comms.time - this.hurtAt < 0.5
+            && p.action.duration - p.action.time > 1.2 && !this.game.gas.isInGas(p.pos) && this.uses("healCancel")
+        ) {
+            this.inputs.push(Input.Cancel);
+            return;
+        }
+        if (p.downed || p.actionType !== GameConfig.Action.None || this.throwPlan) return;
         // ducked in behind cover to heal: out of their sight is enough, even with them close
         const tucked = this.duck === "heal" && !this.targetVisible && !!this.fightCover
             && v2.distance(p.pos, this.fightCover) < 1.5 && enemyDist > 8;
@@ -3961,7 +4086,7 @@ export class OfflineBot {
         const range = (faction ? 32 : 26) + this.skill.level * 3 + (medic ? 12 : 0) + (paramedic ? 25 : 0);
         let best: Player | undefined;
         let bestScore = Infinity;
-        for (const other of this.game.playerBarn.livingPlayers) {
+        for (const other of this.comms.playersNear(p.pos, range)) {
             if (other === p || !other.downed || other.dead || other.teamId !== p.teamId) continue;
             if (other.groupId !== p.groupId && !faction) continue;
             // someone (or they themselves) is already reviving them
@@ -4188,7 +4313,7 @@ export class OfflineBot {
         const owner = this.claims.ownerOf(loot);
         if (owner && owner !== p) return true;
         const myDist = v2.distance(p.pos, loot.pos);
-        for (const other of this.game.playerBarn.livingPlayers) {
+        for (const other of this.comms.playersNear(loot.pos, 8)) {
             if (other === p || other.downed || !util.sameLayer(other.layer, loot.layer)) continue;
             const d = v2.distance(other.pos, loot.pos);
             // someone is standing on it
@@ -4205,7 +4330,7 @@ export class OfflineBot {
     isOthersCrate(o: Obstacle) {
         const p = this.player;
         const myDist = v2.distance(p.pos, o.pos);
-        for (const other of this.game.playerBarn.livingPlayers) {
+        for (const other of this.comms.playersNear(o.pos, 4)) {
             if (other === p || !util.sameLayer(other.layer, o.layer)) continue;
             const d = v2.distance(other.pos, o.pos);
             if (d < 4 && d < myDist) return true;
@@ -4647,7 +4772,7 @@ export class OfflineBot {
     rivalsFor(pos: Vec2, dist: number, near: number): number {
         const p = this.player;
         let n = 0;
-        for (const o of this.game.playerBarn.livingPlayers) {
+        for (const o of this.comms.playersNear(pos, near)) {
             if (o === p || o.downed || !util.sameLayer(o.layer, p.layer)) continue;
             const d = v2.distance(o.pos, pos);
             if (d < near && d < dist - 3 && ++n >= 2) break;
@@ -5280,19 +5405,7 @@ export class OfflineBot {
                         strafe = v2.neg(strafe);
                     }
                 }
-                // strafing into a wall, tree or rock just pins us standing still against it: an easy target. Turn
-                // round while there's still room (if the other way is open)
-                if (this.uses("wallStrafe") && sk.spacing > 0 && v2.length(strafe) > 0.2) {
-                    const side = v2.normalizeSafe(strafe, v2.perp(dir));
-                    if (
-                        !this.isPathClear(p.pos, v2.add(p.pos, v2.mul(side, 2.5)))
-                        && this.isPathClear(p.pos, v2.sub(p.pos, v2.mul(side, 2.5)))
-                    ) {
-                        this.strafeSign = -this.strafeSign;
-                        this.strafeTimer = Math.max(this.strafeTimer, 0.5);
-                        strafe = v2.neg(strafe);
-                    }
-                }
+                strafe = this.wallSafeStrafe(strafe, dir);
                 if (this.battle.strafe !== 1) strafe = v2.mul(strafe, this.battle.strafe);
                 const approach = dist > ideal + 4 ? 1 : dist < ideal - 4 ? -0.8 : 0;
                 // keep a few steps from teammates: bunched up, one spray or grenade hits everyone
@@ -5366,6 +5479,17 @@ export class OfflineBot {
                 // skilled bots step out of reach while their own swing recovers, then step back in
                 if (holdingMelee && !ready && this.meleeBackOff) approach = dist < reach + 0.6 ? -1 : 0;
                 move = this.prob?.meleeMove(target, dir, dist, reach) ?? v2.add(v2.mul(dir, approach), zig);
+                // not a melee fight at all, just a gun being reloaded: walking at them with it empty in hand hands
+                // them a point-blank target (a third of the deaths). Back off sideways until it's loaded, unless
+                // they can't shoot back either
+                const reloading = !holdingMelee && !!weapDef && !this.meleeMode
+                    && (p.isReloading() || (p.invManager.isValid(weapDef.ammo) && p.invManager.get(weapDef.ammo) > 0));
+                if (reloading && isArmed(target) && !target.downed && this.uses("reloadBackOff")) {
+                    const back = dist < 12 ? -1 : dist > 16 ? 0.4 : 0;
+                    const sideways = v2.mul(v2.perp(dir), this.strafeSign * Math.max(0.6, sk.strafe));
+                    const side = this.wallSafeStrafe(sideways, dir);
+                    move = v2.add(v2.mul(dir, back), side);
+                }
 
                 // aim where they'll be when the hit lands, off by the level's (drifting) error
                 // (better tracking: the drift is corrected faster, and the lead is closer to where they'll really be)
@@ -5689,6 +5813,11 @@ export class OfflineBot {
             !patient
             || v2.distance(v2.add(p.pos, v2.mul(v2.normalizeSafe(dir, v2.create(0, 0)), 1.2)), patient.pos) < 4;
 
+        // the game has no half speed: any move at all is a full-speed run that way. So a near-nothing (a stutter's
+        // dead stop, a beginner's faint strafe, small pushes that cancel out) would become a dash, and flip round
+        // whenever it changes sign: the twitching next to enemies. With an enemy about, under this means stand still
+        if (target && !reviving && v2.length(move) < MOVE_DEADZONE) move = v2.create(0, 0);
+
         // probability bots: now and then a moment the wrong way
         if (this.prob) move = this.prob.misstep(move, dt);
 
@@ -5813,7 +5942,7 @@ export class OfflineBot {
             // back towards our own lines: teammates who aren't the way the enemy is give us cover for the revive
             let back: Vec2 | undefined;
             let backDist = 70;
-            for (const o of this.game.playerBarn.livingPlayers) {
+            for (const o of this.comms.playersNear(p.pos, backDist)) {
                 if (o === p || o.teamId !== p.teamId || o.downed || o.dead || o.carriedBy) continue;
                 const d = v2.distance(o.pos, p.pos);
                 if (d < 6 || d > backDist) continue;
@@ -5838,7 +5967,7 @@ export class OfflineBot {
         // otherwise drift back to the nearest standing teammate so the patient wakes up with backup
         let mate: Player | undefined;
         let mateDist = 60;
-        for (const o of this.game.playerBarn.livingPlayers) {
+        for (const o of this.comms.playersNear(p.pos, mateDist)) {
             if (o === p || o.teamId !== p.teamId || o.downed || o.dead) continue;
             const d = v2.distance(o.pos, p.pos);
             if (d < mateDist) {
@@ -5951,7 +6080,7 @@ export class OfflineBot {
             }, 0);
             let theirPower = enemies.reduce((sum, e) => sum + playerPower(e, cp), 0);
             if (cp > 0) {
-                for (const other of this.game.playerBarn.livingPlayers) {
+                for (const other of this.comms.groupLiving(enemies[0].groupId)) {
                     if (other.groupId !== enemies[0].groupId || other.downed || enemies.includes(other)) continue;
                     theirPower += 0.6 * cp;
                 }
@@ -6119,7 +6248,7 @@ export class OfflineBot {
     /** True if that enemy squad is busy with a third party rather than with us. */
     enemyBusy(enemies: Player[], at: Vec2): boolean {
         const p = this.player;
-        for (const other of this.game.playerBarn.livingPlayers) {
+        for (const other of this.comms.playersNear(at, 30)) {
             if (other.downed || other.teamId === p.teamId || enemies.includes(other)) continue;
             if (other.groupId === enemies[0].groupId) continue;
             if (v2.distance(other.pos, at) < 30) return true;
@@ -6229,6 +6358,7 @@ export class OfflineBot {
      */
     uses(habit: keyof typeof BATTLE): boolean {
         if (!BATTLE[habit]) return false;
+        if (this.prob && CLASSIC_ONLY.has(habit)) return false;
         let r = this.habitRolls.get(habit);
         if (r === undefined) {
             r = Math.random() < this.skill.strategy;
@@ -6747,7 +6877,7 @@ export class OfflineBot {
     groupmates(): Player[] {
         const p = this.player;
         if (!this.game.isTeamMode) return [];
-        return this.game.playerBarn.livingPlayers.filter((o) => o !== p && o.groupId === p.groupId);
+        return this.comms.groupLiving(p.groupId).filter((o) => o !== p);
     }
 
     /** Reacts to pings and emotes from the squad (human or bot). */
@@ -7245,7 +7375,7 @@ export class OfflineBot {
                     || target.downed || !this.targetVisible;
                 let crowd = 0;
                 let friendly = false;
-                for (const other of this.game.playerBarn.livingPlayers) {
+                for (const other of this.comms.playersNear(at, STROBE_RAD + 6)) {
                     const od = v2.distance(other.pos, at);
                     if (other === p || od > STROBE_RAD + 6) continue;
                     if (this.isHostile(other)) crowd++;
@@ -7272,7 +7402,7 @@ export class OfflineBot {
         const hiding = !this.targetVisible;
         if (!(hiding || still || busy || target.downed)) return;
         // never into our own teammates
-        for (const mate of this.game.playerBarn.livingPlayers) {
+        for (const mate of this.comms.playersNear(spot, 10)) {
             if (mate === p || mate.teamId !== p.teamId || !this.game.isTeamMode) continue;
             if (v2.distance(mate.pos, spot) < 10) return;
         }
@@ -7570,7 +7700,7 @@ export class OfflineBot {
             if (dist > bestDist || this.zoneUnsafe(d.pos)) continue;
             // a few from each team is plenty; the rest keep doing their thing
             let closerMates = 0;
-            for (const m of this.game.playerBarn.livingPlayers) {
+            for (const m of this.comms.playersNear(d.pos, dist)) {
                 if (m === p || m.teamId !== p.teamId || m.downed) continue;
                 if (this.game.isTeamMode && v2.distance(m.pos, d.pos) < dist) closerMates++;
             }
@@ -7869,6 +7999,17 @@ export class OfflineBot {
                 pick = intent;
             }
         }
+        // switching to something else takes a moment to sink in (longer at lower levels): carry on with what we
+        // were doing until the new choice has been the best one for that long. Unless what we were doing can't go
+        // on (the target's gone, the loot picked up...): then at once
+        const now = this.comms.time;
+        if (cur && pick !== cur && scores.has(cur)) {
+            if (this.switchTo?.intent !== pick) {
+                this.switchTo = { intent: pick, at: now + switchDelayAt(sk.level) * util.random(0.7, 1.3) };
+            }
+            if (now < this.switchTo.at) pick = cur;
+            else this.switchTo = undefined;
+        } else this.switchTo = undefined;
         this.intent = pick;
         // left them be: carry on without a shot that gives us away
         this.passing = pass > 0 && pick !== "fight" && pick !== "chase" && pick !== "retreat";
@@ -7893,7 +8034,9 @@ export class OfflineBot {
         if (plan?.target === t && (plan.strategy === "push" || plan.strategy === "engage")) return 0;
         if (this.comms.focusOn(p, t) > 0) return 0;
         const losing = this.edgeHere !== undefined && this.edgeHere < 0.8 ? this.skill.counterplay : 0;
-        return this.styleDef.caution * 25 + losing * 30;
+        // badly hurt and they're fresh: a fifth of the deaths were fights started 30 health behind. Heal first
+        const hurt = this.uses("hurtPass") && p.health + 30 < t.health ? this.skill.counterplay : 0;
+        return this.styleDef.caution * 25 + losing * 30 + hurt * 25;
     }
 
     /**
@@ -8045,7 +8188,7 @@ export class OfflineBot {
         if (!this.game.isTeamMode) return undefined;
         let best: Player | undefined;
         let bestDist = Infinity;
-        for (const other of this.game.playerBarn.livingPlayers) {
+        for (const other of this.comms.groupLiving(p.groupId)) {
             if (other === p || other.groupId !== p.groupId || other.downed) continue;
             const d = v2.distance(other.pos, p.pos);
             if (d < bestDist) {
@@ -8352,7 +8495,7 @@ export class OfflineBot {
             const shut = v2.rotate(v2.create(1, 0), math.oriToRad(door.closedOri));
             const mySide = v2.dot(v2.sub(p.pos, o.pos), shut);
             let other = false;
-            for (const pl of this.game.playerBarn.livingPlayers) {
+            for (const pl of this.comms.playersNear(o.pos, 4)) {
                 if (pl === p || !util.sameLayer(pl.layer, p.layer) || v2.distance(pl.pos, o.pos) > 4) continue;
                 if (v2.dot(v2.sub(pl.pos, o.pos), shut) * mySide < 0) other = true;
             }
@@ -8893,6 +9036,22 @@ export class OfflineBot {
     }
 
     /** Picks the closest unblocked direction to `goal` using short feelers against nearby obstacles. */
+    /**
+     * Strafing into a wall, tree or rock just pins us against it (an easy target), and the steering then bounces us
+     * off it back and forth: the odd movement next to enemies. Every bot turns round while there's still room, and
+     * with walls on both sides (a corridor, a corner) doesn't strafe at all.
+     */
+    wallSafeStrafe(strafe: Vec2, dir: Vec2): Vec2 {
+        if (v2.length(strafe) <= 0.2) return strafe;
+        const p = this.player;
+        const side = v2.normalizeSafe(strafe, v2.perp(dir));
+        if (this.isPathClear(p.pos, v2.add(p.pos, v2.mul(side, 2.5)))) return strafe;
+        if (!this.isPathClear(p.pos, v2.sub(p.pos, v2.mul(side, 2.5)))) return v2.create(0, 0);
+        this.strafeSign = -this.strafeSign;
+        this.strafeTimer = Math.max(this.strafeTimer, 0.5);
+        return v2.neg(strafe);
+    }
+
     steer(goal: Vec2, ignore?: Obstacle): Vec2 {
         const p = this.player;
         if (v2.length(goal) < 0.01) return goal;
@@ -8914,12 +9073,18 @@ export class OfflineBot {
             }
             return false;
         };
+        const now = this.comms.time;
+        // turned well away from a wall a moment ago, still heading the same way: keep going round it while that
+        // way is clear. Snapping straight back as soon as the wall is a step behind us walks us right back into it:
+        // bouncing back and forth off walls was half of all the back-and-forth movement in fights
+        const held = this.steerHeld;
+        if (held && now < held.until && v2.dot(goal, held.goal) > 0.8 && !blocked(held.dir)) return held.dir;
+        this.steerHeld = undefined;
         if (!blocked(goal)) return goal;
 
         const baseAng = Math.atan2(goal.y, goal.x);
         // stick to the side we picked last time (for a moment) so we slide along walls instead of
         // flip-flopping: try every angle up to sideways on that side before looking at the other side
-        const now = this.comms.time;
         if (now - this.steerSideAt > 0.6) this.steerSide = this.strafeSign;
         const tries: Array<[number, number]> = [];
         for (const sign of [this.steerSide, -this.steerSide]) {
@@ -8934,6 +9099,8 @@ export class OfflineBot {
             if (!blocked(d)) {
                 this.steerSide = sign;
                 this.steerSideAt = now;
+                // a big turn (70 degrees or more): hold it a moment (the sharper, the longer)
+                if (step >= 1.2) this.steerHeld = { dir: d, goal: v2.copy(goal), until: now + 0.15 + step * 0.1 };
                 return d;
             }
         }

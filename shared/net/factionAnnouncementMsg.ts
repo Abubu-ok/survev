@@ -18,7 +18,7 @@ export class FactionAnnouncementMsg implements AbstractMsg {
         s.writeBoolean(this.assigned);
         s.writeBoolean(this.killed);
         s.writeArray(this.teamAliveCounts, 8, (count) => {
-            s.writeUint8(count);
+            s.writeUint16(count);
         });
         /* STRIP_FROM_PROD_CLIENT:END */
     }
@@ -31,7 +31,7 @@ export class FactionAnnouncementMsg implements AbstractMsg {
         this.assigned = s.readBoolean();
         this.killed = s.readBoolean();
         this.teamAliveCounts = s.readArray(8, () => {
-            return s.readUint8();
+            return s.readUint16();
         });
     }
 }

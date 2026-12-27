@@ -1281,7 +1281,7 @@
                                     </div>
                                     <div
                                         id="bot-level-grid"
-                                        title="How many bots of each level (1 = easiest, 10 = hardest). Leave them all empty for the mode's usual number of bots at mixed levels. 400 at most."
+                                        title="How many bots of each level (1 = easiest, 10 = hardest). Leave them all empty for the mode's usual number of bots at mixed levels. Up to 10000: past a few hundred, how many your computer can keep up with is the real limit."
                                     ></div>
                                     <div id="bot-count-warning" class="bot-match-warning" style="display: none">
                                         Warning: more than 200 bots may cause lag
@@ -2376,7 +2376,7 @@
                             </label>
                             <label title="Bots added on top of the people (they fill empty squad seats first)">
                                 <span>Bots</span>
-                                <input type="number" id="host-bots" min="0" max="400" step="1" inputmode="numeric" />
+                                <input type="number" id="host-bots" min="0" max="10000" step="1" inputmode="numeric" />
                             </label>
                             <label>
                                 <span>Bot level</span>

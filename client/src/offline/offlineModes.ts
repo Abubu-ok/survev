@@ -82,11 +82,12 @@ export function resolveBotMode(modeIdx: number, teamMode?: number): BotMatchMode
 }
 
 /**
- * Most players an offline match can hold, on any map (the worker raises the map's own limit to fit).
- * Player lists, team and group ids go over the network in 16 bits and the server hands out up to
- * 1023 group ids, so this could go higher; past a few hundred the browser just can't keep up.
+ * Most players an offline or hosted match can hold, on any map (the worker raises the map's own limit to fit).
+ * As good as no limit: past a thousand or so it's the computer that can't keep up. What stops it going further is
+ * the network's 16-bit object ids (65535, shared with every tree, crate and bit of loot): a full 3000-bot match
+ * peaked at about 10000 objects at once.
  */
-export const MAX_MATCH_PLAYERS = 401;
+export const MAX_MATCH_PLAYERS = 10001;
 
 /** Bot level slider value meaning "balanced": each bot gets its own level, mostly around 5. */
 export const BALANCED_BOT_LEVEL = 11;

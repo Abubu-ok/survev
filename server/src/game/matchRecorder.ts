@@ -739,7 +739,7 @@ export class MatchRecorder {
     }
 
     serialize(msg: net.MatchSummaryMsg) {
-        const stream = new net.MsgStream(new ArrayBuffer(1 << 20));
+        const stream = new net.MsgStream(new ArrayBuffer(1 << 20), true);
         stream.serializeMsg(net.MsgType.MatchSummary, msg);
         return stream.getBuffer();
     }

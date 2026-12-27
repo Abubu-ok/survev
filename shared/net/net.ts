@@ -223,8 +223,11 @@ export class BitStream extends bb.BitStream {
 export class MsgStream {
     stream: BitStream;
     arrayBuf: ArrayBuffer;
+    /** doubles its buffer when a message doesn't fit (the server's per-tick streams: huge bot matches) */
+    growable = false;
 
-    constructor(buf: ArrayBuffer | Uint8Array) {
+    constructor(buf: ArrayBuffer | Uint8Array, growable = false) {
+        this.growable = growable;
         const arrayBuf = buf instanceof ArrayBuffer
             ? buf
             : buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
@@ -248,15 +251,46 @@ export class MsgStream {
 
     serializeMsg(type: MsgType, msg: Msg) {
         assert(this.stream.index % 8 == 0);
-        this.stream.writeUint8(type);
-        msg.serialize(this.stream);
-        this.stream.writeAlignToNextByte();
+        const start = this.stream.index;
+        for (;;) {
+            try {
+                this.stream.writeUint8(type);
+                msg.serialize(this.stream);
+                this.stream.writeAlignToNextByte();
+                return;
+            } catch (err) {
+                // didn't fit: start the message over in a buffer twice the size
+                if (!this.growable || !(err instanceof RangeError || String(err).includes("available"))) throw err;
+                this.grow(start, this.arrayBuf.byteLength * 2);
+            }
+        }
     }
 
     serializeMsgStream(type: number, stream: BitStream) {
         assert(this.stream.index % 8 == 0 && stream.index % 8 == 0);
+        this.reserve(1 + stream.index / 8);
         this.stream.writeUint8(type);
         this.stream.writeBytes(stream, 0, stream.index / 8);
+    }
+
+    /** Makes sure `bytes` more fit (growable streams only) */
+    reserve(bytes: number) {
+        if (!this.growable) return;
+        const need = this.stream.byteIndex + bytes;
+        let size = this.arrayBuf.byteLength;
+        while (size < need) size *= 2;
+        if (size > this.arrayBuf.byteLength) this.grow(this.stream.index, size);
+    }
+
+    /** A bigger buffer with everything written before bit `keep` copied over, writing on from there */
+    private grow(keep: number, size: number) {
+        // 64 MB: something is badly wrong, not just a big match
+        if (size > 1 << 26) throw new Error(`Message stream too big: ${size} bytes`);
+        const bigger = new ArrayBuffer(size);
+        new Uint8Array(bigger).set(new Uint8Array(this.arrayBuf, 0, Math.ceil(keep / 8)));
+        this.arrayBuf = bigger;
+        this.stream = new BitStream(bigger);
+        this.stream.index = keep;
     }
 
     deserializeMsgType() {

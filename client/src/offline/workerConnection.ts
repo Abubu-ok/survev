@@ -2,7 +2,7 @@
 // instead of a game server over a WebSocket.
 
 import { Connection, ConnectionState } from "../../../shared/net/connection.ts";
-import { BALANCED_BOT_LEVEL, defaultBotsFor, maxBotsFor } from "./offlineModes.ts";
+import { BALANCED_BOT_LEVEL, defaultBotsFor, MAX_MATCH_PLAYERS, maxBotsFor } from "./offlineModes.ts";
 
 export type OfflineToWorker =
     | {
@@ -84,7 +84,7 @@ export function cleanCustomBots(list: unknown): CustomBot[] {
 }
 
 /** Most bots the level boxes can add up to. */
-export const MAX_LEVEL_BOX_BOTS = 400;
+export const MAX_LEVEL_BOX_BOTS = MAX_MATCH_PLAYERS - 1;
 
 /** Tidies the "bots per level" boxes: 10 whole numbers, none negative, adding up to MAX_LEVEL_BOX_BOTS at most. */
 export function cleanLevelCounts(list: unknown): number[] {

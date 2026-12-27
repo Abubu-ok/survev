@@ -890,7 +890,7 @@ export class Application {
         const teamSelect = $<HTMLSelectElement>("#custom-bot-team");
         const error = $("#custom-bots-error");
         const onToggle = $<HTMLInputElement>("#custom-bots-on");
-        const maxBots = 400;
+        const maxBots = MAX_LEVEL_BOX_BOTS;
 
         const LEVEL_NAMES: Record<number, string> = {
             1: "Beginner",

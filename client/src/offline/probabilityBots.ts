@@ -599,6 +599,10 @@ export class ProbBrain {
             case "ambush":
                 // somebody came in after us: that's the fight we waited for
                 done ||= !!t && bot.targetVisible && d < 6;
+                // ...or they saw through it and stand off shooting: waiting there with a knife only gets us killed
+                // (a tenth of the probability bots' deaths were in this ambush), so it's a gunfight after all
+                done ||= s.arrived && !!t && bot.targetVisible && d >= 8 && hasFirearm(t) && hasFirearm(p)
+                    && now - bot.hurtAt < 1;
                 if (done && t && !t.dead && bot.targetVisible && d < 6) {
                     this.melee = { target: t, band: "combo", want: true, until: now + 4 };
                 }
@@ -661,8 +665,9 @@ export class ProbBrain {
             }
             // a melee weapon and a building close: hide inside, heal, and wait for them
             if (melee !== "fists" && this.once("ambush")) {
-                const spot = bot.comms.buildingNear(bot.game, p.pos, 30);
-                if (spot && this.roll("buildingAmbush")) {
+                const room = bot.comms.buildingNear(bot.game, p.pos, 30);
+                if (room && this.roll("buildingAmbush")) {
+                    const spot = this.ambushSpot(room, t.pos);
                     this.special = { kind: "ambush", spot, from: v2.copy(t.pos), until: now + 25, arrived: false };
                     return;
                 }
@@ -710,6 +715,34 @@ export class ProbBrain {
     }
 
     /** True the first time this low spell asks about `what`. */
+    /**
+     * Where to wait in a room for whoever follows: just inside the doorway nearest them and off to one side of it,
+     * so they walk into swinging range instead of seeing us from the door and shooting. The room's middle if it has
+     * no door to wait by.
+     */
+    private ambushSpot(room: Vec2, from: Vec2): Vec2 {
+        const bot = this.bot;
+        let door: Obstacle | undefined;
+        let best = Infinity;
+        for (const o of bot.game.grid.intersectCollider(collider.createCircle(room, 14))) {
+            if (o.__type !== ObjectType.Obstacle || !o.isDoor || o.dead || o.layer !== bot.player.layer) continue;
+            const d = v2.distance(o.pos, from);
+            if (d < best) {
+                best = d;
+                door = o;
+            }
+        }
+        if (!door) return room;
+        const inward = v2.normalizeSafe(v2.sub(room, door.pos), v2.create(1, 0));
+        const inside = v2.add(door.pos, v2.mul(inward, 2.2));
+        const side = v2.perp(inward);
+        for (const sign of util.randomInt(0, 1) ? [1, -1] : [-1, 1]) {
+            const spot = v2.add(inside, v2.mul(side, 1.8 * sign));
+            if (bot.isPathClear(room, spot)) return spot;
+        }
+        return bot.isPathClear(room, inside) ? inside : room;
+    }
+
     private once(what: string): boolean {
         if (this.lowRolled.has(what)) return false;
         this.lowRolled.add(what);

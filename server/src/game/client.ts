@@ -26,7 +26,7 @@ export class ClientBarn {
      * All msgs created this tick that will be sent to all players
      * cached in a single stream
      */
-    msgsToSend = new net.MsgStream(new ArrayBuffer(4096));
+    msgsToSend = new net.MsgStream(new ArrayBuffer(4096), true);
 
     game: Game;
     constructor(game: Game) {
@@ -348,7 +348,7 @@ export class Client {
     private _cullingPortrait = false;
     private _cullingPortraitTicker = 0;
 
-    msgStream = new net.MsgStream(new ArrayBuffer(65536));
+    msgStream = new net.MsgStream(new ArrayBuffer(65536), true);
     msgsToSend: Array<{ type: number; msg: net.Msg }> = [];
 
     ack = 0;
@@ -468,6 +468,7 @@ export class Client {
 
             const mapStream = game.map.mapStream.stream;
 
+            msgStream.reserve(mapStream.byteIndex);
             msgStream.stream.writeBytes(mapStream, 0, mapStream.byteIndex);
         }
 
@@ -718,6 +719,7 @@ export class Client {
         this.msgsToSend.length = 0;
 
         const globalMsgStream = this.game.clientBarn.msgsToSend.stream;
+        msgStream.reserve(globalMsgStream.byteIndex);
         msgStream.stream.writeBytes(globalMsgStream, 0, globalMsgStream.byteIndex);
 
         this.sendData(msgStream.getBuffer());

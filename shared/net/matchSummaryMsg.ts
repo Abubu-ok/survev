@@ -209,7 +209,7 @@ export class MatchSummaryMsg implements AbstractMsg {
     serialize(s: BitStream) {
         s.writeUint8((this.final ? 1 : 0) | (this.boardOnly ? 2 : 0));
         s.writeUint16(this.winningTeamId);
-        s.writeArray(this.players, 10, (p) => {
+        s.writeArray(this.players, 16, (p) => {
             s.writeUint16(p.id);
             s.writeString(p.name);
             s.writeUint16(p.teamId);
@@ -234,7 +234,7 @@ export class MatchSummaryMsg implements AbstractMsg {
         this.final = !!(flags & 1);
         this.boardOnly = !!(flags & 2);
         this.winningTeamId = s.readUint16();
-        this.players = s.readArray(10, () => ({
+        this.players = s.readArray(16, () => ({
             id: s.readUint16(),
             name: s.readString(),
             teamId: s.readUint16(),

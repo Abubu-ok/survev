@@ -167,3 +167,110 @@ test("Picking fights: a survivor leaves an enemy far off who hasn't seen it be a
     expect(rusher.intents.has("fight")).toBe(true);
     expect(rusher.shots).toBeGreaterThan(0);
 });
+
+test("Reloading close in, a bot backs off from an armed enemy instead of walking at them with its gun empty", () => {
+    const game = createGame(TeamMode.Solo, "test_normal");
+    const bots = new OfflineBotManager(game, 8);
+    bots.addBot("Bot", 8, { style: "balanced" });
+    const bot = bots.bots[0] as any;
+    const p: Player = bot.player;
+    p.bot = true;
+    const uses = bot.uses.bind(bot);
+    bot.uses = (habit: string) => habit === "reloadBackOff" || uses(habit);
+    // (this is about the gun, not a choice to go in with melee)
+    bot.wantsMelee = () => false;
+    p.weaponManager.setWeapon(GameConfig.WeaponSlot.Primary, "mp5", 0);
+    p.weaponManager.setCurWeapIndex(GameConfig.WeaponSlot.Primary, true);
+    p.invManager.set("9mm", 120);
+    const enemy = game.playerBarn.addTestPlayer({});
+    enemy.weaponManager.setWeapon(GameConfig.WeaponSlot.Primary, "mp5", 30);
+    enemy.weaponManager.setCurWeapIndex(GameConfig.WeaponSlot.Primary, true);
+
+    const cx = game.map.width / 2;
+    const cy = game.map.height / 2;
+    place(p, cx, cy);
+    place(enemy, cx + 7, cy);
+    // already in the fight (noticing them takes its own moment: see the switching test)
+    bot.target = enemy;
+    bot.targetVisible = true;
+    bot.intent = "fight";
+    const dt = 1 / 30;
+    let closest = Infinity;
+    for (let t = 0; t < 1.2; t += dt) {
+        bots.update(dt);
+        game.update(dt);
+        closest = Math.min(closest, v2.distance(p.pos, enemy.pos));
+    }
+    expect(bot.target).toBe(enemy);
+    expect(closest).toBeGreaterThan(5);
+    expect(v2.distance(p.pos, enemy.pos)).toBeGreaterThan(8);
+});
+
+test("A bot hit mid heal by an enemy it can see puts the heal away to fight back", () => {
+    const game = createGame(TeamMode.Solo, "test_normal");
+    const bots = new OfflineBotManager(game, 8);
+    bots.addBot("Bot", 8, { style: "balanced" });
+    const bot = bots.bots[0] as any;
+    const p: Player = bot.player;
+    const uses = bot.uses.bind(bot);
+    bot.uses = (habit: string) => habit === "healCancel" || uses(habit);
+    const enemy = game.playerBarn.addTestPlayer({});
+    enemy.weaponManager.setWeapon(GameConfig.WeaponSlot.Primary, "mp5", 30);
+    const cx = game.map.width / 2;
+    const cy = game.map.height / 2;
+    place(p, cx, cy);
+    place(enemy, cx + 15, cy);
+    p.health = 40;
+    p.invManager.set("healthkit", 1);
+    p.doAction("healthkit", GameConfig.Action.UseItem, 6);
+    bot.target = enemy;
+    bot.targetVisible = true;
+
+    // not being hit: carry on healing
+    bot.inputs = [];
+    bot.pickHeal();
+    expect(bot.inputs).not.toContain(GameConfig.Input.Cancel);
+    // hit just now: put it away
+    bot.hurtAt = bot.comms.time;
+    bot.pickHeal();
+    expect(bot.inputs).toContain(GameConfig.Input.Cancel);
+});
+
+test("Switching to something else takes a moment to sink in, longer at lower levels", () => {
+    const reactsAfter = (level: number) => {
+        const game = createGame(TeamMode.Solo, "test_normal");
+        const bots = new OfflineBotManager(game, level);
+        bots.addBot("Bot", level, { style: "balanced" });
+        const bot = bots.bots[0] as any;
+        const p: Player = bot.player;
+        p.weaponManager.setWeapon(GameConfig.WeaponSlot.Primary, "mp5", 30);
+        p.invManager.set("9mm", 120);
+        const enemy = game.playerBarn.addTestPlayer({});
+        const cx = game.map.width / 2;
+        const cy = game.map.height / 2;
+        place(p, cx, cy);
+        place(enemy, cx + 12, cy);
+        bot.intent = "wander";
+        // an enemy shows up right in front of it
+        bot.target = enemy;
+        bot.targetVisible = true;
+        bot.retreating = false;
+        const start = bot.comms.time;
+        for (let t = 0; t <= 2; t += 0.05) {
+            bot.comms.time = start + t;
+            if (bot.chooseIntent() === "fight") return t;
+        }
+        return Infinity;
+    };
+    const low: number[] = [];
+    const high: number[] = [];
+    for (let i = 0; i < 6; i++) {
+        low.push(reactsAfter(1));
+        high.push(reactsAfter(10));
+    }
+    // level 1: 0.7s (give or take 30%), level 10: 0.1s
+    for (const t of low) expect(t).toBeGreaterThan(0.45);
+    for (const t of low) expect(t).toBeLessThan(1);
+    for (const t of high) expect(t).toBeLessThan(0.2);
+    for (const t of high) expect(t).toBeGreaterThan(0);
+});
