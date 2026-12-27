@@ -148,8 +148,9 @@ function shutdown() {
 
 /**
  * The page's own person and their bots (offline), or everyone who's in once all have arrived (hosted). Bots don't all
- * appear at once: they come in over the first 40 seconds or so, like people joining a match (see queueBots). The
- * player's own squadmates come with them, and each of the player's numbered squads arrives together.
+ * appear at once: about 20 are there at the start and the rest come in over the first 55 seconds or so, like people
+ * joining a match (see queueBots). The player's own squadmates come with them, and each of the player's numbered
+ * squads arrives together.
  */
 function addBots() {
     if (!game || !bots || botsAdded) return;

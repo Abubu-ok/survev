@@ -2892,13 +2892,15 @@ export class OfflineBot {
         if (gotHit || lostTarget) this.thinkTimer = Math.min(this.thinkTimer, this.skill.reaction * 0.5);
         this.lastTickHealth = p.health;
 
+        // (a probability bot confused by a shot from far off does nothing for a moment: see ProbBrain.confused)
+        const confused = !!this.prob?.confused();
         this.thinkTimer -= dt;
-        if (this.thinkTimer <= 0) {
+        if (this.thinkTimer <= 0 && !confused) {
             this.thinkTimer = this.skill.thinkInterval * this.thinkSlow * util.random(0.8, 1.2);
             this.think();
         }
 
-        this.quickSwitch();
+        if (!confused) this.quickSwitch();
         this.act(dt);
         this.sendInputs();
     }
@@ -5837,6 +5839,14 @@ export class OfflineBot {
             move = this.unstuckDir;
         }
 
+        // probability bots: shot from far off, sometimes it takes a moment to work out what's going on
+        if (this.prob?.confused()) {
+            move = v2.create(0, 0);
+            aim = undefined;
+            this.shoot = false;
+            this.shootStart = false;
+        }
+
         this.goalDir = v2.normalizeSafe(move, v2.create(0, 0));
         // feelers ignore whatever we're deliberately walking into
         const smashing = this.clearTarget ?? this.crateTarget;
@@ -8036,7 +8046,8 @@ export class OfflineBot {
         const losing = this.edgeHere !== undefined && this.edgeHere < 0.8 ? this.skill.counterplay : 0;
         // badly hurt and they're fresh: a fifth of the deaths were fights started 30 health behind. Heal first
         const hurt = this.uses("hurtPass") && p.health + 30 < t.health ? this.skill.counterplay : 0;
-        return this.styleDef.caution * 25 + losing * 30 + hurt * 25;
+        // (probability bots: playing for kills takes them all the more, playing to survive leaves them)
+        return this.styleDef.caution * 25 + losing * 30 + hurt * 25 + (this.prob?.passAdd() ?? 0);
     }
 
     /**
@@ -9174,7 +9185,9 @@ export function balancedBotLevel(): number {
 }
 
 /** Seconds over which bots keep arriving after a match opens (it takes players for a minute). */
-export const JOIN_SPREAD = 40;
+export const JOIN_SPREAD = 55;
+/** About this many players are already in when a match opens; the rest of the bots arrive over JOIN_SPREAD. */
+export const START_PLAYERS = 20;
 
 /** A bot waiting to join: its name, level, and where it goes (custom bots: worked out when it arrives). */
 export interface Arrival {
@@ -9184,11 +9197,10 @@ export interface Arrival {
 }
 
 /**
- * When someone arrives, in seconds from the match opening: about a quarter are already there, and the rest come in
- * quickly at first, then more and more slowly, up to `spread` seconds in.
+ * When someone arrives after the opening crowd (see START_PLAYERS), in seconds from the match opening: quickly at
+ * first, then more and more slowly, up to `spread` seconds in.
  */
 export function arrivalTime(spread = JOIN_SPREAD): number {
-    if (Math.random() < 0.25) return 0;
     return spread * Math.random() ** 1.6;
 }
 
@@ -9250,22 +9262,25 @@ export class OfflineBotManager {
     }
 
     /**
-     * Like addBots, but they come in over the next `spread` seconds the way people do: some are already there when
-     * the match opens, the rest arrive quickly at first and then more and more slowly. In duos and squads some come as
+     * Like addBots, but they come in over the next `spread` seconds the way people do: enough to make about
+     * START_PLAYERS are already there when the match opens, the rest arrive quickly at first and then more and more
+     * slowly. In duos and squads some come as
      * a party that joins the same squad together. Levels are picked now; anyone still on the way once the match stops
      * taking players (a minute after it starts) doesn't come.
      */
     queueBots(count: number, levelFor?: () => number, spread = JOIN_SPREAD) {
         const names = this.botNames(count);
+        // the opening crowd: whoever's in already or due right now counts (someone always is, so the match gets going)
+        let due = 0;
+        for (const a of this.arrivals) if (a.at <= this.clock) due += a.party.length;
+        let start = Math.max(1, START_PLAYERS - this.game.aliveCount - due);
         let i = 0;
-        let first = true;
         while (i < count) {
             const size = Math.min(partySize(this.game.teamMode), count - i);
             const party = names.slice(i, i + size).map((name) => ({ name, level: levelFor?.() ?? this.level }));
             i += size;
-            // (someone is always there at the start, so the match gets going)
-            this.queueParty(first ? 0 : arrivalTime(spread), party);
-            first = false;
+            this.queueParty(start > 0 ? 0 : arrivalTime(spread), party);
+            start -= size;
         }
     }
 

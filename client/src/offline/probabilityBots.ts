@@ -95,6 +95,10 @@ export const PROB_RULES = {
     bushCamp: { p: 0.02, trend: 0 },
     /** goes off on its own, far from the squad, all match */
     loner: { p: 0.1, trend: -1 },
+    /** plays for kills all match (the rest play to survive and win: see FOCUS_SHIFT). Better players go for kills */
+    killFocus: { p: 0.5, trend: 1 },
+    /** shot from far off (a new spell of being shot at): stands there doing nothing, confused (see confusedTimeAt) */
+    confused: { p: 0.4, trend: -1 },
 } satisfies Record<string, { p: number; trend: Trend }>;
 export type ProbRule = keyof typeof PROB_RULES;
 
@@ -119,6 +123,29 @@ export function aimDelayAt(level: number): number {
     const l = math.clamp(level, 1, 10);
     return l <= 5 ? math.lerp((l - 1) / 4, 0.3, 0.15) : math.lerp((l - 5) / 5, 0.15, 0.01);
 }
+
+/** What a bot plays for all match (rolled once, see killFocus). */
+export type Focus = "kills" | "survival";
+
+/**
+ * Added to some chances by what a bot plays for: a killer pushes and fights on low, a survivor hangs back, uses cover
+ * and heals up. (How it picks what to do is shifted as well: see ProbBrain.weigh and passAdd.)
+ */
+const FOCUS_SHIFT: Record<Focus, Partial<Record<ProbRule, number>>> = {
+    kills: { pushOnReload: 0.2, pushSquad: 0.2, retreatHeal: -0.15, comboMelee: 0.05 },
+    survival: { pushOnReload: -0.15, pushSquad: -0.3, retreatHeal: 0.3, cover: 0.15, bushCamp: 0.02 },
+};
+/** How long a confused bot stands there (see the confused rule): 2.6s at level 1, 2s at 4-5, 1.2s at 10. */
+export function confusedTimeAt(level: number): number {
+    const l = math.clamp(level, 1, 10);
+    return l <= BASE_LEVEL
+        ? math.lerp((l - 1) / (BASE_LEVEL - 1), 2.6, 2)
+        : math.lerp((l - BASE_LEVEL) / (10 - BASE_LEVEL), 2, 1.2);
+}
+/** How far off the shooter has to be to confuse us. */
+const CONFUSED_RANGE = 20;
+/** Hit again this soon after the last hit: the same spell of being shot at (no new confusion roll). */
+const SHOT_SPELL = 4;
 
 /** Share of shots aimed true, at every level (the rest are aimed just past them). */
 export const PROB_ACCURACY = 0.75;
@@ -171,7 +198,13 @@ export class ProbBrain {
     readonly level: number;
     /** goes off on its own all match */
     readonly loner: boolean;
+    /** plays for kills, or to survive and win */
+    readonly focus: Focus;
     special?: Special;
+    /** standing there confused (shot from far off) until then */
+    confusedUntil = 0;
+    /** when we were last hit by someone, to tell a new spell of being shot at from more of the same */
+    private lastShotAt = -Infinity;
 
     /** where the target was over the last moment, to aim where they were aimDelayAt ago */
     private track: Array<{ t: number; pos: Vec2; vel: Vec2 }> = [];
@@ -236,11 +269,18 @@ export class ProbBrain {
         level: number,
     ) {
         this.level = level;
+        this.focus = Math.random() < probAt("killFocus", level) ? "kills" : "survival";
         this.loner = bot.game.isTeamMode && Math.random() < this.p("loner");
     }
 
     p(rule: ProbRule): number {
-        return probAt(rule, this.level);
+        const shift = FOCUS_SHIFT[this.focus]?.[rule] ?? 0;
+        return math.clamp(probAt(rule, this.level) + shift, 0, 1);
+    }
+
+    /** Standing there doing nothing (shot from far off and confused for a moment). */
+    confused(): boolean {
+        return this.now < this.confusedUntil;
     }
 
     roll(rule: ProbRule, extra = 0): boolean {
@@ -311,6 +351,18 @@ export class ProbBrain {
         const hitBy = p.lastDamagedBy;
         const dropped = this.lastHealth - p.health;
         this.lastHealth = p.health;
+
+        // shot from far off out of the blue: sometimes it takes a moment to work out what's going on
+        // (gas damage doesn't name a shooter, and lastDamagedBy may be stale then)
+        if (dropped > 0 && hitBy && !hitBy.dead && hitBy !== p && !p.downed && !bot.game.gas.isInGas(p.pos)) {
+            const fresh = now - this.lastShotAt > SHOT_SPELL;
+            this.lastShotAt = now;
+            // (not when we're already in a shootout with them: that's no surprise)
+            const trading = hitBy === bot.target && bot.targetVisible && bot.intent === "fight";
+            if (fresh && !trading && v2.distance(hitBy.pos, p.pos) > CONFUSED_RANGE && this.roll("confused")) {
+                this.confusedUntil = now + confusedTimeAt(this.level);
+            }
+        }
         if (
             dropped > 0 && hitBy && !hitBy.dead && hitBy.curWeapIdx === WeaponSlot.Melee
             && v2.distance(hitBy.pos, p.pos) < 5
@@ -513,10 +565,41 @@ export class ProbBrain {
         return this.holdBack ? 10 : 0;
     }
 
+    /**
+     * How much less a bot wants a fight it could leave (see fightToPass): one playing for kills takes them all, one
+     * playing to survive leaves them, less so late on when winning means getting through the last few.
+     */
+    passAdd(): number {
+        if (this.focus === "kills") return -15;
+        return this.focus === "survival" ? 35 * (1 - 0.6 * this.bot.lateness) : 0;
+    }
+
     /** Adjusts the intent scores before the bot picks one (see chooseIntent). */
     weigh(scores: Map<string, number>) {
         const bot = this.bot;
         const now = this.now;
+        const add = (intent: string, n: number) => {
+            if (scores.has(intent)) scores.set(intent, scores.get(intent)! + n);
+        };
+        if (this.focus === "kills") {
+            // out looking for people: chases them down, goes after gunfire, and grabs airdrops (where the fights are)
+            add("chase", 15);
+            add("hunt", 20);
+            add("airdrop", 5);
+            add("loot", -5);
+        } else if (this.focus === "survival") {
+            // staying alive to the end: gears up, gets into the zone early, and lets people go unless they're nearly
+            // dead (eases off late on, when the last few have to be dealt with to win)
+            const ease = 1 - 0.6 * bot.lateness;
+            const t = bot.target;
+            const weak = !!t && (t.downed || t.health < 30);
+            if (!weak) add("chase", -20 * ease);
+            add("hunt", -25 * ease);
+            add("airdrop", -10);
+            add("loot", 8);
+            add("crate", 5);
+            if (!bot.game.gas.isInGas(bot.player.pos)) add("zone", 10);
+        }
         if (this.holdBack) {
             if (scores.has("chase")) scores.set("chase", scores.get("chase")! - 40);
             if (scores.has("hunt")) scores.set("hunt", scores.get("hunt")! - 30);

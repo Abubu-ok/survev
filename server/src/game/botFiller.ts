@@ -49,7 +49,7 @@ export class BotFiller {
             // the bot logic tells bots and people apart with this flag (normally only set in debug builds)
             this.bots.flagBots = true;
             // (joining closes a minute after the start: everyone's in a little before that)
-            const spread = Math.max(0, Math.min(JOIN_SPREAD, 50 - game.startedTime));
+            const spread = Math.max(0, Math.min(JOIN_SPREAD, 58 - game.startedTime));
             this.bots.queueBots(free, balanced ? balancedBotLevel : undefined, spread);
             this.bots.admit(0);
             game.logger.info(`Filling the lobby with ${free} bots over ${Math.round(spread)}s (${humans} players)`);
