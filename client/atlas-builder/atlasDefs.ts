@@ -13,6 +13,7 @@ import { SharedAtlas } from "./defs/shared.ts";
 import { SnowAtlas } from "./defs/snow.ts";
 import { TurkeyAtlas } from "./defs/turkey.ts";
 import { WoodsAtlas } from "./defs/woods.ts";
+import { JungleAtlas } from "./defs/jungle.ts";
 
 export interface AtlasDef {
     images: string[];
@@ -33,6 +34,7 @@ export const Atlases: Record<Atlas, AtlasDef> = {
     savannah: SavannahAtlas,
     turkey: TurkeyAtlas,
     beach: BeachAtlas,
+    jungle: JungleAtlas,
 };
 export type AtlasRes = "high" | "low";
 
