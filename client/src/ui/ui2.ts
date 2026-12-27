@@ -1510,10 +1510,25 @@ export class UiManager2 {
         return helpers.colorToHexString(playerBarn.getTeamColor(teamId));
     }
 
+    // getRoleTranslation(role: string, teamId: number) {
+    //     let roleTxt = `game-${role}`;
+    //     if (role == "leader") {
+    //         roleTxt = teamId == GameConfig.FactionTeam.Red ? "game-red-leader" : "game-blue-leader";
+    //     }
+    //     return this.localization.translate(roleTxt);
+    // }
     getRoleTranslation(role: string, teamId: number) {
         let roleTxt = `game-${role}`;
-        if (role == "leader") {
-            roleTxt = teamId == GameConfig.FactionTeam.Red ? "game-red-leader" : "game-blue-leader";
+
+        if (role === "leader") {
+            const leaderKeys: Record<number, string> = {
+                [GameConfig.FactionTeam.Red]: "game-red-leader",
+                [GameConfig.FactionTeam.Blue]: "game-blue-leader",
+                [GameConfig.FactionTeam.Green]: "game-green-leader",
+                [GameConfig.FactionTeam.Orange]: "game-orange-leader",
+            };
+
+            roleTxt = leaderKeys[teamId] ?? "game-red-leader";
         }
         return this.localization.translate(roleTxt);
     }
@@ -1546,7 +1561,6 @@ export class UiManager2 {
         }
         return `${roleTxt} ${this.localization.translate("game-is-dead")}!`;
     }
-
     getKillText(
         killerName: string,
         targetName: string,
@@ -1633,6 +1647,7 @@ export class UiManager2 {
             [PickupMsgType.BetterItemEquipped]: "game-better-item-equipped",
             [PickupMsgType.GunCannotFire]: "game-gun-cannot-fire",
             [PickupMsgType.MaxPerks]: "game-max-perks",
+            [PickupMsgType.OutfitCannotEquip]: "game-outfit-cannot-equip",
         };
         const key = typeMap[type] || typeMap[PickupMsgType.Full];
         return this.localization.translate(key);
@@ -1724,6 +1739,7 @@ export function loadStaticDomImages() {
         "ui-loot-308sub": "img/loot/loot-ammo-box.svg",
         "ui-loot-flare": "img/loot/loot-ammo-box.svg",
         "ui-loot-45acp": "img/loot/loot-ammo-box.svg",
+        "ui-loot-22": "img/loot/loot-ammo-box.svg",
     };
 
     for (const [id, img] of Object.entries(lootImages)) {

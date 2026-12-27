@@ -215,7 +215,7 @@ export class Building implements AbstractObject {
                 const valueAdjust = ctx.map.getMapDef().biome.valueAdjust;
                 if (valueAdjust < 1) {
                     sprite.tint = util.adjustValue(sprite.tint as number, valueAdjust);
-                }
+                } 
 
                 sprite.posOffset = v2.rotate(posOffset, this.rot);
                 sprite.rotOffset = rotOffset;

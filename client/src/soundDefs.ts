@@ -556,6 +556,11 @@ const Sounds: Record<string, Record<string, SoundDef>> = {
             path: "audio/guns/scorpion_switch_01.mp3",
             volume: 1,
         },
+        hdm_01: {
+            path: "audio/guns/vss_01.mp3",
+            volume: 0.4,
+            maxInstances: 5,
+        },
         vss_01: {
             path: "audio/guns/vss_01.mp3",
             volume: 1,

@@ -55,8 +55,13 @@ export const PerkProperties = {
         damageMult: 1.25,
     },
     martyrdom: {
-        projectileCount: 12,
-        projectileMaxVel: 5,
+        projectileCount: 16,
+        projectileMaxVel: 8,
+        projectileDamage: 80,
+        fuseTimer: 2,
+        miniProjectileCount: 8, //per grenade count
+        miniFuseTimer: 1,
+        miniProjectileDamage: 50,
     },
     targeting: {
         damageMult: 1.25,
@@ -135,6 +140,11 @@ export const PerkProperties = {
         empoweredDamageMult: 1.25,
         empoweredSpeedMult: 1.2,
     },
+    bonus_22: {
+        empoweredChance: 0.166,
+        empoweredDamageMult: 1.25,
+        empoweredSpeedMult: 1.2,
+    },
     rare_potato: {
         quality: 1,
     },
@@ -161,6 +171,7 @@ export const PerkProperties = {
         "556mm": ["treat_556"],
         "12gauge": ["treat_12g"],
         "45acp": ["bonus_45"],
+        "22": ["bonus_22"],
     } as Record<string, string[]>,
     ammoBonusDamageMult: 1.12,
     // Classless perk list (effectively all class perks in Cobalt, minus martyrdom)
@@ -529,6 +540,20 @@ export const PerkDefs: Record<string, PerkDef> = {
         type: "perk",
         lootImg: {
             sprite: "loot-perk-bonus-45.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
+    bonus_22: {
+        name: ".22 Overpressure",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-bonus-22.img",
             tint: 0xffffff,
             border: "loot-circle-outer-03.img",
             borderTint: 0xffffff,

@@ -13,7 +13,7 @@ const gasMode = GameConfig.GasMode;
 const overdraw = 100 * 1000;
 const segments = 512;
 
-export class GasRenderer {
+export class GasRenderer { 
     gasColorDOMString = "";
     display: PIXI.DisplayObject | null = null;
     canvas: HTMLCanvasElement | null = null;

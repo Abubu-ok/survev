@@ -106,12 +106,15 @@ export enum MapId {
     Birthday = 8,
     Beach = 9,
     FactionPotato = 10,
-    Jungle = 12,
+    MultiFaction = 11,
+    Remnant = 12,
+    Jungle = 13,
 }
 
 export enum Plane {
     Airdrop,
     Airstrike,
+    AirstrikeMega
 }
 
 export enum WeaponSlot {
@@ -140,6 +143,8 @@ export enum TeamMode {
 export enum FactionTeam {
     Red = 1,
     Blue = 2,
+    Green = 3,
+    Orange = 4,
 }
 
 export interface TracerColors {
@@ -251,6 +256,7 @@ export const GameConfig = {
                 "308sub": 0,
                 flare: 0,
                 "45acp": 0,
+                "22": 0,
                 frag: 0,
                 smoke: 0,
                 strobe: 0,
@@ -266,6 +272,7 @@ export const GameConfig = {
                 "1xscope": 1,
                 "2xscope": 0,
                 "4xscope": 0,
+                //"6xscope": 0,
                 "8xscope": 0,
                 "15xscope": 0,
             },
@@ -297,6 +304,21 @@ export const GameConfig = {
         bombOffset: 2,
         bombVel: 3,
         bombCount: 20,
+        bombType: "bomb_iron",
+        planeVel: 350,
+        planeRad: 120,
+        soundRangeMult: 18,
+        soundRangeDelta: 18,
+        soundRangeMax: 48,
+        fallOff: 1.25,
+    },
+    airstrike_mega: {
+        actionOffset: 0,
+        bombJitter: 4,
+        bombOffset: 4,
+        bombVel: 3,
+        bombCount: 1,
+        bombType: "bomb_iron_red",
         planeVel: 350,
         planeRad: 120,
         soundRangeMult: 18,
@@ -305,7 +327,7 @@ export const GameConfig = {
         fallOff: 1.25,
     },
     groupColors: [0xffff00, 0xff00ff, 0xffff, 0xff5400],
-    teamColors: [0xcc0000, 0x7eff],
+    teamColors: [0xcc0000, 0x7eff, 0x00a90e, 0xFFA500], //faction colors
     bullet: {
         maxReflect: 3,
         reflectDistDecay: 1.5,
@@ -389,6 +411,12 @@ export const GameConfig = {
             chambered: 0xb500ff,
             apSaturated: 0x470349,
         } as TracerColors,
+        "22": {
+            regular: 0xffc4da,
+            saturated: 0xffa8c9,
+            chambered: 0xff2c7c,
+            apSaturated: 0x8a0035,
+        } as TracerColors,
         shrapnel: {
             regular: 0x333333,
             saturated: 0x333333,
@@ -402,6 +430,7 @@ export const GameConfig = {
             "1xscope": 28,
             "2xscope": 36,
             "4xscope": 48,
+            //"6xscope": 58,
             "8xscope": 68,
             "15xscope": 104,
         } as Record<string, number>,
@@ -409,6 +438,7 @@ export const GameConfig = {
             "1xscope": 32,
             "2xscope": 40,
             "4xscope": 48,
+            //"6xscope": 56,
             "8xscope": 64,
             "15xscope": 88,
         } as Record<string, number>,
@@ -422,6 +452,7 @@ export const GameConfig = {
         "308sub": [20, 40, 55, 70, 85],
         flare: [2, 4, 6, 8, 10],
         "45acp": [90, 180, 240, 300, 360],
+        "22": [150, 300, 450, 600, 750],
         frag: [3, 6, 9, 12, 15],
         smoke: [3, 6, 9, 12, 15],
         strobe: [2, 3, 4, 5, 6],
@@ -437,6 +468,7 @@ export const GameConfig = {
         "1xscope": [1, 1, 1, 1, 1],
         "2xscope": [1, 1, 1, 1, 1],
         "4xscope": [1, 1, 1, 1, 1],
+        //"6xscope": [1, 1, 1, 1, 1],
         "8xscope": [1, 1, 1, 1, 1],
         "15xscope": [1, 1, 1, 1, 1],
     } satisfies Record<string, [number, number, number, number, number]>,

@@ -96,6 +96,7 @@ const mapDef: PartialMapDef = {
             { name: "556mm", count: 60, weight: 3 },
             { name: "12gauge", count: 10, weight: 3 },
             { name: "45acp", count: 60, weight: 3 },
+            { name: "22", count: 60, weight: 3 },
         ],
         tier_ammo_crate: [
             { name: "9mm", count: 60, weight: 1 },
@@ -103,6 +104,7 @@ const mapDef: PartialMapDef = {
             { name: "556mm", count: 60, weight: 3 },
             { name: "12gauge", count: 10, weight: 3 },
             { name: "45acp", count: 60, weight: 3 },
+            { name: "22", count: 60, weight: 3 },
         ],
         tier_airdrop_ammo: [
             { name: "9mm", count: 60, weight: 1 },
@@ -110,6 +112,7 @@ const mapDef: PartialMapDef = {
             { name: "556mm", count: 60, weight: 3 },
             { name: "12gauge", count: 10, weight: 3 },
             { name: "45acp", count: 60, weight: 3 },
+            { name: "22", count: 60, weight: 3 },
         ],
         tier_armor: [
             { name: "helmet01", count: 1, weight: 9 },

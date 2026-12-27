@@ -31,11 +31,11 @@ export function getConfig(isProduction: boolean, dir: string) {
         regions: {},
         proxies: {},
         modes: [
-            { mapName: "main", teamMode: TeamMode.Solo, enabled: true },
-            { mapName: "main", teamMode: TeamMode.Duo, enabled: true },
-            { mapName: "jungle", teamMode: TeamMode.Squad, enabled: true },
+            { mapName: "cobalt", teamMode: TeamMode.Solo, enabled: true },
+            { mapName: "faction_multi_potato", teamMode: TeamMode.Duo, enabled: true },
+            { mapName: "faction_multi", teamMode: TeamMode.Squad, enabled: true },
         ],
-        clientTheme: "main",
+        clientTheme: "faction_multi",
         passType: "pass_survivr2",
         gameTps: 100,
         netSyncTps: 33,
@@ -64,6 +64,7 @@ export function getConfig(isProduction: boolean, dir: string) {
         cachingEnabled: false,
         rateLimitsEnabled: isProduction,
         uniqueInGameNames: true,
+        forceLogin: {},
         debug: {
             spawnMode: "default",
             allowBots: isDev,

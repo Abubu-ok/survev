@@ -3,6 +3,7 @@ import { BeachAtlas } from "./defs/beach.ts";
 import { CobaltAtlas } from "./defs/cobalt.ts";
 import { DesertAtlas } from "./defs/desert.ts";
 import { FactionAtlas } from "./defs/faction.ts";
+import { MultiFactionAtlas } from "./defs/multiFaction.ts";
 import { HalloweenAtlas } from "./defs/halloween.ts";
 import { LoadoutAtlas } from "./defs/loadout.ts";
 import { MainAtlas } from "./defs/main.ts";
@@ -24,6 +25,7 @@ export const Atlases: Record<Atlas, AtlasDef> = {
     main: MainAtlas,
     desert: DesertAtlas,
     faction: FactionAtlas,
+    multifaction: MultiFactionAtlas,
     halloween: HalloweenAtlas,
     potato: PotatoAtlas,
     snow: SnowAtlas,
@@ -61,6 +63,7 @@ export const scaledSprites: Record<string, number> = {
     "map/map-building-vault-ceiling.svg": 0.5,
     "map/map-building-warehouse-ceiling-01.svg": 0.5,
     "map/map-building-warehouse-ceiling-02.svg": 0.5,
+    "map/map-building-warehouse-ceiling-03.svg": 0.5,
     "map/map-bunker-conch-chamber-ceiling-01.svg": 0.5,
     "map/map-bunker-conch-chamber-ceiling-02.svg": 0.5,
     "map/map-bunker-conch-compartment-ceiling-01.svg": 0.5,

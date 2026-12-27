@@ -58,6 +58,8 @@ export interface BulletParams {
     hasModifier?: boolean;
     speedMult?: number;
     distanceMult?: number;
+    /** this bullet already skipped off water once */
+    waterSkipped?: boolean;
 }
 
 export class BulletBarn {
@@ -115,7 +117,7 @@ export class BulletBarn {
 
         const bulletDef = GameObjectDefs.typeToDef(params.bulletType, "bullet");
         if (bulletDef.addFlare) {
-            this.game.planeBarn.addAirdrop(params.pos);
+            this.game.planeBarn.addAirdrop(params.pos, bulletDef.airdropType);
         }
 
         return bullet;
@@ -176,6 +178,9 @@ export class Bullet {
     reflected!: boolean;
     canReflect!: boolean;
     damagedObjIds!: Set<number>;
+    ricochetChance!: number;
+    maxReflect!: number;
+    waterSkipChance!: number;
 
     constructor(public bulletManager: BulletBarn) {}
 
@@ -207,6 +212,9 @@ export class Bullet {
         this.onHitFx = bulletDef.onHit ?? params.onHitFx;
         this.canReflect = this.onHitFx !== "explosion_rounds";
         this.damagedObjIds = new Set();
+        this.ricochetChance = bulletDef.ricochetChance ?? 0;
+        this.maxReflect = bulletDef.maxReflect ?? GameConfig.bullet.maxReflect;
+        this.waterSkipChance = params.waterSkipped ? 0 : bulletDef.waterSkipChance ?? 0;
 
         this.hasOnHitFx = !!this.onHitFx;
 
@@ -370,6 +378,15 @@ export class Bullet {
 
         // Check if bullet has reached the maximun distance
         if (math.eqAbs(this.distanceTraveled, this.distance, 0.001)) {
+            // .22 rounds running out over water can skip once, like a stone
+            if (
+                this.alive
+                && this.waterSkipChance > 0
+                && Math.random() < this.waterSkipChance
+                && map.isOnWater(this.pos, this.layer)
+            ) {
+                this.skipOnWater();
+            }
             this.alive = false;
             // Explosive rounds peter out
             if (this.onHitFx === "explosion_rounds") {
@@ -607,7 +624,11 @@ export class Bullet {
                     dir: this.dir,
                 });
 
-                if (mapDef.reflectBullets) {
+                if (
+                    mapDef.reflectBullets
+                    // .22 rounds sometimes glance off wood and stone too
+                    || (col.collidable && this.ricochetChance > 0 && Math.random() < this.ricochetChance)
+                ) {
                     this.reflect(col.point, col.normal, col.obj!.__id);
                 }
 
@@ -652,7 +673,7 @@ export class Bullet {
 
     reflect(pos: Vec2, normal: Vec2, objId: number) {
         if (!this.canReflect) return;
-        if (this.reflectCount >= GameConfig.bullet.maxReflect) return;
+        if (this.reflectCount >= this.maxReflect) return;
         if (this.reflected) return;
         this.reflected = true;
 
@@ -692,7 +713,45 @@ export class Bullet {
             onHitFx: this.onHitFx,
             varianceT: this.varianceT,
             clipDistance: this.clipDistance,
-            distance: distance,
+            distance: distance,waterSkipped: this.waterSkipChance === 0,
+        });
+    }
+
+    /**
+     * A spent .22 round skipping off water: carries on roughly the same way
+     * with half the damage (reflectCount + 1), slower and much shorter.
+     */
+    skipOnWater() {
+        // reflectCount goes to clients in 3 bits
+        if (this.reflectCount >= 6) return;
+        const dir = v2.rotate(this.dir, (Math.random() - 0.5) * 0.25);
+        this.bulletManager.fireBullet({
+            bulletType: this.bulletType,
+            gameSourceType: this.shotSourceType,
+            mapSourceType: this.mapSourceType,
+            pos: v2.copy(this.pos),
+            dir,
+            layer: this.layer,
+            hasModifier: true,
+            damageMult: this.damageMult,
+            speedMult: math.clamp(this.speedMult * 0.75, 0.5, 2),
+            distanceMult: 0.5,
+            shotFx: false,
+            reflectCount: this.reflectCount + 1,
+            reflectObjId: 0,
+            playerId: this.playerId,
+            damageType: this.damageType,
+            shotAlt: this.shotAlt,
+            splinter: this.splinter,
+            apRounds: this.apRounds,
+            highVelocity: this.highVelocity,
+            combatStims: this.combatStims,
+            trailSaturated: this.trailSaturated,
+            trailSmall: this.trailSmall,
+            trailThick: this.trailThick,
+            onHitFx: this.onHitFx,
+            varianceT: this.varianceT,
+            waterSkipped: true,
         });
     }
 }

@@ -82,9 +82,11 @@ export const SharedAtlas: AtlasDef = {
         "map/map-case-deagle-01.svg",
         "map/map-case-deagle-02.svg",
         "map/map-case-flare-01.svg",
+        "map/map-case-flare-02.svg",
         "map/map-case-flare-res-01.svg",
         "map/map-case-hatchet-01.svg",
         "map/map-case-hatchet-res-01.svg",
+        "map/map-case-fortress-01.svg",
         "map/map-case-ring-01.svg",
 
         "map/map-chair-01.svg",
@@ -126,11 +128,14 @@ export const SharedAtlas: AtlasDef = {
         "map/map-crate-14.svg",
         "map/map-crate-14a.svg",
         "map/map-crate-20.svg",
+        "map/map-crate-25.svg",
+        "map/map-crate-26.svg",
         "map/map-crate-mil-01.svg",
         "map/map-crate-mil-02.svg",
         "map/map-crate-mil-03.svg",
         "map/map-crate-mil-04.svg",
         "map/map-crate-mil-05.svg",
+        "map/map-crate-mil-06.svg",
         "map/map-crate-res-01.svg",
         "map/map-crate-res-03.svg",
 
@@ -194,8 +199,10 @@ export const SharedAtlas: AtlasDef = {
         "map/map-pot-03.svg",
         "map/map-pot-04.svg",
         "map/map-pot-05.svg",
+        "map/map-pot-06.svg",
 
         "map/map-pot-res-01.svg",
+        "map/map-pot-res-02.svg",
         "map/map-potato-res.svg",
 
         "map/map-power-box-01.svg",

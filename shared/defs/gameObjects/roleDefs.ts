@@ -88,6 +88,7 @@ export function createDefaultItems(e: DeepPartial<DefaultItems>): DefaultItems {
             "308sub": 0,
             flare: 0,
             "45acp": 0,
+            "22": 0,
             frag: 0,
             smoke: 0,
             strobe: 0,
@@ -129,6 +130,8 @@ export const RoleDefs: Record<string, RoleDef> = {
                         {
                             [FactionTeam.Red]: { type: "m1014", ammo: 8, fillInv: true },
                             [FactionTeam.Blue]: { type: "an94", ammo: 45, fillInv: true },
+                            [FactionTeam.Green]: { type: "aek972", ammo: 30, fillInv: true },
+                            [FactionTeam.Orange]: { type: "ar19", ammo: 35, fillInv: true },
                         },
                         teamcolor,
                     ),
@@ -138,6 +141,8 @@ export const RoleDefs: Record<string, RoleDef> = {
                         {
                             [FactionTeam.Red]: { type: "machete_taiga", ammo: 0 },
                             [FactionTeam.Blue]: { type: "kukri_trad", ammo: 0 },
+                            [FactionTeam.Green]: { type: "cutlass_covert", ammo: 0 },
+                            [FactionTeam.Orange]: { type: "falchion_woodland", ammo: 0 },
                         },
                         teamcolor,
                     ),
@@ -150,6 +155,8 @@ export const RoleDefs: Record<string, RoleDef> = {
                 ({
                     [FactionTeam.Red]: "outfitRedLeader",
                     [FactionTeam.Blue]: "outfitBlueLeader",
+                    [FactionTeam.Green]: "outfitGreenLeader",
+                    [FactionTeam.Orange]: "outfitOrangeLeader",
                 })[teamcolor],
             noDropOutfit: true,
             inventory: {
@@ -166,6 +173,7 @@ export const RoleDefs: Record<string, RoleDef> = {
         sound: { assign: "captain_assigned_01" },
         mapIcon: {
             alive: "player-captain.img",
+            dead: "skull-captain.img",
         },
         perks: ["assume_leadership", "firepower"],
         defaultItems: createDefaultItems({
@@ -182,6 +190,8 @@ export const RoleDefs: Record<string, RoleDef> = {
                 ({
                     [FactionTeam.Red]: "outfitRedLeader",
                     [FactionTeam.Blue]: "outfitBlueLeader",
+                    [FactionTeam.Green]: "outfitGreenLeader",
+                    [FactionTeam.Orange]: "outfitOrangeLeader",
                 })[teamcolor],
             noDropOutfit: true,
             inventory: {
@@ -206,6 +216,8 @@ export const RoleDefs: Record<string, RoleDef> = {
                         {
                             [FactionTeam.Red]: { type: "m4a1", ammo: 40, fillInv: true },
                             [FactionTeam.Blue]: { type: "grozas", ammo: 40, fillInv: true },
+                            [FactionTeam.Green]: { type: "scar", ammo: 30, fillInv: true },
+                            [FactionTeam.Orange]: { type: "vss", ammo: 30, fillInv: true },
                         },
                         teamcolor,
                     ),
@@ -215,6 +227,13 @@ export const RoleDefs: Record<string, RoleDef> = {
             backpack: "backpack03",
             helmet: "helmet03_lt",
             chest: "chest03",
+            outfit: (teamcolor: FactionTeam) =>
+                ({
+                    [FactionTeam.Red]: "outfitRedSoldier",
+                    [FactionTeam.Blue]: "outfitBlueSoldier",
+                    [FactionTeam.Green]: "outfitGreenSoldier",
+                    [FactionTeam.Orange]: "outfitOrangeSoldier",
+                })[teamcolor],
             inventory: {
                 "4xscope": 1,
                 bandage: 10,
@@ -230,7 +249,7 @@ export const RoleDefs: Record<string, RoleDef> = {
         sound: { assign: "medic_assigned_01" },
         mapIcon: {
             alive: "player-medic.img",
-            dead: "skull-leader.img",
+            dead: "skull-medic.img",
         },
         perks: ["aoe_heal", "self_revive"],
         defaultItems: createDefaultItems({
@@ -243,6 +262,13 @@ export const RoleDefs: Record<string, RoleDef> = {
             backpack: "backpack03",
             helmet: "helmet04_medic",
             chest: "chest03",
+            outfit: (teamcolor: FactionTeam) =>
+                ({
+                    [FactionTeam.Red]: "outfitRedSoldier",
+                    [FactionTeam.Blue]: "outfitBlueSoldier",
+                    [FactionTeam.Green]: "outfitGreenSoldier",
+                    [FactionTeam.Orange]: "outfitOrangeSoldier",
+                })[teamcolor],
             inventory: {
                 "4xscope": 1,
                 bandage: 30,
@@ -273,6 +299,14 @@ export const RoleDefs: Record<string, RoleDef> = {
                                 { type: "svd", ammo: 10, fillInv: true, weight: 0.9 },
                                 { type: "scarssr", ammo: 10, fillInv: true, weight: 0.1 },
                             ]),
+                            [FactionTeam.Green]: util.weightedRandom([
+                                { type: "mk14ebr", ammo: 20, fillInv: true, weight: 0.9 },
+                                { type: "scarssr", ammo: 10, fillInv: true, weight: 0.1 },
+                            ]),
+                            [FactionTeam.Orange]: util.weightedRandom([
+                                { type: "sr25", ammo: 20, fillInv: true, weight: 0.9 },
+                                { type: "scarssr", ammo: 10, fillInv: true, weight: 0.1 },
+                            ]),
                         },
                         teamcolor,
                     ),
@@ -282,6 +316,13 @@ export const RoleDefs: Record<string, RoleDef> = {
             backpack: "backpack03",
             helmet: "helmet03_marksman",
             chest: "chest03",
+            outfit: (teamcolor: FactionTeam) =>
+                ({
+                    [FactionTeam.Red]: "outfitRedSoldier",
+                    [FactionTeam.Blue]: "outfitBlueSoldier",
+                    [FactionTeam.Green]: "outfitGreenSoldier",
+                    [FactionTeam.Orange]: "outfitOrangeSoldier",
+                })[teamcolor],
             inventory: {
                 "8xscope": 1,
                 bandage: 5,
@@ -304,6 +345,13 @@ export const RoleDefs: Record<string, RoleDef> = {
             backpack: "backpack03",
             helmet: "helmet03_recon",
             chest: "chest03",
+            outfit: (teamcolor: FactionTeam) =>
+                ({
+                    [FactionTeam.Red]: "outfitRedSoldier",
+                    [FactionTeam.Blue]: "outfitBlueSoldier",
+                    [FactionTeam.Green]: "outfitGreenSoldier",
+                    [FactionTeam.Orange]: "outfitOrangeSoldier",
+                })[teamcolor],
             inventory: {
                 "4xscope": 1,
                 soda: 6,
@@ -327,6 +375,13 @@ export const RoleDefs: Record<string, RoleDef> = {
             backpack: "backpack03",
             helmet: "helmet03_grenadier",
             chest: "chest03",
+            outfit: (teamcolor: FactionTeam) =>
+                ({
+                    [FactionTeam.Red]: "outfitRedSoldier",
+                    [FactionTeam.Blue]: "outfitBlueSoldier",
+                    [FactionTeam.Green]: "outfitGreenSoldier",
+                    [FactionTeam.Orange]: "outfitOrangeSoldier",
+                })[teamcolor],
             inventory: {
                 mirv: 10,
                 frag: 15,
@@ -351,6 +406,13 @@ export const RoleDefs: Record<string, RoleDef> = {
             backpack: "backpack03",
             helmet: "helmet03_bugler",
             chest: "chest03",
+            outfit: (teamcolor: FactionTeam) =>
+                ({
+                    [FactionTeam.Red]: "outfitRedSoldier",
+                    [FactionTeam.Blue]: "outfitBlueSoldier",
+                    [FactionTeam.Green]: "outfitGreenSoldier",
+                    [FactionTeam.Orange]: "outfitOrangeSoldier",
+                })[teamcolor],
             inventory: {
                 "4xscope": 1,
                 bandage: 5,
@@ -364,6 +426,7 @@ export const RoleDefs: Record<string, RoleDef> = {
         sound: { assign: "last_man_assigned_01" },
         mapIcon: {
             alive: "player-last-man.img",
+            dead: "skull-last-man.img",
         },
         perks: [
             "steelskin",
@@ -393,6 +456,14 @@ export const RoleDefs: Record<string, RoleDef> = {
                                 { type: "m249", ammo: 100, fillInv: true, weight: 1 },
                                 { type: "pkp", ammo: 200, fillInv: true, weight: 1 },
                             ]),
+                            [FactionTeam.Green]: util.weightedRandom([
+                                { type: "m249", ammo: 100, fillInv: true, weight: 1 },
+                                { type: "pkp", ammo: 200, fillInv: true, weight: 1 },
+                            ]),
+                            [FactionTeam.Orange]: util.weightedRandom([
+                                { type: "m249", ammo: 100, fillInv: true, weight: 1 },
+                                { type: "pkp", ammo: 200, fillInv: true, weight: 1 },
+                            ]),
                         },
                         teamcolor,
                     ),
@@ -405,6 +476,8 @@ export const RoleDefs: Record<string, RoleDef> = {
                     {
                         [FactionTeam.Red]: "helmet04_last_man_red",
                         [FactionTeam.Blue]: "helmet04_last_man_blue",
+                        [FactionTeam.Green]: "helmet04_last_man_green",
+                        [FactionTeam.Orange]: "helmet04_last_man_orange",
                     },
                     teamcolor,
                 ),

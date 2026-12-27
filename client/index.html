@@ -359,6 +359,15 @@
                             <img class="ui-loot-image" src="">
                             <div class="ui-loot-overlay" style="background: rgba(255, 0, 0, 0.75)"></div>
                         </div>
+                        <div id="ui-loot-22" class="ui-outline-hover ui-ammo tooltip">
+                            <div class="tooltip-text click-through">
+                                <div class="tooltip-title" data-l10n="game-22"></div>
+                                <div class="tooltip-description"><span data-l10n="game-22-tooltip"></span></div>
+                            </div>
+                            <div class="ui-loot-count">0</div>
+                            <img class="ui-loot-image" src="">
+                            <div class="ui-loot-overlay" style="background: rgba(255, 44, 124, 0.75)"></div>
+                        </div>
                         <div id="ui-loot-flare" class="ui-outline-hover ui-ammo tooltip">
                             <div class="tooltip-text click-through">
                                 <div class="tooltip-title" data-l10n="game-flare"></div>
@@ -457,9 +466,22 @@
                                 <div id="ui-alive-icon" class="ui-map-icon alive-icon"></div>
                                 <div id="ui-map-counter-default" class="js-ui-players-alive">0</div>
                                 <div id="ui-map-counter-faction">
-                                    <span class="ui-players-alive-red js-ui-players-alive-red">0</span>:<span
-                                        class="ui-players-alive-blue js-ui-players-alive-blue"
-                                    >0</span>
+                                    <span class="ui-players-alive-red js-ui-players-alive-red">0</span>:
+                                    <span class="ui-players-alive-blue js-ui-players-alive-blue">0</span>:
+                                    <!-- <span class="ui-players-alive-green js-ui-players-alive-green">0</span>:
+                                    <span class="ui-players-alive-orange js-ui-players-alive-orange">0</span> -->
+                                </div>
+                                <!-- <div id="ui-leaderboard-alive-faction" class="mode-4-faction">
+                                    <span class="ui-players-alive-red js-ui-players-alive-red">0</span>
+                                    <span class="ui-players-alive-blue js-ui-players-alive-blue">0</span>
+                                    <span class="ui-players-alive-green js-ui-players-alive-green">0</span>
+                                    <span class="ui-players-alive-orange js-ui-players-alive-orange">0</span>
+                                </div> -->
+                                <div id="ui-map-counter-multi-faction">
+                                    <span class="ui-players-alive-red js-ui-players-alive-red">0</span>
+                                    <span class="ui-players-alive-blue js-ui-players-alive-blue">0</span>
+                                    <span class="ui-players-alive-green js-ui-players-alive-green">0</span>
+                                    <span class="ui-players-alive-orange js-ui-players-alive-orange">0</span>
                                 </div>
                             </div>
                             <div id="ui-map-expand-mobile" class="ui-map-expand ui-settings-button"></div>
@@ -481,12 +503,33 @@
                 </div>
                 <div id="ui-leaderboard-wrapper">
                     <div id="ui-leaderboard" class="js-ui-hud-show">
-                        <div id="ui-leaderboard-alive">
+
+                        <!--  This code enables another alive counter box beneath the normal one with all 4 factions
+                        in both faction modes  -->
+
+                        <!-- <div id="ui-leaderboard-alive">
                             <span class="ui-players-alive js-ui-players-alive">0</span>
                         </div>
                         <div id="ui-leaderboard-alive-faction">
                             <span class="ui-players-alive-red js-ui-players-alive-red">0</span>
                             <span class="ui-players-alive-blue js-ui-players-alive-blue">0</span>
+                        </div>
+                        <div id="ui-leaderboard-alive-faction" class="mode-4-faction">
+                            <span class="ui-players-alive-red js-ui-players-alive-red">0</span>
+                            <span class="ui-players-alive-blue js-ui-players-alive-blue">0</span>
+                            <span class="ui-players-alive-green js-ui-players-alive-green">0</span>
+                            <span class="ui-players-alive-orange js-ui-players-alive-orange">0</span>
+                        </div> -->
+                        <div id="ui-leaderboard" class="js-ui-hud-show">
+                            <div id="ui-leaderboard-alive">
+                                <span class="ui-players-alive js-ui-players-alive">0</span>
+                            </div>
+                            <div id="ui-leaderboard-alive-faction">
+                                <span class="ui-players-alive-red js-ui-players-alive-red">0</span>
+                                <span class="ui-players-alive-blue js-ui-players-alive-blue">0</span>
+                                <span class="ui-players-alive-green js-ui-players-alive-green">0</span>
+                                <span class="ui-players-alive-orange js-ui-players-alive-orange">0</span>
+                            </div>
                         </div>
                         <div class="ui-leaderboard-header" data-l10n="game-alive">Alive</div>
                     </div>
@@ -2095,6 +2138,20 @@
                     </div>
                     <div class="modal-footer modal-footer-round">
                         <h3 class="close close-footer">OK</h3>
+                    </div>
+                </div>
+            </div>
+            <div id="modal-login-required" class="modal">
+                <div class="modal-content modal-close">
+                    <div class="modal-header">
+                        <span class="close close-corner"></span>
+                        <h2 data-l10n="index-login-required">Login Required</h2>
+                    </div>
+                    <div class="modal-body">
+                        <p data-l10n="index-login-required-desc">You must log in to play this game mode.</p>
+                    </div>
+                    <div class="modal-footer modal-footer-round">
+                        <h3 id="btn-login-required-close" class="close close-footer">Close</h3>
                     </div>
                 </div>
             </div>

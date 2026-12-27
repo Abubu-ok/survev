@@ -788,6 +788,40 @@ const ParticleDefs: Record<string, ParticleDef> = {
             return util.rgbToInt(util.hsvToRgb(0, 0, util.random(0.68, 0.72)));
         },
     },
+    depositBoxRedBreak: {
+        image: ["part-plate-01.img"],
+        life: new Range(0.5, 1),
+        drag: new Range(6, 8),
+        rotVel: new Range(0, Math.PI * 3),
+        scale: {
+            start: new Range(0.2, 0.35),
+            end: new Range(0.18, 0.25),
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.9, 1),
+        },
+        color: 0xcc0000,
+    },
+    depositBoxBlackBreak: {
+        image: ["part-plate-01.img"],
+        life: new Range(0.5, 1),
+        drag: new Range(6, 8),
+        rotVel: new Range(0, Math.PI * 3),
+        scale: {
+            start: new Range(0.2, 0.35),
+            end: new Range(0.18, 0.25),
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.9, 1),
+        },
+        color: 0x292929,
+    },
     glassChip: {
         image: ["part-spark-02.img"],
         life: 0.5,
@@ -1464,6 +1498,44 @@ const ParticleDefs: Record<string, ParticleDef> = {
             return util.rgbToInt(util.hsvToRgb(0, 0, util.random(0.5, 0.75)));
         },
     },
+    rockGoldChip: {
+        image: ["map-stone-01.img"],
+        life: 0.5,
+        drag: new Range(1, 10),
+        rotVel: 0,
+        scale: {
+            start: new Range(0.04, 0.08),
+            end: new Range(0.01, 0.02),
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.95, 1),
+        },
+        color: function() {
+            return util.rgbToInt(util.hsvToRgb(0.14, util.random(0.72, 0.86), util.random(0.71, 0.85)));
+        },
+    },
+    rockGoldBreak: {
+        image: ["map-stone-01.img"],
+        life: new Range(0.8, 1),
+        drag: new Range(1, 5),
+        rotVel: 0,
+        scale: {
+            start: new Range(0.07, 0.12),
+            end: new Range(0.05, 0.1),
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.9, 1),
+        },
+        color: function() {
+            return util.rgbToInt(util.hsvToRgb(0.14, util.random(0.72, 0.86), util.random(0.71, 0.85)));
+        },
+    },
     rockEyeChip: {
         image: ["map-stone-01.img"],
         life: 0.5,
@@ -1817,6 +1889,40 @@ const ParticleDefs: Record<string, ParticleDef> = {
             return util.rgbToInt(util.hsvToRgb(0.05, 1, util.random(0.25, 0.35)));
         },
     },
+    woodPlankGreen: {
+        image: ["part-plank-01.img"],
+        life: new Range(1, 1.5),
+        drag: new Range(1, 5),
+        rotVel: new Range(Math.PI * 3, Math.PI * 3),
+        scale: {
+            start: new Range(0.1, 0.2),
+            end: new Range(0.08, 0.18),
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.9, 1),
+        },
+        color: 0x374625,
+    },
+    woodPlankBlack: {
+        image: ["part-plank-01.img"],
+        life: new Range(1, 1.5),
+        drag: new Range(1, 5),
+        rotVel: new Range(Math.PI * 3, Math.PI * 3),
+        scale: {
+            start: new Range(0.1, 0.2),
+            end: new Range(0.08, 0.18),
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.9, 1),
+        },
+        color: 0x292929,
+    },
     woodShard: {
         image: ["part-spark-02.img"],
         life: new Range(1, 1.5),
@@ -2008,6 +2114,25 @@ const ParticleDefs: Record<string, ParticleDef> = {
         },
     },
     "45acp": {
+        image: ["part-shell-01.img"],
+        life: new Range(0.5, 0.75),
+        drag: new Range(3, 4),
+        rotVel: new Range(Math.PI * 3, Math.PI * 3),
+        scale: {
+            start: 0.07,
+            end: 0.04,
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.95, 1),
+        },
+        color: function() {
+            return util.rgbToInt(util.hsvToRgb(0, 0, util.random(0.9, 0.95)));
+        },
+    },
+    "22": {
         image: ["part-shell-01.img"],
         life: new Range(0.5, 0.75),
         drag: new Range(3, 4),
@@ -2381,6 +2506,40 @@ const ParticleDefs: Record<string, ParticleDef> = {
     },
     airdropCrate04: {
         image: ["part-airdrop-04.img"],
+        life: new Range(0.85, 1.15),
+        drag: new Range(1.85, 2.15),
+        rotVel: new Range(0, Math.PI * 2),
+        scale: {
+            start: 0.5,
+            end: 0.4,
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.9, 1),
+        },
+        color: 0xffffff,
+    },
+    airdropCrate05: {
+        image: ["part-airdrop-05.img"],
+        life: new Range(0.85, 1.15),
+        drag: new Range(2, 2.25),
+        rotVel: new Range(Math.PI * 1, Math.PI * 2),
+        scale: {
+            start: 0.5,
+            end: 0.4,
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.9, 1),
+        },
+        color: 0xffffff,
+    },
+    airdropCrate06: {
+        image: ["part-airdrop-06.img"],
         life: new Range(0.85, 1.15),
         drag: new Range(1.85, 2.15),
         rotVel: new Range(0, Math.PI * 2),

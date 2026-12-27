@@ -3384,6 +3384,45 @@ a:active {
     }
 }
 
+.btn-mode-faction-multi {
+    animation-name: faction-pulse-multi;
+    animation-duration: 6s;
+    border-bottom: 4px solid #00448a;
+}
+
+@media (max-width: 850px), (max-width: 900px) and (min-resolution: 3dppx) {
+    .btn-mode-faction-multi {
+        border-bottom: 2px solid #00448a;
+    }
+}
+@keyframes faction-pulse-multi {
+    from {
+        background-color: #cc0000;
+        border-bottom-color: #8d0000;
+        -webkit-box-shadow: 0 0 18px #cc0000;
+    }
+    25% {
+        background-color: #007eff;
+        border-bottom-color: #00448a;
+        -webkit-box-shadow: 0 0 9px #007eff;
+    }
+    50% {
+        background-color: #22ff00;
+        border-bottom-color: #008d13;
+        -webkit-box-shadow: 0 0 18px #0acc00;
+    }
+    75% {
+        background-color: #FFA500;
+        border-bottom-color: #d78c00;
+        -webkit-box-shadow: 0 0 18px #FFA500;
+    }
+    to {
+        background-color: #cc0000;
+        border-bottom-color: #8d0000;
+        -webkit-box-shadow: 0 0 18px #cc0000;
+    }
+}
+
 .btn-mode-faction-potato {
     animation-name: faction-potato-pulse;
     background-image: url(/img/gui/star.svg);
@@ -4811,6 +4850,20 @@ input [type="image"]:focus {
 }
 
 #modal-ip-banned .modal-body {
+    background: #000000;
+    color: #ffffff;
+}
+
+#modal-login-required .modal-content {
+    text-decoration: none;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 50%;
+    animation-name: fadeIn;
+    animation-duration: 0.2s;
+}
+
+#modal-login-required .modal-body {
     background: #000000;
     color: #ffffff;
 }
