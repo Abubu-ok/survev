@@ -43,6 +43,7 @@ export const BOT_MATCH_MODES: BotMatchMode[] = [
     { label: "Woods Spring", mapName: "woods_spring", teamMode: TeamMode.Solo },
     { label: "Woods Summer", mapName: "woods_summer", teamMode: TeamMode.Solo },
     { label: "Turkey 25v25v25v25", mapName: "faction_multi_turkey", teamMode: TeamMode.Squad },
+    { label: "Jungle", mapName: "jungle", teamMode: TeamMode.Solo },
 ];
 
 export const TEAM_SIZES: Array<{ teamMode: TeamMode; label: string }> = [

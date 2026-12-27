@@ -955,6 +955,34 @@ export const StructureDefs: Record<string, StructureDef> = {
             collider.createAabbExtents(v2.create(21, -3), v2.create(20, 16)),
         ],
     },
+    pillbox_structure_01cb: {
+        type: "structure",
+        terrain: { grass: true, beach: false },
+        layers: [
+            {
+                type: "pillbox_01cb",
+                pos: v2.create(0, 0),
+                ori: 0,
+            },
+            {
+                type: "pillbox_bunker_01cb",
+                pos: v2.create(39.25, 7.75),
+                ori: 1,
+            },
+        ],
+        stairs: [
+            {
+                collision: collider.createAabbExtents(
+                    v2.create(31.5, -12),
+                    v2.create(3, 2),
+                ),
+                downDir: v2.create(1, 0),
+            },
+        ],
+        mask: [
+            collider.createAabbExtents(v2.create(21, -3), v2.create(20, 16)),
+        ],
+    },
     pillbox_structure_02: {
         type: "structure",
         terrain: { grass: true, beach: false },
@@ -1050,6 +1078,34 @@ export const StructureDefs: Record<string, StructureDef> = {
             },
             {
                 type: "pillbox_bunker_01sv",
+                pos: v2.create(-3.90, -40.5),
+                ori: 0,
+            },
+        ],
+        stairs: [
+            {
+                collision: collider.createAabbExtents(
+                    v2.create(-23.70, -32.75),
+                    v2.create(2, 3),
+                ),
+                downDir: v2.create(0, -1),
+            },
+        ],
+        mask: [
+            collider.createAabbExtents(v2.create(21, -3), v2.create(20, 16)),
+        ],
+    },
+    pillbox_structure_02cb: {
+        type: "structure",
+        terrain: { grass: true, beach: false },
+        layers: [
+            {
+                type: "pillbox_02cb",
+                pos: v2.create(0, 0),
+                ori: 0,
+            },
+            {
+                type: "pillbox_bunker_01cb",
                 pos: v2.create(-3.90, -40.5),
                 ori: 0,
             },

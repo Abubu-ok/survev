@@ -25,6 +25,7 @@ import { Savannah } from "./maps/savannahDefs.ts";
 import { Snow } from "./maps/snowDefs.ts";
 import { testFaction, testMultiFaction, testNormal } from "./maps/testDefs.ts";
 import { Turkey } from "./maps/turkeyDefs.ts";
+import { Jungle } from "./maps/jungleDefs.ts";
 import { Woods } from "./maps/woodsDefs.ts";
 import { WoodsSnow } from "./maps/woodsSnowDefs.ts";
 import { WoodsSpring } from "./maps/woodsSpringDefs.ts";
@@ -47,7 +48,8 @@ export type Atlas =
     | "cobalt"
     | "savannah"
     | "turkey"
-    | "beach";
+    | "beach"
+    | "jungle";
 
 const _MapDefs = {
     main: Main,
@@ -75,6 +77,7 @@ const _MapDefs = {
     turkey: Turkey,
     birthday: Birthday,
     beach: Beach,
+    jungle: Jungle,
 
     /* STRIP_FROM_PROD_CLIENT:START */
     test_normal: testNormal,
@@ -157,6 +160,7 @@ export interface MapDef {
         potatoMode?: boolean;
         woodsMode?: boolean;
         sniperMode?: boolean;
+        jungleMode?: boolean;
         perkMode?: boolean;
         perkModeRoles?: string[];
         turkeyMode?: boolean;

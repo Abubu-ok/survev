@@ -110,6 +110,7 @@ export enum MapId {
     FactionPotato = 10,
     MultiFaction = 11,
     Remnant = 12,
+    Jungle = 13,
 }
 
 export enum Plane {

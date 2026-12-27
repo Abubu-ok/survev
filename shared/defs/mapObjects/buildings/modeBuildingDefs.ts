@@ -6486,13 +6486,12 @@ function createPillbox_01Bunker(
     params: {
         decoration_01?: BuildingChildObjType;
         bunkerCrate?: BuildingChildObjType;
+        skinCrate?: BuildingChildObjType;
         milCrate?: BuildingChildObjType;
         lootTier1?: BuildingChildObjType;
         lootTier2?: BuildingChildObjType;
         specialLocker?: BuildingChildObjType;
         melee?: BuildingChildObjType;
-        // hiddenRoom1?: BuildingChildObjType;
-        // hiddenRoom2?: BuildingChildObjType;
         vault?: BuildingChildObjType;
     },
 ): BuildingDef {
@@ -6675,12 +6674,11 @@ function createPillbox_01Bunker(
                 ori: 3,
             },
             {
-                type: "crate_25",
+                type: params.skinCrate || "crate_25",
                 pos: v2.create(0.5, 11.75),
                 scale: 1,
                 ori: 0,
                 inheritOri: false,
-                ignoreMapSpawnReplacement: true
             },
             {
                 type: params.bunkerCrate || "crate_08",
@@ -6884,21 +6882,19 @@ function createPillbox_01BunkerVault(
                 pos: v2.create(0, 1.5),
                 scale: 1,
                 ori: 0,
-                inheritOri: true,
             },
             {
                 type: params.hiddenRoom2 || "",
                 pos: v2.create(0, -1.25),
                 scale: 1,
                 ori: 0,
-                inheritOri: true,
             },
             {
                 type: params.hiddenRoomCenter || "",
                 pos: v2.create(0, 0),
                 scale: 1,
                 ori: 0,
-                inheritOri: true,
+                inheritOri: false,
             },
         ],
     };
@@ -19511,6 +19507,41 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
         tree_large: "tree_01cb",
     }),
 
+    pillbox_01cb: createPillbox_01({},{
+        skin: "loot_tier_armor"
+    }),
+    pillbox_bunker_01cb: createPillbox_01Bunker({},{
+        melee: "loot_tier_barn_melee",
+        vault: randomObstacleType({ 
+            pillbox_bunker_vault_01: 3,
+            pillbox_bunker_vault_02: 3,
+            pillbox_bunker_vault_03: 2,
+            pillbox_bunker_vault_04: 1.5,
+            pillbox_bunker_vault_05: 2,
+            pillbox_bunker_vault_08: 0.25,
+        }),
+    }),
+    pillbox_bunker_vault_08: createPillbox_01BunkerVault({}, {
+        hiddenRoomCenter: "class_shell_03",
+    }),
+    pillbox_complex_01cb: createPillboxComplex_01 ({}, {
+        groundTintLt: 0x485462,
+        groundTintDk: 0x404B58,
+        pillbox: "pillbox_structure_01cb",
+        cache: "cache_01cb",
+        tree: "tree_01cb",
+    }),
+    pillbox_02cb: createPillbox_02({},{
+        skin: "loot_tier_armor"
+    }),
+    pillbox_complex_02cb: createPillboxComplex_02 ({}, {
+        groundTintLt: 0x485462,
+        groundTintDk: 0x404B58,
+        pillbox: "pillbox_structure_02cb",
+        cache: "cache_01cb",
+        tree: "tree_01cb",
+    }),
+
     // Desert
     archway_01: {
         type: "building",
@@ -21610,10 +21641,10 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
     pillbox_bunker_01: createPillbox_01Bunker({},{
         melee: randomObstacleType({ loot_tier_woodaxe: 1, loot_tier_barn_melee: 1, }),
         vault: randomObstacleType({ 
-            pillbox_bunker_vault_01: 4,
+            pillbox_bunker_vault_01: 3,
             pillbox_bunker_vault_02: 3,
             pillbox_bunker_vault_03: 2,
-            pillbox_bunker_vault_04: 1,
+            pillbox_bunker_vault_04: 1.5,
             pillbox_bunker_vault_05: 2,
         }),
     }),
@@ -21904,10 +21935,10 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
         decoration_01: "candle_lit_01",
         melee: randomObstacleType({ loot_tier_woodaxe: 1, loot_tier_iceaxe: 1, }),
         vault: randomObstacleType({ 
-            pillbox_bunker_vault_01: 4,
+            pillbox_bunker_vault_01: 3,
             pillbox_bunker_vault_02: 3,
             pillbox_bunker_vault_03: 2,
-            pillbox_bunker_vault_04x: 1,
+            pillbox_bunker_vault_04x: 1.5,
             pillbox_bunker_vault_05: 2,
         }),
     }),
@@ -22038,10 +22069,10 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
     pillbox_bunker_01po: createPillbox_01Bunker({},{
         melee: randomObstacleType({ loot_tier_woodaxe: 1, loot_tier_barn_melee: 1, }),
         vault: randomObstacleType({ 
-            pillbox_bunker_vault_01po: 4,
+            pillbox_bunker_vault_01po: 3,
             pillbox_bunker_vault_02po: 3,
             pillbox_bunker_vault_03: 2,
-            pillbox_bunker_vault_04: 1,
+            pillbox_bunker_vault_04: 1.5,
             pillbox_bunker_vault_05po: 2,
         }),
     }),
@@ -23517,8 +23548,8 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
         lootTier2: "loot_tier_guns",
         melee: "loot_tier_stonehammer",
         vault: randomObstacleType({ 
-            pillbox_bunker_vault_01sv: 5,
-            pillbox_bunker_vault_02: 6,
+            pillbox_bunker_vault_01sv: 3,
+            pillbox_bunker_vault_02: 3,
             pillbox_bunker_vault_03: 3,
             pillbox_bunker_vault_05: 3,
             pillbox_bunker_vault_06: 1,
