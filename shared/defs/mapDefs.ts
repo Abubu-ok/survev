@@ -32,6 +32,8 @@ import { Woods } from "./maps/woodsDefs.ts";
 import { WoodsSnow } from "./maps/woodsSnowDefs.ts";
 import { WoodsSpring } from "./maps/woodsSpringDefs.ts";
 import { WoodsSummer } from "./maps/woodsSummerDefs.ts";
+import { FactionWoods } from "./maps/factionWoodsDefs.ts";
+import { FactionWoodsSpring } from "./maps/factionWoodsSpringDefs.ts";
 
 export type Atlas =
     | "loadout"
@@ -61,6 +63,8 @@ const _MapDefs = {
     remnant: Remnant,
     faction_multi_savannah: FactionMultiSavannah,
     faction: Faction,
+    faction_woods: FactionWoods,
+    faction_woods_spring: FactionWoodsSpring,
     faction_night: FactionNight,
     faction_potato: FactionPotato,
     faction_multi: FactionMulti,
