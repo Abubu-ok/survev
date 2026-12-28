@@ -22813,6 +22813,62 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
         tree: "tree_07",
     }),
 
+    // Multi faction potato
+
+    lake_complex_01sv: createLakeComplex_01({}, {
+        groundTintLt: 0xA6A32C,
+        groundTintGp: 0x959329,
+        groundTintPath: 0x959329,
+        pillboxComplex: randomObstacleType({ pillbox_complex_01sv: 1, pillbox_complex_02sv: 1, }),
+        candle: "",
+        tree: randomObstacleType({ tree_01sv: 1, tree_12: 1, "": 3, }),
+        fortressBunker: "bunker_structure_11",
+        loot_tier_center: "loot_tier_surviv",
+        loot_tier_center2: "loot_tier_guns",
+        loot_tier_docks: "loot_tier_guns",
+        southStatue: "statue_structure_red",
+        eastStatue: "statue_structure_blue",
+        westStatue: "statue_structure_green",
+        northStatue: "statue_structure_orange",
+        northWestObject: "crate_19f",
+        northEastObject: "crate_23f",
+        southWestObject: "crate_02f",
+        southEastObject: "crate_22",
+    }),
+    logging_complex_01fsv: createLoggingComplex({ teamId: 3 }, {
+        groundTintLt: 0xA6A32C,
+        groundTintDk: 0x959329,
+    }),
+    teahouse_complex_01fsv: createTeaHouseComplex({ teamId: 4 }, {
+        grass_color: 0xA6A32C,
+        tree_small: randomObstacleType({ tree_01sv: 1, "": 3, }),
+        tree_large: randomObstacleType({ tree_12: 1, "": 3, }),
+    }),
+    faction_base_red_sv: createFactionBase({ teamId: 1 },{
+        groundTintGp: 0x959329,
+        factionCrate: "crate_02f",
+        lootTier: "loot_tier_1",
+        tree: randomObstacleType({ tree_01sv: 1, tree_12: 1, "": 3, }),
+    }),
+    faction_base_blue_sv: createFactionBase({ teamId: 2 },{
+        groundTintGp: 0x959329,
+        factionCrate: "crate_22",
+        lootTier: "loot_tier_1",
+        tree: randomObstacleType({ tree_01sv: 1, tree_12: 1, "": 3, }),
+    }),
+    faction_base_green_sv: createFactionBase({ teamId: 3 },{
+        groundTintGp: 0x959329,
+        factionCrate: "crate_19f",
+        lootTier: "loot_tier_1",
+        tree: randomObstacleType({ tree_01sv: 1, tree_12: 1, "": 3, }),
+    }),
+    faction_base_orange_sv: createFactionBase({ teamId: 4 },{
+        groundTintGp: 0x959329,
+        factionCrate: "crate_23f",
+        lootTier: "loot_tier_1",
+        tree: randomObstacleType({ tree_01sv: 1, tree_12: 1, "": 3, }),
+    }),
+
     // Halloween
 
     barn_01h: createBarn({}, {

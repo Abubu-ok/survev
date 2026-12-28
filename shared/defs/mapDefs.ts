@@ -15,6 +15,7 @@ import { FactionMulti } from "./maps/factionMultiDefs.ts";
 import { FactionMultiSpring } from "./maps/factionMultiSpringDefs.ts";
 import { FactionMultiSnow } from "./maps/factionMultiSnowDefs.ts";
 import { FactionMultiPotato } from "./maps/factionMultiPotatoDefs.ts"
+import { FactionMultiSavannah } from "./maps/factionMultiSavannahDefs.ts"
 import { FactionMultiTurkey } from "./maps/factionMultiTurkeyDefs.ts"
 import { Halloween } from "./maps/halloweenDefs.ts";
 import { MainSpring } from "./maps/mainSpringDefs.ts";
@@ -57,6 +58,7 @@ const _MapDefs = {
     main_summer: MainSummer,
     desert: Desert,
     remnant: Remnant,
+    faction_multi_savannah: FactionMultiSavannah,
     faction: Faction,
     faction_potato: FactionPotato,
     faction_multi: FactionMulti,
