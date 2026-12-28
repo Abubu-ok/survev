@@ -478,7 +478,8 @@ export class WeaponManager {
         maxReload: number;
         maxReloadAlt: number | undefined;
     } {
-        if (this.player.hasPerk("firepower")) {
+        // (Hyperpowered: Supernova's Lone Survivr perk, every gun perk in one)
+        if (this.player.hasPerk("firepower") || this.player.hasPerk("hyperpowered")) {
             return {
                 maxClip: weaponDef.extendedClip,
                 maxReload: weaponDef.extendedReload,
@@ -503,7 +504,7 @@ export class WeaponManager {
     isInfinite(weaponDef: GunDef): boolean {
         return (
             !weaponDef.ignoreEndlessAmmo
-            && (weaponDef.ammoInfinite || this.player.hasPerk("endless_ammo"))
+            && (weaponDef.ammoInfinite || this.player.hasPerk("endless_ammo") || this.player.hasPerk("hyperpowered"))
         );
     }
 
@@ -573,6 +574,7 @@ export class WeaponManager {
             const { reloadTimeMult, lowHealth, lowHealthReloadTimeMult } = PerkProperties.underpressure;
             duration *= this.player.health <= lowHealth ? lowHealthReloadTimeMult : reloadTimeMult;
         }
+        if (this.player.hasPerk("hyperpowered")) duration *= PerkProperties.hyperpowered.reloadTimeMult;
 
         this.player.doAction(this.activeWeapon, action, duration);
     }
@@ -736,7 +738,7 @@ export class WeaponManager {
         // avoid other checks if player has no perks
         if (!this.player.perks.length) return totalDamageMult;
 
-        const perks = ["bonus_assault", "treat_super"];
+        const perks = ["bonus_assault", "treat_super", "hyperpowered"];
         if (perks.some((p) => this.player.hasPerk(p))) {
             totalDamageMult *= 1.08;
         }
@@ -857,6 +859,7 @@ export class WeaponManager {
         const hasExplosive = this.player.hasPerk("explosive");
         const hasSplinter = this.player.hasPerk("splinter");
         const hasApRounds = this.player.hasPerk("ap_rounds");
+        const hasHyperpowered = this.player.hasPerk("hyperpowered");
         const hasHighVelocity = this.player.hasPerk("high_velocity");
         const hasCombatStims = this.player.combatStimsActive;
         const shouldApplyChambered = this.player.hasPerk("chambered")
@@ -914,6 +917,9 @@ export class WeaponManager {
 
         if (this.player.hasPerk("bonus_assault")) {
             speedMult *= PerkProperties.bonus_assault.speedMult;
+        }
+        if (hasHyperpowered) {
+            speedMult *= PerkProperties.hyperpowered.bulletSpeedMult;
         }
 
         const bulletCount = itemDef.bulletCount;
@@ -992,6 +998,7 @@ export class WeaponManager {
                 reflectCount: 0,
                 splinter: hasSplinter,
                 apRounds: hasApRounds,
+                hyperpowered: hasHyperpowered,
                 highVelocity: hasHighVelocity,
                 combatStims: hasCombatStims,
                 lastShot: weapon.ammo <= 0 && !this.beltFeeds(itemDef),
@@ -1288,7 +1295,7 @@ export class WeaponManager {
             }
         }
 
-        const isAmped = this.player.hasPerk("amped_explosives");
+        const isAmped = this.player.hasPerk("amped_explosives") || this.player.hasPerk("hyperpowered");
 
         const throwRangeMult = isAmped
             ? PerkProperties.amped_explosives.throwableRangeMult

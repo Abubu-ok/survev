@@ -1069,6 +1069,14 @@ export class Player extends BaseGameObject {
                 this.boost = 100;
                 this.giveHaste(GameConfig.HasteType.Windwalk, 5);
                 break;
+            case "last_man_hyperpowered":
+                this.health = 100;
+                this.boost = 100;
+                this.giveHaste(GameConfig.HasteType.Windwalk, 10);
+                break;
+            case "lieutenant":
+                this.boost = 100;
+                break;
         }
 
         // A list of the new perks to add must be built first
@@ -1389,6 +1397,7 @@ export class Player extends BaseGameObject {
                 this.fabricateThrowablesLeft = [];
                 break;
             case "firepower":
+            case "hyperpowered":
                 this.weaponManager.clampGunsAmmo();
                 break;
             case "aoe_heal": {
@@ -2707,6 +2716,15 @@ export class Player extends BaseGameObject {
                 );
             }
 
+            // Supernova's Titaniumskin
+            if (this.hasPerk("leadskin")) {
+                reduceDamage(
+                    params.isExplosion
+                        ? PerkProperties.leadskin.explosionDamageReduction
+                        : PerkProperties.leadskin.damageReduction,
+                );
+            }
+
             const chest = GameObjectDefs.typeToDefSafe(this.chest) as ChestDef | undefined;
             if (chest && !isHeadShot) {
                 reduceDamage(chest.damageReduction);
@@ -2851,6 +2869,15 @@ export class Player extends BaseGameObject {
             this.downedBy = params.source;
             downedMsg.killerId = params.source.__id;
             downedMsg.killCreditId = params.source.__id;
+
+            // Supernova's Bloodlust: a smaller reward for a knock
+            const downedBy = params.source;
+            if (downedBy !== this && downedBy.teamId !== this.teamId && downedBy.hasPerk("bloodlust")) {
+                const props = PerkProperties.bloodlust;
+                downedBy.health += props.hpRewardOnDown;
+                downedBy.boost += props.boostRewardOnDown;
+                downedBy.giveHaste(GameConfig.HasteType.Takedown, props.hasteDuarationOnDown);
+            }
         }
 
         this.game.clientBarn.broadcastMsg(net.MsgType.Kill, downedMsg);
@@ -2951,6 +2978,11 @@ export class Player extends BaseGameObject {
                     killCreditSource.health += PerkProperties.takedown.hpReward;
                     killCreditSource.boost += PerkProperties.takedown.boostReward;
                     killCreditSource.giveHaste(GameConfig.HasteType.Takedown, PerkProperties.takedown.hasteDuration);
+                } else if (killCreditSource.hasPerk("bloodlust")) {
+                    const props = PerkProperties.bloodlust;
+                    killCreditSource.health += props.hpReward;
+                    killCreditSource.boost += props.boostReward;
+                    killCreditSource.giveHaste(GameConfig.HasteType.Takedown, props.hasteDuration);
                 }
 
                 // Pirate's Bounty (Cutlass-specific)
@@ -3044,6 +3076,7 @@ export class Player extends BaseGameObject {
             this.hasPerk("martyrdom")
             || this.role == "grenadier"
             || this.role == "demo"
+            || this.role == "last_man_hyperpowered"
         ) {
             this.game.projectileBarn.addSplitProjectiles(
                 this.__id,
@@ -4435,7 +4468,7 @@ export class Player extends BaseGameObject {
     /** just used in potato mode, swaps oldWeapon with a random weapon of the same type (mosin -> m9) */
     randomWeaponSwap(params: DamageParams): void {
         if (this.dead) return;
-        if (this.role === "last_man" || this.role === "lone_nukr") return;
+        if (this.role === "last_man" || this.role === "last_man_hyperpowered" || this.role === "lone_nukr") return;
         const oldWeapon = params.weaponSourceType || params.gameSourceType;
         if (!oldWeapon) return;
 

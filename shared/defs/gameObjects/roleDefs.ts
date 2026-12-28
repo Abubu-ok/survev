@@ -96,6 +96,7 @@ export function createDefaultItems(e: DeepPartial<DefaultItems>): DefaultItems {
             "308sub": 0,
             flare: 0,
             "45acp": 0,
+            "227fury": 0,
             "22": 0,
             frag: 0,
             smoke: 0,
@@ -813,5 +814,171 @@ export const RoleDefs: Record<string, RoleDef> = {
             baseSprite: "player-visor-classless.img",
             spriteScale: 0.3,
         },
+    },
+    sergeant: {
+        type: "role",
+        announce: true,
+        killFeed: { assign: true },
+        sound: { assign: "lt_assigned_01" },
+        perks: ["scavenger", "defender"],
+        defaultItems: createDefaultItems({
+            weapons: [
+                { type: "", ammo: 0 },
+                (teamcolor: FactionTeam) =>
+                    getTeamWeapon(
+                        {
+                            [FactionTeam.Red]: { type: "vss", ammo: 20, fillInv: true },
+                            [FactionTeam.Blue]: { type: "scar", ammo: 20, fillInv: true },
+                            [FactionTeam.Green]: { type: "vss", ammo: 20, fillInv: true },
+                            [FactionTeam.Orange]: { type: "vss", ammo: 20, fillInv: true },
+                        },
+                        teamcolor,
+                    ),
+                { type: "woodaxe", ammo: 0 },
+                { type: "", ammo: 0 },
+            ],
+            backpack: "backpack03",
+            helmet: "helmet03_sergeant",
+            chest: "chest03",
+            inventory: {
+                "4xscope": 1,
+                bandage: 10,
+                healthkit: 1,
+                soda: 2,
+            },
+        }),
+    },
+    last_man_hyperpowered: {
+        type: "role",
+        announce: true,
+        killFeed: { assign: true },
+        sound: { assign: "last_man_assigned_01" },
+        mapIcon: {
+            alive: "player-last-man.img",
+        },
+        perks: [
+            "hyperpowered",
+            "bloodlust",
+            "leadskin",
+            "lifeline",
+            "splinter",
+            () => //healing/speed perks
+                util.weightedRandom([
+                    { type: "windwalk", weight: 2 },
+                    { type: "field_medic", weight: 1 },
+                    { type: "combat_stims", weight: 1 },
+                ]).type,
+            () => //bullet perks
+                util.weightedRandom([
+                    { type: "ricochet", weight: 1 },
+                    { type: "explosive", weight: 1 },
+                    //{ type: "endless_ammo", weight: 1}
+                ]).type,
+        ],
+        defaultItems: createDefaultItems({
+            weapons: [
+                (teamcolor: FactionTeam) =>
+                    getTeamWeapon(
+                        {
+                            [FactionTeam.Red]: util.weightedRandom([
+                                { type: "scarssr", ammo: 10, fillInv: true, weight: 1 },
+                                { type: "saiga", ammo: 5, fillInv: true, weight: 4 },
+                                { type: "qbb97", ammo: 75, fillInv: true, weight: 5 },
+                            ]),
+                            [FactionTeam.Blue]: util.weightedRandom([
+                                { type: "scarssr", ammo: 10, fillInv: true, weight: 1 },
+                                { type: "saiga", ammo: 5, fillInv: true, weight: 4 },
+                                { type: "qbb97", ammo: 75, fillInv: true, weight: 5 },
+                            ]),
+                            [FactionTeam.Green]: util.weightedRandom([
+                                { type: "scarssr", ammo: 10, fillInv: true, weight: 1 },
+                                { type: "saiga", ammo: 5, fillInv: true, weight: 4 },
+                                { type: "qbb97", ammo: 75, fillInv: true, weight: 5 },
+                            ]),
+                            [FactionTeam.Orange]: util.weightedRandom([
+                                { type: "scarssr", ammo: 10, fillInv: true, weight: 1 },
+                                { type: "saiga", ammo: 5, fillInv: true, weight: 4 },
+                                { type: "qbb97", ammo: 75, fillInv: true, weight: 5 },
+                            ]),
+                        },
+                        teamcolor,
+                    ),
+                (teamcolor: FactionTeam) =>
+                    getTeamWeapon(
+                        {
+                            [FactionTeam.Red]: util.weightedRandom([
+                                { type: "m250", ammo: 100, fillInv: true, weight: 1 },
+                                { type: "pkp_sp", ammo: 200, fillInv: true, weight: 1 },
+                            ]),
+                            [FactionTeam.Blue]: util.weightedRandom([
+                                { type: "m250", ammo: 100, fillInv: true, weight: 1 },
+                                { type: "pkp_sp", ammo: 200, fillInv: true, weight: 1 },
+                            ]),
+                            [FactionTeam.Green]: util.weightedRandom([
+                                { type: "m250", ammo: 100, fillInv: true, weight: 1 },
+                                { type: "pkp_sp", ammo: 200, fillInv: true, weight: 1 },
+                            ]),
+                            [FactionTeam.Orange]: util.weightedRandom([
+                                { type: "m250", ammo: 100, fillInv: true, weight: 1 },
+                                { type: "pkp_sp", ammo: 200, fillInv: true, weight: 1 },
+                            ]),
+                        },
+                        teamcolor,
+                    ),
+                (teamcolor: FactionTeam) =>
+                    getTeamWeapon(
+                        {
+                            [FactionTeam.Red]: util.weightedRandom([
+                                { type: "katana_vengance_red", ammo: 0, weight: 1 },
+                                { type: "bonesaw_hyperpowered_red", ammo: 0, weight: 1 },
+                            ]),
+                            [FactionTeam.Blue]: util.weightedRandom([
+                                { type: "katana_vengance_blue", ammo: 0, weight: 1 },
+                                { type: "bonesaw_hyperpowered_blue", ammo: 0, weight: 1 },
+                            ]),
+                            [FactionTeam.Green]: util.weightedRandom([
+                                { type: "katana_vengance_blue", ammo: 0, weight: 1 },
+                                { type: "bonesaw_hyperpowered_blue", ammo: 0, weight: 1 },
+                            ]),
+                            [FactionTeam.Orange]: util.weightedRandom([
+                                { type: "katana_vengance_blue", ammo: 0, weight: 1 },
+                                { type: "bonesaw_hyperpowered_blue", ammo: 0, weight: 1 },
+                            ]),
+                        },
+                        teamcolor,
+                    ),
+                { type: "mirv", ammo: 8 },
+            ],
+            backpack: "backpack04",
+            helmet: (teamcolor: FactionTeam) =>
+                getTeamHelmet(
+                    {
+                        [FactionTeam.Red]: "helmet05_last_man_hyperpowered_red",
+                        [FactionTeam.Blue]: "helmet05_last_man_hyperpowered_blue",
+                        [FactionTeam.Green]: "helmet05_last_man_hyperpowered_red",
+                        [FactionTeam.Orange]: "helmet05_last_man_hyperpowered_red",
+                    },
+                    teamcolor,
+                ),
+            chest: "chest05",
+            outfit: (teamcolor: FactionTeam) =>
+                ({
+                    [FactionTeam.Red]: "outfitRedHyperpowered",
+                    [FactionTeam.Blue]: "outfitBlueHyperpowered",
+                    [FactionTeam.Green]: "outfitRedHyperpowered",
+                    [FactionTeam.Orange]: "outfitRedHyperpowered",
+                })[teamcolor],
+            noDropOutfit: false,
+            inventory: {
+                mirv: 10,
+                strobe: 3,
+                frag: 15,
+                "8xscope": 1,
+                bandage: 10,
+                healthkit: 1,
+                soda: 2,
+                painkiller: 1,
+            },
+        }),
     },
 };

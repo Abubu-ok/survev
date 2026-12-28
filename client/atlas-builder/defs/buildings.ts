@@ -441,4 +441,8 @@ export const BuildingSprites = {
         "map/map-building-barracks-ceiling-01.svg",
         "map/map-building-barracks-floor-01.svg",
     ],
+
+    bunker_statue: [
+        "map/map-bunker-statue-chamber-floor-01a.svg",
+    ],
 };

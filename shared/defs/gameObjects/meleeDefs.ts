@@ -1086,7 +1086,7 @@ const BaseDefs: Record<string, MeleeDef> = {
         type: "melee",
         quality: 1,
         cleave: false,
-        autoAttack: false,
+        autoAttack: true, // Supernova: the spade swings full-auto
         switchDelay: 0.25,
         damage: 40,
         obstacleDamage: 1.3,
@@ -1656,6 +1656,42 @@ const SkinDefs: Record<string, MeleeDef> = {
         damage: 30,
         lootImg: { sprite: "loot-melee-falchion-cobalt.img" },
         worldImg: { sprite: "loot-melee-falchion-cobalt.img" },
+    }),
+    bonesaw_hyperpowered_red: defineMeleeSkin("saw", {
+        name: "Hyperpowered Bonesaw Red",
+        noPotatoSwap: false,
+        lootImg: {
+            sprite: "loot-melee-bonesaw-hyperpowered-red.img",
+        },
+        worldImg: {
+            sprite: "loot-melee-bonesaw-hyperpowered-red.img",
+        },
+    }),
+    bonesaw_hyperpowered_blue: defineMeleeSkin("saw", {
+        name: "Hyperpowered Bonesaw Blue",
+        noPotatoSwap: false,
+        lootImg: {
+            sprite: "loot-melee-bonesaw-hyperpowered-blue.img",
+        },
+        worldImg: {
+            sprite: "loot-melee-bonesaw-hyperpowered-blue.img",
+        },
+    }),
+    katana_vengance_red: defineMeleeSkin("katana", {
+        name: "Red Vengance Katana",
+        quality: 1,
+        lootImg: { sprite: "loot-melee-katana-vengance-red.img" },
+        worldImg: {
+            sprite: "loot-melee-katana-vengance-red.img",
+        },
+    }),
+    katana_vengance_blue: defineMeleeSkin("katana", {
+        name: "Blue Vengance Katana",
+        quality: 1,
+        lootImg: { sprite: "loot-melee-katana-vengance-blue.img" },
+        worldImg: {
+            sprite: "loot-melee-katana-vengance-blue.img",
+        },
     }),
 };
 

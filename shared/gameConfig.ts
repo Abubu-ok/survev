@@ -164,7 +164,7 @@ export const GameConfig = {
     // the protocol we originated from was 78
     // remember to bump this every time a serialization function is changed
     // or a definition item added, removed or moved
-    protocolVersion: 1043,
+    protocolVersion: 1044,
     Action,
     Anim,
     DamageType,
@@ -264,6 +264,7 @@ export const GameConfig = {
                 flare: 0,
                 "45acp": 0,
                 "22": 0,
+                "227fury": 0,
                 frag: 0,
                 smoke: 0,
                 strobe: 0,
@@ -424,6 +425,12 @@ export const GameConfig = {
             chambered: 0xff2c7c,
             apSaturated: 0x8a0035,
         } as TracerColors,
+        "227fury": {
+            regular: 0xff8d8d,
+            saturated: 0xb30000,
+            chambered: 0xb30000,
+            apSaturated: 0x902525,
+        } as TracerColors,
         shrapnel: {
             regular: 0x333333,
             saturated: 0x333333,
@@ -460,6 +467,7 @@ export const GameConfig = {
         flare: [2, 4, 6, 8, 10],
         "45acp": [90, 180, 240, 300, 360],
         "22": [150, 300, 450, 600, 750],
+        "227fury": [100, 200, 300, 400, 500],
         frag: [3, 6, 9, 12, 15],
         smoke: [3, 6, 9, 12, 15],
         strobe: [2, 3, 4, 5, 6],

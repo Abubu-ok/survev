@@ -636,6 +636,7 @@ export class EmoteBarn {
                         && (playerStatus.role == "leader"
                             || playerStatus.role == "captain"
                             || playerStatus.role == "last_man"
+                            || playerStatus.role == "last_man_hyperpowered"
                             || playerStatus.role == "lone_nukr")
                     ) {
                         pingSound = pingData.soundLeader!;
@@ -976,6 +977,7 @@ export class EmoteBarn {
                                     "308sub": "emote_ammo308sub",
                                     flare: "emote_ammoflare",
                                     "45acp": "emote_ammo45acp",
+                                    "227fury": "emote_ammo227fury",
                                     "22": "emote_ammo22",
                                 } as Record<string, string>;
 

@@ -201,6 +201,7 @@ export interface MapDef {
             slowAfterClosures?: number; // number of closures before slowMult kicks in
             slowMult?: number; // multiplies the wait and move time of every later stage
         };
+        hasHyperpoweredLastMan?: boolean;
     };
     gameConfig: {
         planes: {

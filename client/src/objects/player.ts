@@ -1702,12 +1702,15 @@ export class Player implements AbstractObject {
             this.chestSprite.visible = true;
         }
 
-        // Steelskin
-        if (this.m_hasPerk("steelskin") && !outfitDef.ghillie) {
-            this.steelskinSprite.texture = PIXI.Texture.from("loot-melee-pan-black.img");
+        // Steelskin, or Supernova's Titaniumskin (leadskin) with its own grey pan
+        const leadskin = this.m_hasPerk("leadskin");
+        if ((this.m_hasPerk("steelskin") || leadskin) && !outfitDef.ghillie) {
+            this.steelskinSprite.texture = PIXI.Texture.from(
+                leadskin ? "loot-melee-leadskin-pan-black.img" : "loot-melee-pan-black.img",
+            );
             this.steelskinSprite.scale.set(0.4, 0.4);
             this.steelskinSprite.anchor.set(0.575, 0.5);
-            this.steelskinSprite.tint = 0xffffff;
+            this.steelskinSprite.tint = leadskin ? 0x888888 : 0xffffff;
             this.steelskinSprite.visible = true;
         } else {
             this.steelskinSprite.visible = false;

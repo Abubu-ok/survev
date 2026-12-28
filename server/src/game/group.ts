@@ -161,8 +161,14 @@ export class Team extends BasePlayerGroup {
             const pool = grenadiers.length ? grenadiers : willing;
             if (pool.length) nukr = util.randomItem(pool);
         }
+        // on maps with Supernova's Hyperpowered Lone Survivr (Potato 50v50), one of the Lone Survivrs gets that instead
+        const hyper = this.game.map.mapDef.gameMode.hasHyperpoweredLastMan
+            ? util.randomItem(playersToPromote.filter((p) => p !== nukr))
+            : undefined;
         for (const player of playersToPromote) {
-            player.promoteToRole(player === nukr ? "lone_nukr" : "last_man");
+            player.promoteToRole(
+                player === nukr ? "lone_nukr" : player === hyper ? "last_man_hyperpowered" : "last_man",
+            );
         }
         this.isLastManApplied = true;
     }

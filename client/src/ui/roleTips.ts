@@ -16,7 +16,10 @@ export const ROLE_TIPS: Record<string, string> = {
         "Swing your flag to make nearby allies attack faster. Keep it out to run faster. If you die, it's planted and keeps boosting allies around it.",
     paramedic:
         "Press {carry} next to a downed teammate to pick them up (up to two). Carry them out of the fight, then revive: they get up with 50 health.",
+    sergeant: "You hold out better at low health: under 30 health you take a quarter of the damage. Anchor the line.",
     last_man: "Last two standing on your side: full health, adrenaline and extra perks. Make it count.",
     lone_nukr:
         "You're the bombs of your side's last two: your pack refills with explosives every 10 seconds, so never stop throwing. Hunt the enemy's Lone Survivr first, and stay out of open gunfights.",
+    last_man_hyperpowered:
+        "Last two standing, hyperpowered: endless ammo, harder-hitting rounds and kills that heal you. Go hunting.",
 };

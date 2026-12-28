@@ -909,7 +909,8 @@ export class UiManager2 {
         let remainingWeaponAmmo = 0;
         if (weaponDef.type === "gun") {
             const infiniteAmmo = weaponDef.ammoInfinite
-                || (activePlayer.m_hasPerk("endless_ammo") && !weaponDef.ignoreEndlessAmmo);
+                || ((activePlayer.m_hasPerk("endless_ammo") || activePlayer.m_hasPerk("hyperpowered"))
+                    && !weaponDef.ignoreEndlessAmmo);
             remainingWeaponAmmo = infiniteAmmo
                 ? Number.MAX_VALUE
                 : activePlayer.m_localData.m_inventory[weaponDef.ammo];
@@ -1317,7 +1318,13 @@ export class UiManager2 {
                 gearDom.divTooltip.style.display = gearDef?.hasDesc ? "block" : "none";
                 gearDom.divTitle.innerHTML = this.localization.translate(`game-${gearState.item}`);
                 gearDom.divDesc.innerHTML = this.localization.translate(`game-${gearState.item}-desc`);
-                gearDom.level.style.color = gearLevel === 4 ? "#b30000" : gearLevel === 3 ? "#ff9900" : "#ffffff";
+                gearDom.level.style.color = gearLevel === 5
+                    ? "#323232"
+                    : gearLevel === 4
+                    ? "#b30000"
+                    : gearLevel === 3
+                    ? "#ff9900"
+                    : "#ffffff";
                 gearDom.image.src = helpers.getSvgFromGameType(gearState.item);
             }
             if (gearPatch.selectable) {
@@ -1827,6 +1834,7 @@ export function loadStaticDomImages() {
         "ui-loot-308sub": "img/loot/loot-ammo-box.svg",
         "ui-loot-flare": "img/loot/loot-ammo-box.svg",
         "ui-loot-45acp": "img/loot/loot-ammo-box.svg",
+        "ui-loot-227fury": "img/loot/loot-ammo-box.svg",
         "ui-loot-22": "img/loot/loot-ammo-box.svg",
     };
 

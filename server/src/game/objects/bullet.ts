@@ -42,6 +42,7 @@ export interface BulletParams {
     lastShot?: boolean;
     splinter?: boolean;
     apRounds?: boolean;
+    hyperpowered?: boolean;
     highVelocity?: boolean;
     combatStims?: boolean;
     shotAlt?: boolean;
@@ -161,6 +162,7 @@ export class Bullet {
     shotAlt!: boolean;
     splinter!: boolean;
     apRounds!: boolean;
+    hyperpowered!: boolean;
     highVelocity!: boolean;
     combatStims!: boolean;
     trailSaturated!: boolean;
@@ -262,6 +264,7 @@ export class Bullet {
         this.shotAlt = params.shotAlt ?? false;
         this.splinter = params.splinter ?? false;
         this.apRounds = params.apRounds ?? false;
+        this.hyperpowered = params.hyperpowered ?? false;
         this.highVelocity = params.highVelocity ?? false;
         this.combatStims = params.combatStims ?? false;
         this.trailSaturated = params.trailSaturated ?? false;
@@ -288,6 +291,7 @@ export class Bullet {
         this.hasSpecialFx = this.shotAlt
             || this.splinter
             || this.apRounds
+            || this.hyperpowered
             || this.highVelocity
             || this.combatStims
             || this.trailSaturated
@@ -554,7 +558,8 @@ export class Bullet {
                         collidable: true,
                         dist: v2.lengthSqr(v2.sub(collision.point, this.startPos)),
                     });
-                    if (obj.hasPerk("steelskin")) {
+                    // Supernova's Titaniumskin carries the same pan as Cast Ironskin
+                    if (obj.hasPerk("steelskin") || obj.hasPerk("leadskin")) {
                         const point = v2.add(
                             collision.point,
                             v2.mul(collision.normal, 0.1),
@@ -604,6 +609,15 @@ export class Bullet {
             finalDamage *= falloff;
         }
 
+        // Supernova's Ricochet perk: the shooter's rounds bounce off obstacles; once they have bounced
+        // they hit players and obstacles harder
+        const ricochet = !!this.player?.hasPerk("ricochet");
+        const ricochetProps = PerkProperties.ricochet;
+        const bounced = ricochet
+            && this.reflectCount >= ricochetProps.ricochetMultiplierApplyAbove
+            && this.reflectCount <= ricochetProps.ricochetMultiplierApplyBelow;
+        if (bounced) finalDamage *= ricochetProps.ricochetMultiplier;
+
         for (let i = 0; i < collisions.length; i++) {
             const col = collisions[i];
 
@@ -621,6 +635,12 @@ export class Bullet {
                 if (this.apRounds) {
                     obstacleMult *= PerkProperties.ap_rounds.obstacleMult;
                 }
+                if (this.hyperpowered) {
+                    obstacleMult *= PerkProperties.hyperpowered.obstacleMult;
+                }
+                if (ricochet) {
+                    obstacleMult *= bounced ? ricochetProps.obstacleRicochetMultiplier : ricochetProps.obstacleMult;
+                }
 
                 this.bulletManager.damages.push({
                     obj: col.obj!,
@@ -637,6 +657,7 @@ export class Bullet {
                     mapDef.reflectBullets
                     // .22 rounds sometimes glance off wood and stone too
                     || (col.collidable && this.ricochetChance > 0 && Math.random() < this.ricochetChance)
+                    || (col.collidable && ricochet)
                 ) {
                     this.reflect(col.point, col.normal, col.obj!.__id);
                 }
@@ -651,6 +672,18 @@ export class Bullet {
                     if (isHighValueTarget) {
                         multiplier *= PerkProperties.targeting.damageMult;
                     }
+                    // Supernova's Defender perk: much less damage taken at low health
+                    const target = col.player!;
+                    const defender = PerkProperties.defender;
+                    if (target.hasPerk("defender") && target.health <= defender.damageReductionThreshold) {
+                        multiplier *= defender.damageReductionMult;
+                    }
+                    // Supernova's Hematic Rounds
+                    if (this.player?.hasPerk("hematic_rounds")) {
+                        const health = this.player.health;
+                        const step = PerkProperties.hematic_rounds.steps.find((s) => health <= s.health);
+                        if (step) multiplier *= step.damageMult;
+                    }
 
                     // (for the end-of-match board's accuracy; shrapnel isn't aimed)
                     if (!this.isShrapnel) this.bulletManager.game.matchRecorder.onBulletHit(this.player, col.player!);
@@ -664,7 +697,7 @@ export class Bullet {
                         amount: multiplier * finalDamage,
                         dir: this.dir,
                         isExplosion: this.isShrapnel,
-                        armorPenetration: this.apRounds
+                        armorPenetration: this.apRounds || this.hyperpowered
                             ? PerkProperties.ap_rounds.armorPenetration
                             : undefined,
                     });
@@ -716,6 +749,7 @@ export class Bullet {
             shotAlt: this.shotAlt,
             splinter: this.splinter,
             apRounds: this.apRounds,
+            hyperpowered: this.hyperpowered,
             highVelocity: this.highVelocity,
             combatStims: this.combatStims,
             trailSaturated: this.trailSaturated,
@@ -756,6 +790,7 @@ export class Bullet {
             shotAlt: this.shotAlt,
             splinter: this.splinter,
             apRounds: this.apRounds,
+            hyperpowered: this.hyperpowered,
             highVelocity: this.highVelocity,
             combatStims: this.combatStims,
             trailSaturated: this.trailSaturated,

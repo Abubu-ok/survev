@@ -625,6 +625,7 @@ export class Client {
                     (emotePlayer.role === "leader"
                         || emotePlayer.role === "captain"
                         || emotePlayer.role === "last_man"
+                        || emotePlayer.role === "last_man_hyperpowered"
                         || emotePlayer.role === "lone_nukr")
                     && emotePlayer.teamId === player.teamId
                 ) {

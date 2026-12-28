@@ -215,6 +215,50 @@ export const PerkProperties = {
             "bonus_assault",
         ],
     },
+    leadskin: {
+        scale: 0.4,
+        damageReduction: 0.55,
+        explosionDamageReduction: 0.50,
+    },
+    hyperpowered: {
+        bulletSpeedMult: 1.1,
+        obstacleMult: 1.5,
+        reloadTimeMult: 0.80
+    },
+    ricochet: {
+        obstacleMult: 0.65, //damage done to obsacles by all bullets
+        obstacleRicochetMultiplier: 2.00, //damage done to obstacles by ricocheting bullets
+        ricochetMultiplier: 1.25, //damage done to players by ricocheting bullets
+        ricochetMultiplierApplyAbove: 1, //the amount of ricochets to trigger multiplier
+        ricochetMultiplierApplyBelow: 2, //the amount of ricochets to stop increasing multiplier
+    },
+    defender: {
+        damageReductionMult: 0.25,
+        damageReductionThreshold: 30,
+    },
+    // piercing_rounds: {
+    //     piercingDepth: 3,
+    //     piercingDamageDegradation: 0.15,
+    //     finalDamageMultiplier: 0.20,
+    // },
+    bloodlust: {
+        hpReward: 30,
+        hpRewardOnDown: 10,
+        boostReward: 25,
+        boostRewardOnDown: 10,
+        hasteDuration: 5,
+        hasteDuarationOnDown: 1.5,
+    },
+    // Supernova's Hematic Rounds: bullets hit harder the less health the shooter has
+    // (the first step whose health the shooter is at or under applies)
+    hematic_rounds: {
+        steps: [
+            { health: 8, damageMult: 1.5 },
+            { health: 20, damageMult: 1.2 },
+            { health: 30, damageMult: 1.1 },
+            { health: 50, damageMult: 1.05 },
+        ],
+    },
 };
 
 export interface PerkDef extends BaseLootDef {
@@ -990,6 +1034,104 @@ export const PerkDefs: Record<string, PerkDef> = {
         emoteOnPickup: "emote_turkeyanimal",
         lootImg: {
             sprite: "loot-perk-turkey_shoot.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
+    hyperpowered: {
+        name: "Hyperpowered",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-hyperpowered.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
+    ricochet: {
+        name: "Ricochet",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-ricochet.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
+    defender: {
+        name: "Defender",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-defender.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
+    // piercing_rounds: {
+    //     name: "Piercing Rounds",
+    //     type: "perk",
+    //     lootImg: {
+    //         sprite: "loot-perk-ricochet.img",
+    //         tint: 0xffffff,
+    //         border: "loot-circle-outer-03.img",
+    //         borderTint: 0xffffff,
+    //         scale: 0.275,
+    //     },
+    //     sound: {
+    //         pickup: "perk_pickup_01",
+    //     },
+    // },
+    leadskin: {
+        name: "Leadskin",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-steelskin.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
+    bloodlust: {
+        name: "Bloodlust",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-bloodlust.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
+    hematic_rounds: {
+        name: "Hematic Rounds",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-hotw.img",
             tint: 0xffffff,
             border: "loot-circle-outer-03.img",
             borderTint: 0xffffff,
