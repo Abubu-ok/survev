@@ -1190,6 +1190,10 @@ export class Player implements AbstractObject {
                     particle: "windwalk",
                     sound: "ability_stim_01",
                 },
+                [HasteType.WindwalkSpring]: {
+                    particle: "windwalk_spring",
+                    sound: "ability_stim_01",
+                },
                 [HasteType.Takedown]: {
                     particle: "takedown",
                     sound: "ability_stim_01",

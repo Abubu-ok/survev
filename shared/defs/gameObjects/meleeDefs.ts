@@ -1465,6 +1465,14 @@ const SkinDefs: Record<string, MeleeDef> = {
             sprite: "loot-melee-machete-taiga.img",
         },
     }),
+    machete_orchid: defineMeleeSkin("machete", {
+        name: "Machete Orchid",
+        noPotatoSwap: false,
+        lootImg: { sprite: "loot-melee-machete-orchid.img" },
+        worldImg: {
+            sprite: "loot-melee-machete-orchid.img",
+        },
+    }),
     kukri_trad: defineMeleeSkin("machete", {
         name: "Tallow's Kukri",
         noPotatoSwap: false,
@@ -1581,6 +1589,11 @@ const SkinDefs: Record<string, MeleeDef> = {
     spade_assault: defineMeleeSkin("spade", {
         name: "Trench Spade",
         noPotatoSwap: false,
+    }),
+    naginata_orchid: defineMeleeSkin("naginata", {
+        name: "Naginata Orchid",
+        lootImg: { sprite: "loot-melee-naginata-orchid.img" },
+        worldImg: { sprite: "loot-melee-naginata-orchid.img" },
     }),
     warhammer_tank: defineMeleeSkin("stonehammer", {
         name: "Panzerhammer",
