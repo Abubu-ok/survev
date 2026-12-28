@@ -10,6 +10,7 @@ import { Cobalt } from "./maps/cobaltDefs.ts";
 import { Desert } from "./maps/desertDefs.ts";
 import { Remnant } from "./maps/remnantDefs.ts";
 import { Faction } from "./maps/factionDefs.ts";
+import { FactionNight } from "./maps/factionNightDefs.ts";
 import { FactionPotato } from "./maps/factionPotatoDefs.ts";
 import { FactionMulti } from "./maps/factionMultiDefs.ts";
 import { FactionMultiSpring } from "./maps/factionMultiSpringDefs.ts";
@@ -60,6 +61,7 @@ const _MapDefs = {
     remnant: Remnant,
     faction_multi_savannah: FactionMultiSavannah,
     faction: Faction,
+    faction_night: FactionNight,
     faction_potato: FactionPotato,
     faction_multi: FactionMulti,
     faction_multi_spring: FactionMultiSpring,
