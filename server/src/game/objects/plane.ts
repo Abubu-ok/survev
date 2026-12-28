@@ -469,7 +469,13 @@ export class PlaneBarn {
     goldenCrate(): string {
         const map = this.game.map;
         return map.mapDef.gameConfig.planes.factionGoldAirdrop
-            ?? (map.potatoMode ? "airdrop_crate_04po" : map.multiFactionMode ? "airdrop_crate_04mf" : "airdrop_crate_04");
+            ?? (map.potatoMode
+                ? "airdrop_crate_04po"
+                : map.multiFactionMode
+                ? "airdrop_crate_04mf"
+                : map.factionSnowMode
+                ? "airdrop_crate_04x" // winter factions
+                : "airdrop_crate_04");
     }
 
     addAirdrop(pos: Vec2, type?: string): Vec2 | undefined {

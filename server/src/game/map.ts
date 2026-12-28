@@ -192,6 +192,7 @@ export class GameMap {
     mapId: MapId;
 
     factionMode: boolean;
+    factionSnowMode: boolean;
     multiFactionMode: boolean;
     perkMode: boolean;
     turkeyMode: boolean;
@@ -295,6 +296,7 @@ export class GameMap {
             v2.create(this.width, this.height),
         );
         this.factionMode = !!this.mapDef.gameMode.factionMode;
+        this.factionSnowMode = !!this.mapDef.gameMode.factionSnowMode;
         this.multiFactionMode = !!this.mapDef.gameMode.multiFactionMode;
         this.perkMode = !!this.mapDef.gameMode.perkMode;
         this.turkeyMode = !!this.mapDef.gameMode.turkeyMode;
@@ -1600,9 +1602,14 @@ export class GameMap {
                 // doesn't matter which team, just as long as theyre grouped with the team specific buildings
                 const edgeObjects = [
                     "warehouse_01f",
+                    "warehouse_01x",
                     "house_red_01",
+                    "house_red_01x",
                     "house_red_02",
+                    "house_red_02x",
                     "barn_01",
+                    "barn_01x",
+                    "bank_01x",
                 ];
 
                 // obstacles, buildings, and structures that are specific to a team but can spawn anywhere on their side.

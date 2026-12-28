@@ -36,6 +36,7 @@ import { FactionWoods } from "./maps/factionWoodsDefs.ts";
 import { FactionWoodsSpring } from "./maps/factionWoodsSpringDefs.ts";
 import { FactionCobalt } from "./maps/factionCobaltDefs.ts";
 import { Blizzard } from "./maps/blizzardDefs.ts";
+import { FactionSnow } from "./maps/factionSnowDefs.ts";
 
 export type Atlas =
     | "loadout"
@@ -43,6 +44,7 @@ export type Atlas =
     | "main"
     | "desert"
     | "faction"
+    | "factionSnow"
     | "multifaction"
     | "multifaction_no_main"
     | "snow_no_multifaction"
@@ -65,6 +67,7 @@ const _MapDefs = {
     remnant: Remnant,
     faction_multi_savannah: FactionMultiSavannah,
     faction: Faction,
+    faction_snow: FactionSnow,
     blizzard: Blizzard,
     faction_cobalt: FactionCobalt,
     faction_woods: FactionWoods,
@@ -161,6 +164,8 @@ export interface MapDef {
          * Sets the gamemode to being a faction gamemode
          */
         factionMode?: boolean;
+        /** Winter 50v50: winter golden airdrop */
+        factionSnowMode?: boolean;
         /**
          * Sets the gamemode to being a multifaction gamemode
          */

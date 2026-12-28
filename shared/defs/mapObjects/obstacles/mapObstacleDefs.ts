@@ -1953,4 +1953,65 @@ export const MapObstacleDefs: Record<string, ObstacleDef> = {
     flag_planted_blue: createPlantedFlag("blue", FactionTeam.Blue, 0x2f6fd6),
     flag_planted_green: createPlantedFlag("green", FactionTeam.Green, 0x3e9b38),
     flag_planted_orange: createPlantedFlag("orange", FactionTeam.Orange, 0xf08a1c),
+    statue_01_winter: createStone({
+        scale: { createMin: 1, createMax: 1, destroy: 0.5 },
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(4.4, 4.4)),
+        destructible: false,
+        map: { display: true, color: 0x575757, scale: 1 },
+        img: { sprite: "map-statue-01-snowy.img", scale: 0.5 },
+    }),
+    statue_top_01_winter: createStone({
+        health: 500,
+        height: 10,
+        collision: collider.createCircle(v2.create(0, 0), 2.45),
+        scale: { createMin: 1, createMax: 1, destroy: 0.8 },
+        destructible: true,
+        map: { display: false, color: 0x575757, scale: 1 },
+        img: {
+            sprite: "map-statue-top-01-snowy.img",
+            residue: "",
+            scale: 0.5,
+            zIdx: 60,
+        },
+    }),
+    statue_top_02_winter: createStone({
+        health: 500,
+        height: 10,
+        collision: collider.createCircle(v2.create(0, 0), 2.45),
+        scale: { createMin: 1, createMax: 1, destroy: 0.8 },
+        destructible: true,
+        map: { display: false, color: 0x575757, scale: 1 },
+        img: {
+            sprite: "map-statue-top-02-snowy.img",
+            residue: "",
+            scale: 0.5,
+            zIdx: 60,
+        },
+    }),
+
+    tree_10x: createTree({
+        collision: collider.createCircle(v2.create(0, 0), 1.25),
+        scale: { createMin: 1.0, createMax: 1.2 },
+        health: 200,
+        map: { color: 0x73895f, scale: 2.5 },
+        img: { sprite: "map-tree-10x.img" },
+    }),
+    tree_10c: createTree({
+        collision: collider.createCircle(v2.create(0, 0), 2.25),
+        scale: { createMin: 1.8, createMax: 2.0 },
+        health: 300,
+        loot: [
+            tierLoot("tier_campsite_snow_cache", 6, 1),
+            tierLoot("tier_shotguns", 2, 1),
+            tierLoot("tier_faction_outfits", 1, 1),
+            autoLoot("outfitSpetsnaz", 1),
+        ],
+        map: { color: 0x73895f, scale: 3 },
+        img: {
+            sprite: "map-tree-10.img",
+            // residue: "map-tree-res-02.img",
+            scale: 1.6, //0.35
+            zIdx: 801,
+        },
+    }),
 };

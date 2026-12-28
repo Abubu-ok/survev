@@ -3,6 +3,7 @@ import { BeachAtlas } from "./defs/beach.ts";
 import { CobaltAtlas } from "./defs/cobalt.ts";
 import { DesertAtlas } from "./defs/desert.ts";
 import { FactionAtlas } from "./defs/faction.ts";
+import { FactionSnowAtlas } from "./defs/factionSnow.ts";
 import { MultiFactionAtlas } from "./defs/multiFaction.ts";
 import { HalloweenAtlas } from "./defs/halloween.ts";
 import { LoadoutAtlas } from "./defs/loadout.ts";
@@ -31,6 +32,7 @@ export const Atlases: Record<Atlas, AtlasDef> = {
     main: MainAtlas,
     desert: DesertAtlas,
     faction: FactionAtlas,
+    factionSnow: FactionSnowAtlas,
     multifaction: MultiFactionAtlas,
     // 25v25v25v25 spring loads main + multifaction, the snow one multifaction + snow
     multifaction_no_main: without(MultiFactionAtlas, MainAtlas),
