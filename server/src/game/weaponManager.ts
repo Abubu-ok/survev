@@ -394,13 +394,14 @@ export class WeaponManager {
                 break;
             case "burst":
                 if (player.shootHold && weapon.cooldown < 0) {
+                    const speed = player.attackSpeedMult();
                     weapon.cooldown = 0;
                     for (let i = 0; i < itemDef.burstCount!; i++) {
                         this.bursts.push(weapon.cooldown);
-                        weapon.cooldown += itemDef.burstDelay!;
+                        weapon.cooldown += itemDef.burstDelay! / speed;
                     }
                     this.offHand = !this.offHand;
-                    weapon.cooldown += itemDef.fireDelay;
+                    weapon.cooldown += itemDef.fireDelay / speed;
                 }
                 for (let i = 0; i < this.bursts.length; i++) {
                     this.bursts[i] -= dt;
@@ -427,10 +428,17 @@ export class WeaponManager {
         ) {
             this.player.cancelAction();
 
-            this.player.playAnim(GameConfig.Anim.Melee, attack.cooldownTime);
+            // a Flag Man's rally or planted flag: swings come round faster
+            const speed = this.player.attackSpeedMult();
+            this.player.playAnim(GameConfig.Anim.Melee, attack.cooldownTime / speed);
             this.player.game.matchRecorder.onSwing(this.player);
-            weapon.cooldown = attack.cooldownTime;
-            this.meleeAttacks = [...attack.damageTimes];
+            weapon.cooldown = attack.cooldownTime / speed;
+            this.meleeAttacks = attack.damageTimes.map((t) => t / speed);
+
+            // Flag Man: waving the flag rallies everyone nearby (when it's ready again)
+            if (itemDef.baseType === "naginata" && itemDef.noDrop && this.player.hasPerk("rally")) {
+                this.player.raiseFlag();
+            }
         }
 
         for (let i = 0; i < this.meleeAttacks.length; i++) {
@@ -675,6 +683,8 @@ export class WeaponManager {
 
     dropMelee(): void {
         const slot = WeaponSlot.Melee;
+        // (the Flag Man's flag)
+        if ((GameObjectDefs.typeToDefSafe(this.weapons[slot].type) as MeleeDef | undefined)?.noDrop) return;
         if (this.weapons[slot].type != "fists") {
             this.player.dropLoot(this.weapons[slot].type);
             this.setWeapon(slot, "fists", 0);
@@ -758,7 +768,8 @@ export class WeaponManager {
 
         const firstShotAccuracy = weapon.recoilTime <= 0;
 
-        weapon.cooldown = itemDef.fireDelay;
+        // (a Flag Man's rally or planted flag fires it faster)
+        weapon.cooldown = itemDef.fireDelay / this.player.attackSpeedMult();
         weapon.recoilTime = itemDef.recoilTime;
 
         // Check firing location
@@ -772,7 +783,7 @@ export class WeaponManager {
         const direction = this.player.dir;
         const toMouseLen = this.player.toMouseLen;
 
-        this.player.shotSlowdownTimer = itemDef.fireDelay;
+        this.player.shotSlowdownTimer = itemDef.fireDelay / this.player.attackSpeedMult();
 
         this.player.cancelAction();
 

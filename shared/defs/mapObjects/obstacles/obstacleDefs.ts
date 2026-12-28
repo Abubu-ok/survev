@@ -180,6 +180,15 @@ export interface ObstacleDef {
     smartLoot?: boolean;
     createSmoke?: boolean;
     teamId?: FactionTeam;
+    /**
+     * A Flag Man's planted flag: the team's players inside `radius` attack (swing and fire) `attackSpeedMult` times
+     * as fast, and only an enemy's melee can damage it
+     */
+    flagZone?: {
+        radius: number;
+        attackSpeedMult: number;
+        color: number;
+    };
 }
 
 export const ObstacleDefs = {

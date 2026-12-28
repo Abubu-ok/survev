@@ -489,6 +489,49 @@ export const RoleDefs: Record<string, RoleDef> = {
             },
         }),
     },
+    // cheers the team on: swinging the flag (Rally) speeds up nearby allies' attacks, and on death the flag is
+    // planted (Hold the Line). The flag is their only melee and can't be dropped, but it's quick to run with.
+    // Opt-in, like the paramedic: only people who ticked "Paramedic, Nukr + Flag Man", and bots if anyone did
+    flag_man: {
+        type: "role",
+        announce: true,
+        optIn: true,
+        killFeed: { assign: true },
+        sound: { assign: "lt_assigned_01" },
+        perks: ["rally", "planted_flag"],
+        buffedPerks: ["rally", "planted_flag", "endless_ammo"],
+        defaultItems: createDefaultItems({
+            weapons: [
+                { type: "", ammo: 0 },
+                { type: "", ammo: 0 },
+                (teamcolor: FactionTeam) =>
+                    getTeamWeapon(
+                        {
+                            [FactionTeam.Red]: { type: "flag_red", ammo: 0 },
+                            [FactionTeam.Blue]: { type: "flag_blue", ammo: 0 },
+                            [FactionTeam.Green]: { type: "flag_green", ammo: 0 },
+                            [FactionTeam.Orange]: { type: "flag_orange", ammo: 0 },
+                        },
+                        teamcolor,
+                    ),
+                { type: "", ammo: 0 },
+            ],
+            backpack: "backpack03",
+            helmet: "helmet03_flag_man",
+            chest: "chest03",
+            outfit: (teamcolor: FactionTeam) =>
+                ({
+                    [FactionTeam.Red]: "outfitRedSoldier",
+                    [FactionTeam.Blue]: "outfitBlueSoldier",
+                    [FactionTeam.Green]: "outfitGreenSoldier",
+                    [FactionTeam.Orange]: "outfitOrangeSoldier",
+                })[teamcolor],
+            inventory: {
+                "4xscope": 1,
+                bandage: 5,
+            },
+        }),
+    },
     last_man: {
         type: "role",
         announce: true,

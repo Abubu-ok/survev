@@ -878,6 +878,24 @@ const SkinDefs = {
             rot: 0.5 * Math.PI,
         },
     }),
+    helmet03_flag_man: defineSkin("helmet03", {
+        name: "Flag Man Helmet",
+        noDrop: true,
+        skinImg: {
+            baseTint: 0xffffff,
+            baseTintRed: 0xffffff,
+            baseTintBlue: 0xffffff,
+            baseTintGreen: 0xffffff,
+            baseTintOrange: 0xffffff,
+            baseSprite: "player-helmet-flag-man.img",
+            spriteScale: 0.3,
+        },
+        lootImg: {
+            sprite: "player-helmet-flag-man.img",
+            scale: 0.3,
+            rot: 0.5 * Math.PI,
+        },
+    }),
     helmet04_medic: defineSkin("helmet04", {
         name: "Medic Helmet",
         noDrop: true,

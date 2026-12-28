@@ -151,7 +151,7 @@ export class Team extends BasePlayerGroup {
         if (playersToPromote.length > 2 || this.game.canJoin) return;
 
         // everyone left becomes the Lone Survivr, except that one of two can be the Lone Nukr instead. That's opt-in
-        // (the "Paramedic + Nukr" box on the home page): only people who ticked it, and bots if anyone in the match did.
+        // (the "Paramedic, Nukr + Flag Man" box on the home page): only people who ticked it, and bots if anyone in the match did.
         // A grenadier already lives off explosives, so they go first; otherwise it's picked at random
         let nukr: Player | undefined;
         if (playersToPromote.length === 2) {

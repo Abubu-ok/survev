@@ -15,7 +15,7 @@ import { PerkProperties } from "../../../../shared/defs/gameObjects/perkDefs.ts"
 import type { RoleDef } from "../../../../shared/defs/gameObjects/roleDefs.ts";
 import type { ThrowableDef } from "../../../../shared/defs/gameObjects/throwableDefs.ts";
 import { UnlockDefs } from "../../../../shared/defs/gameObjects/unlockDefs.ts";
-import { GameObjectDefs } from "../../../../shared/defs/register.ts";
+import { GameObjectDefs, MapObjectDefs } from "../../../../shared/defs/register.ts";
 import {
     type Action,
     type Anim,
@@ -72,6 +72,14 @@ interface Emote {
 
 type FabricateThrowable = keyof typeof PerkProperties["fabricate"]["weights"];
 
+/** faction team → the colour in its flag's names (flag_red, flag_planted_red, emote_flag_rally_red) */
+const FLAG_EMOTE_COLORS: Record<number, string> = {
+    [GameConfig.FactionTeam.Red]: "red",
+    [GameConfig.FactionTeam.Blue]: "blue",
+    [GameConfig.FactionTeam.Green]: "green",
+    [GameConfig.FactionTeam.Orange]: "orange",
+};
+
 const boostHeals: Array<{ maxBoost: number; heal: number }> = [];
 {
     const boostBreakPoints = GameConfig.player.boostBreakpoints;
@@ -101,6 +109,8 @@ export class PlayerBarn {
     killLeader?: Player;
 
     aoeHealPlayers: Player[] = [];
+    /** Flag Men's flags planted where they died (see ObstacleDef.flagZone), until an enemy cuts them down */
+    plantedFlags: Obstacle[] = [];
 
     scheduledRoles: Array<{
         role: string;
@@ -604,6 +614,24 @@ export class PlayerBarn {
             .sort((a, b) => b.kills - a.kills)[0];
     }
 
+    /** The attack speed multiplier of the strongest of the player's team's planted flags they're standing in */
+    flagZoneMultAt(player: Player): number {
+        if (!this.plantedFlags.length) return 1;
+        let mult = 1;
+        for (let i = this.plantedFlags.length - 1; i >= 0; i--) {
+            const flag = this.plantedFlags[i];
+            if (flag.dead || flag.destroyed) {
+                this.plantedFlags.splice(i, 1);
+                continue;
+            }
+            const def = MapObjectDefs.typeToDef(flag.type, "obstacle");
+            const zone = def.flagZone;
+            if (!zone || def.teamId !== player.teamId || !util.sameLayer(flag.layer, player.layer)) continue;
+            if (v2.distance(flag.pos, player.pos) <= zone.radius) mult = math.max(mult, zone.attackSpeedMult);
+        }
+        return mult;
+    }
+
     addEmote(type: string, playerId: number, itemType = "") {
         this.emotes.push({
             isPing: false,
@@ -983,7 +1011,7 @@ export class Player extends BaseGameObject {
 
     /** for opt-in roles: did this player turn the role on from the home page */
     wantsRole(role: string): boolean {
-        return (role === "paramedic" || role === "lone_nukr") && this.paramedicRole;
+        return (role === "paramedic" || role === "lone_nukr" || role === "flag_man") && this.paramedicRole;
     }
 
     promoteToRole(role: string) {
@@ -1273,6 +1301,13 @@ export class Player extends BaseGameObject {
     bugleTickerActive = false;
     private _bugleTicker = 0;
 
+    /** Flag Man: until the flag can rally again */
+    rallyCooldown = 0;
+    /** left on a Flag Man's rally (attacks PerkProperties.rally.attackSpeedMult times as fast) */
+    rallyTicker = 0;
+    /** inside one of the team's planted flags' circles: its attack speed multiplier (1 outside) */
+    flagZoneMult = 1;
+
     private _perks: Array<{
         type: string;
         droppable: boolean;
@@ -1422,7 +1457,7 @@ export class Player extends BaseGameObject {
     isMobile: boolean;
     /** picked the stronger Lone Survivr on the home page */
     buffedRoles = false;
-    /** "Paramedic + Nukr" on the home page: may be promoted to paramedic or Lone Nukr */
+    /** "Paramedic, Nukr + Flag Man" on the home page: may be promoted to paramedic, Lone Nukr or Flag Man */
     paramedicRole = false;
 
     bot: boolean;
@@ -1989,6 +2024,13 @@ export class Player extends BaseGameObject {
                 this.recalculateScale();
             }
         }
+
+        //
+        // Flag Man: rally cooldown, rally buff, and the team's planted flags
+        //
+        if (this.rallyCooldown > 0) this.rallyCooldown -= dt;
+        if (this.rallyTicker > 0) this.rallyTicker -= dt;
+        this.flagZoneMult = this.dead ? 1 : this.game.playerBarn.flagZoneMultAt(this);
 
         //
         // Bugler logic
@@ -2992,6 +3034,10 @@ export class Player extends BaseGameObject {
 
         if (this.hasPerk("final_bugle")) {
             this.initLastBreath();
+        }
+
+        if (this.hasPerk("planted_flag")) {
+            this.plantFlag();
         }
 
         if (
@@ -4077,8 +4123,13 @@ export class Player extends BaseGameObject {
                     amountLeft = result.remaining;
                 }
                 break;
-            case "melee":
-                if (this.weapons[GameConfig.WeaponSlot.Melee].type === obj.type) {
+            case "melee": {
+                const curMelee = this.weapons[GameConfig.WeaponSlot.Melee].type;
+                if (
+                    curMelee === obj.type
+                    // (a Flag Man's flag never leaves their hands)
+                    || (GameObjectDefs.typeToDefSafe(curMelee) as MeleeDef | undefined)?.noDrop
+                ) {
                     pickupMsg.type = net.PickupMsgType.AlreadyEquipped;
                     amountLeft = 1;
                     break;
@@ -4086,6 +4137,7 @@ export class Player extends BaseGameObject {
                 this.weaponManager.dropMelee();
                 this.weaponManager.setWeapon(GameConfig.WeaponSlot.Melee, obj.type, 0);
                 break;
+            }
             case "gun":
                 {
                     amountLeft = 0;
@@ -4914,6 +4966,36 @@ export class Player extends BaseGameObject {
             }
             player.recalculateScale();
         }
+    }
+
+    /** How many times as fast this player swings and fires: a Flag Man's rally, or inside a planted flag's circle */
+    attackSpeedMult(): number {
+        const rally = this.rallyTicker > 0 ? PerkProperties.rally.attackSpeedMult : 1;
+        // (the two don't stack: whichever is stronger)
+        return math.max(rally, this.flagZoneMult);
+    }
+
+    /** Flag Man swings their flag: everyone on the team nearby (themselves too) attacks faster for a few seconds */
+    raiseFlag(): void {
+        if (this.rallyCooldown > 0) return;
+        const props = PerkProperties.rally;
+        this.rallyCooldown = props.cooldown;
+        const affected = this.game.modeManager.getNearbyAlivePlayersContext(this, props.effectRange);
+        const color = FLAG_EMOTE_COLORS[this.teamId];
+        for (const player of affected) {
+            player.rallyTicker = props.duration;
+            if (color && player.__id != this.__id) {
+                this.game.playerBarn.addEmote(`emote_flag_rally_${color}`, player.__id);
+            }
+        }
+    }
+
+    /** Hold the Line: a Flag Man's flag stays planted where they fell */
+    plantFlag(): void {
+        const color = FLAG_EMOTE_COLORS[this.teamId];
+        if (!color) return;
+        const flag = this.game.map.genObstacle(`flag_planted_${color}`, v2.copy(this.pos), this.layer, 0, 1);
+        this.game.playerBarn.plantedFlags.push(flag);
     }
 
     playBugle(): void {

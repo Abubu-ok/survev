@@ -290,6 +290,11 @@ const mapDef: PartialMapDef = {
                     circleIdx: 0,
                     wait: 74,
                 },
+                {
+                    role: "flag_man",
+                    circleIdx: 0,
+                    wait: 76,
+                },
             ],
         },
         bagSizes: {},

@@ -650,6 +650,19 @@ function isFlareGun(type: string): boolean {
     return gunDef(type)?.ammo === "flare";
 }
 
+/** A Flag Man's flag (flag_red, flag_blue...): their melee, which never leaves their hands. */
+function isFlag(type: string): boolean {
+    return type.startsWith("flag_");
+}
+
+/**
+ * How long a Flag Man bot takes to see that teammates nearby could use a rally: 2.5 seconds at level 1, 0.8 at
+ * 4.5, 0.2 at 10.
+ */
+export function rallyDelayAt(level: number): number {
+    return level <= 4.5 ? math.lerp((level - 1) / 3.5, 2.5, 0.8) : math.lerp((level - 4.5) / 5.5, 0.8, 0.2);
+}
+
 /** Guns that don't hurt anyone (the bugle, flare guns): never something to fight with. */
 function isUtilityGun(type: string): boolean {
     return type === "bugle" || isFlareGun(type);
@@ -671,6 +684,7 @@ const PROMOTED_SQUAD_ROLE: Record<string, SquadRole> = {
     captain: "support",
     medic: "support",
     bugler: "support",
+    flag_man: "support",
     // hangs back behind the squad, ready to pick people up (a P30L isn't for leading the push)
     paramedic: "support",
     lieutenant: "overwatch",
@@ -2462,6 +2476,7 @@ type Intent =
     | "duty"
     | "loot"
     | "crate"
+    | "cutFlag"
     | "wander";
 
 /** Length of a walk from `from` through `path`'s corners to `to` (straight if there's no path). */
@@ -2629,6 +2644,11 @@ export class OfflineBot {
     nextInteractAt = 0;
     /** a one-off shot with a utility gun: flare gun (calls an airdrop) or bugle (speeds up teammates) */
     specialShot?: { slot: number; until: number; fired?: boolean };
+    /** Flag Man: since when teammates nearby could use a rally, and a swing of the flag we're making (until when) */
+    rallySince?: number;
+    rallySwing?: number;
+    /** an enemy Flag Man's planted flag we're going to cut down */
+    flagTarget?: Obstacle;
     /** mouse distance to send while throwing (sets the throw strength) */
     throwLen?: number;
     equipThrowAt = 0;
@@ -2953,6 +2973,7 @@ export class OfflineBot {
         this.checkGrenades();
         this.pickThrow();
         this.pickSpecialShot();
+        this.pickRally();
         this.sendPings();
 
         // unarmed against a gun: fists don't win that. If there's a gun on the ground that isn't past them,
@@ -3019,6 +3040,7 @@ export class OfflineBot {
             if (!this.reviveTarget) this.pickLoot();
             this.pickExplore();
             this.pickAirdrop();
+            this.pickFlagTarget();
         } else if (!this.hasUsableGun() && v2.distance(p.pos, this.target.pos) > 7) {
             // unarmed in a fight: run for the nearest gun instead of punching
             this.pickLoot(true);
@@ -3711,7 +3733,7 @@ export class OfflineBot {
         }
         // busy, or the free switch isn't back yet (we just quickswitched to this gun): keep it in mind
         if (p.freeSwitchTimer >= 0 || p.isReloading() || p.actionType === GameConfig.Action.UseItem) return;
-        if (this.swapSlot !== undefined || this.throwPlan || this.specialShot) return;
+        if (this.swapSlot !== undefined || this.throwPlan || this.specialShot || this.rallySwing) return;
         this.quickSwitchAt = undefined;
         this.inputs.push(other === WeaponSlot.Primary ? Input.EquipPrimary : Input.EquipSecondary);
         this.quickSwitchedAt = now;
@@ -3723,8 +3745,8 @@ export class OfflineBot {
         if (p.downed || p.actionType === GameConfig.Action.UseItem) return;
         // (a probability bot running with its melee out keeps it out a moment)
         if (this.prob?.holdsWeapon()) return;
-        // holding the gun we're about to swap out, or busy with a grenade
-        if (this.swapSlot !== undefined || this.throwPlan || this.specialShot) return;
+        // holding the gun we're about to swap out, or busy with a grenade (or waving the flag)
+        if (this.swapSlot !== undefined || this.throwPlan || this.specialShot || this.rallySwing) return;
         // busy punching open a crate: every swap resets the swing cooldown, so leave the fists out
         if (!this.target && this.comms.time - this.smashAt < 0.6) return;
         const cur = p.curWeapIdx;
@@ -3807,7 +3829,9 @@ export class OfflineBot {
                 && curWeap.ammo < curGun.maxClip * (sk.topOffReload ? 0.9 : 0.01);
             // nobody around and on the move: melee out is faster (guns weigh you down)
             // (not with Small Arms: a gun in hand is just as fast)
-            const travelling = sk.holsters && !p.hasPerk("small_arms") && this.comms.time - this.lastThreatAt > 4 && v2.length(this.moveDir) > 0.1;
+            // (a Flag Man at any level: the flag is what makes them quick)
+            const holsters = sk.holsters || isFlag(p.weapons[WeaponSlot.Melee].type);
+            const travelling = holsters && !p.hasPerk("small_arms") && this.comms.time - this.lastThreatAt > 4 && v2.length(this.moveDir) > 0.1;
             if (wantsReload) {
                 // top off magazines when nothing is happening (before holstering)
                 if (!p.isReloading()) this.inputs.push(Input.Reload);
@@ -4236,6 +4260,8 @@ export class OfflineBot {
             }
             case "melee": {
                 const cur = p.weapons[WeaponSlot.Melee].type;
+                // (a Flag Man's flag can't be swapped out)
+                if (isFlag(cur)) return 0;
                 if (!this.skill.smartLoot) return cur === "fists" ? 8 : 0;
                 // also breaks crates faster, and a better one wins melee fights
                 const gain = meleeRating(loot.type) - meleeRating(cur);
@@ -5348,7 +5374,7 @@ export class OfflineBot {
                 if (recon) ideal = Math.min(ideal, 9);
                 else if (p.role === "marksman" && !isShotgun) ideal = Math.max(ideal, 28);
                 else if (p.role === "lieutenant" && !isShotgun && !this.punish) ideal = Math.max(ideal, 18);
-                else if (p.role === "medic" || p.role === "bugler" || p.role === "paramedic") {
+                else if (p.role === "medic" || p.role === "bugler" || p.role === "flag_man" || p.role === "paramedic") {
                     ideal = Math.max(ideal, isShotgun ? 8 : 17);
                 }
                 // a scoped long gun: hang back and fight from as far as the scope lets us see
@@ -5628,6 +5654,11 @@ export class OfflineBot {
         } else if (intent === "plan" && this.planGoal) {
             // our part of the squad plan: rotating, flanking, forming up, waiting in ambush
             move = this.moveTo(this.planGoal, dt);
+        } else if (intent === "cutFlag" && this.flagTarget) {
+            // an enemy's planted flag: only melee cuts it down
+            const hit = this.smash(this.flagTarget);
+            if (hit) aim = hit.aim;
+            move = hit?.move ?? this.moveTo(this.flagTarget.pos, dt);
         } else if (intent === "duty" && this.duty) {
             const at = this.duty.follow?.pos ?? this.duty.pos;
             move = v2.distance(p.pos, at) > this.duty.near ? this.moveTo(at, dt) : v2.create(0, 0);
@@ -5869,6 +5900,7 @@ export class OfflineBot {
         this.aimDir = rotateTowards(this.aimDir, this.desiredAim, turn);
         this.updateThrow(dt);
         this.updateSpecialShot();
+        this.updateRally();
     }
 
     /** Enemies seen in the last few seconds within `rad` of `pos` (where they were last seen). */
@@ -6647,7 +6679,8 @@ export class OfflineBot {
                 withCrowd(14, 48);
                 break;
             case "bugler":
-                // always within earshot of as many people as possible
+            case "flag_man":
+                // always within earshot (or the rally's reach) of as many people as possible
                 withCrowd(10, 60);
                 break;
             case "paramedic":
@@ -7661,6 +7694,87 @@ export class OfflineBot {
         }
     }
 
+    /**
+     * Flag Man: swinging the flag rallies everyone within 30 (attacks 1.15x as fast for 3 seconds, every 12
+     * seconds), so swing it when teammates nearby are in a fight, ourselves included. Better bots see the moment
+     * sooner (see rallyDelayAt).
+     */
+    pickRally() {
+        const p = this.player;
+        const now = this.comms.time;
+        if (this.rallySwing !== undefined && (now > this.rallySwing || p.rallyCooldown > 0 || p.downed)) {
+            this.rallySwing = undefined;
+        }
+        if (!p.hasPerk("rally") || !isFlag(p.weapons[WeaponSlot.Melee].type) || p.downed || p.rallyCooldown > 0) {
+            this.rallySince = undefined;
+            return;
+        }
+        if (this.rallySwing !== undefined || this.throwPlan || this.specialShot) return;
+        if (p.actionType !== GameConfig.Action.None) return;
+        const range = PerkProperties.rally.effectRange - 1;
+        let inAction = 0;
+        for (const m of this.comms.teamOf(p.teamId)) {
+            if (m.dead || m.downed || v2.distance(m.pos, p.pos) > range || m.rallyTicker > 0) continue;
+            const busy = m === p
+                ? !!this.target && this.targetVisible && v2.distance(p.pos, this.target.pos) < 30
+                : !!this.comms.targets.get(m) || m.shotSlowdownTimer > 0;
+            if (busy) inAction++;
+        }
+        if (!inAction) {
+            this.rallySince = undefined;
+            return;
+        }
+        this.rallySince ??= now;
+        // (not with someone right on us: a swing at the air is a swing we don't take at them)
+        const onTop = !!this.target && this.targetVisible && !this.target.downed
+            && v2.distance(p.pos, this.target.pos) < 5 && this.hasUsableGun();
+        if (onTop || now - this.rallySince < rallyDelayAt(this.skill.level)) return;
+        this.rallySwing = now + 1.5;
+    }
+
+    /** Runs a rally: flag out, one swing, then back to the guns. */
+    updateRally() {
+        const p = this.player;
+        if (this.rallySwing === undefined) return;
+        if (p.rallyCooldown > 0) {
+            this.rallySwing = undefined;
+            this.rallySince = undefined;
+            this.pickWeapon();
+            return;
+        }
+        if (p.curWeapIdx !== WeaponSlot.Melee) {
+            this.inputs.push(Input.EquipMelee);
+            this.shoot = false;
+            this.shootStart = false;
+            return;
+        }
+        this.shoot = true;
+        this.shootStart = true;
+    }
+
+    /**
+     * The nearest enemy Flag Man's planted flag (it speeds up their side's attacks until someone cuts it down).
+     * Better bots notice them from further away.
+     */
+    pickFlagTarget() {
+        const p = this.player;
+        const t = this.flagTarget;
+        if (t && (t.dead || this.zoneUnsafe(t.pos))) this.flagTarget = undefined;
+        const flags = this.game.playerBarn.plantedFlags;
+        if (!flags.length || this.flagTarget) return;
+        let best: Obstacle | undefined;
+        let bestDist = 20 + 6 * this.skill.level;
+        for (const o of flags) {
+            const def = obstacleDef(o);
+            if (o.dead || !def?.flagZone || def.teamId === p.teamId || !util.sameLayer(o.layer, p.layer)) continue;
+            const d = v2.distance(p.pos, o.pos);
+            if (d >= bestDist || this.zoneUnsafe(o.pos)) continue;
+            best = o;
+            bestDist = d;
+        }
+        this.flagTarget = best;
+    }
+
     /** Runs the current utility shot: equip, fire once, then back to the guns. */
     updateSpecialShot() {
         const p = this.player;
@@ -7812,6 +7926,8 @@ export class OfflineBot {
                 return !p.downed && !!this.lootTarget && !this.lootTarget.destroyed;
             case "crate":
                 return !p.downed && !!this.crateTarget && !this.crateTarget.dead;
+            case "cutFlag":
+                return !p.downed && !!this.flagTarget && !this.flagTarget.dead;
             case "wander":
                 return !p.downed;
         }
@@ -7992,6 +8108,8 @@ export class OfflineBot {
                 ),
             );
         }
+        // an enemy Flag Man's planted flag speeds up their side's shooting: cut it down (better bots care more)
+        if (this.flagTarget) consider("cutFlag", 35 + 4 * sk.level);
         consider("wander", 1);
 
         // probability bots: hanging back from a squad, diving for loot under fire, going it alone

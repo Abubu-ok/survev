@@ -56,6 +56,14 @@ export const PerkProperties = {
         effectRange: 60,
         hasteDuration: 5,
     },
+    // Flag Man: a swing of the flag speeds up the attacks of everyone on the team nearby (melee swings and gun fire)
+    rally: {
+        attackSpeedMult: 1.15,
+        duration: 3,
+        cooldown: 12,
+        effectRange: 30,
+    },
+    // (Flag Man's Hold the Line: the planted flag's circle and strength are on its obstacle, flag_planted_*)
     chambered: {
         damageMult: 1.25,
     },
@@ -751,6 +759,30 @@ export const PerkDefs: Record<string, PerkDef> = {
         type: "perk",
         lootImg: {
             sprite: "loot-perk-final-bugle.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: { pickup: "perk_pickup_01" },
+    },
+    rally: {
+        name: "Rally",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-rally.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: { pickup: "perk_pickup_01" },
+    },
+    planted_flag: {
+        name: "Hold the Line",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-planted-flag.img",
             tint: 0xffffff,
             border: "loot-circle-outer-03.img",
             borderTint: 0xffffff,

@@ -284,6 +284,11 @@ const mapDef: PartialMapDef = {
                     wait: 74,
                 },
                 {
+                    role: "flag_man",
+                    circleIdx: 0,
+                    wait: 76,
+                },
+                {
                     // only goes to players who turned on "Paramedic Role"
                     role: "paramedic",
                     circleIdx: 0,

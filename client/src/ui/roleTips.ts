@@ -12,6 +12,8 @@ export const ROLE_TIPS: Record<string, string> = {
     grenadier: "Explosions barely hurt you and you carry extra grenades. Throw MIRVs at groups and cover.",
     medic: "Your healing items and revives heal everyone near you, and you can revive yourself. Stay behind your side.",
     bugler: "Play your bugle to speed up nearby allies. If you die, allies near you get bloodlust.",
+    flag_man:
+        "Swing your flag to make nearby allies attack faster. Keep it out to run faster. If you die, it's planted and keeps boosting allies around it.",
     paramedic:
         "Press {carry} next to a downed teammate to pick them up (up to two). Carry them out of the fight, then revive: they get up with 50 health.",
     last_man: "Last two standing on your side: full health, adrenaline and extra perks. Make it count.",

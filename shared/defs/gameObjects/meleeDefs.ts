@@ -79,6 +79,31 @@ function defineMeleeSkin(baseType: string, params: DeepPartial<MeleeDef>): Melee
     return util.mergeDeep({}, BaseDefs[baseType], { baseType }, params);
 }
 
+export const FLAG_COLORS = ["red", "blue", "green", "orange"] as const;
+
+function flagSkins(): Record<string, MeleeDef> {
+    const skins: Record<string, MeleeDef> = {};
+    for (const color of FLAG_COLORS) {
+        skins[`flag_${color}`] = defineMeleeSkin("naginata", {
+            name: "Flag",
+            noDrop: true,
+            noDropOnDeath: true,
+            noPotatoSwap: true,
+            speed: { equip: 1.9 },
+            // held straight across the chest, a bit shorter than the naginata
+            anim: { idlePose: "meleeFlag", attackAnims: ["flagSwing"] },
+            lootImg: { sprite: `loot-melee-flag-${color}.img` },
+            worldImg: {
+                sprite: `loot-melee-flag-${color}.img`,
+                pos: { x: 42.5, y: 0 },
+                rot: 1.5,
+                scale: { x: 0.27, y: 0.27 },
+            },
+        });
+    }
+    return skins;
+}
+
 const BaseDefs: Record<string, MeleeDef> = {
     fists: {
         name: "Fists",
@@ -1550,6 +1575,9 @@ const SkinDefs: Record<string, MeleeDef> = {
         lootImg: { sprite: "loot-melee-naginata-daemon.img" },
         worldImg: { sprite: "loot-melee-naginata-daemon.img" },
     }),
+    // the Flag Man's flag: a naginata that never leaves their hands, and with it out they move a bit faster than
+    // anyone else with a melee out (13.9 against 13, or 15.75 against 14.85 at half adrenaline or more)
+    ...flagSkins(),
     cutlass_gold: defineMeleeSkin("cutlass", {
         name: "Gold Cutlass",
         noPotatoSwap: true,

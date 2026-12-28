@@ -106,6 +106,11 @@ export const IdlePoses: Record<string, Partial<Record<Bones, Pose>>> = {
         [Bones.HandL]: new Pose(v2.create(19, -7.25)),
         [Bones.HandR]: new Pose(v2.create(8.5, 24.25)),
     },
+    // the Flag Man's flag, held straight across the chest
+    meleeFlag: {
+        [Bones.HandL]: new Pose(v2.create(19.5, -15)),
+        [Bones.HandR]: new Pose(v2.create(21.5, 14)),
+    },
     machete: {
         [Bones.HandL]: new Pose(v2.create(14, -12.25)),
         [Bones.HandR]: new Pose(v2.create(1, 17.75)),
@@ -452,6 +457,33 @@ export const Animations: Record<
             frame(def("naginata").attack.cooldownTime, {
                 [Bones.HandL]: new Pose(v2.create(19, -7.25)),
                 [Bones.HandR]: new Pose(v2.create(8.5, 24.25)),
+            }),
+        ],
+        effects: [
+            effect(def("naginata").attack.damageTimes[0], "animPlaySound", {
+                sound: "swing",
+            }),
+            effect(def("naginata").attack.damageTimes[0], "animMeleeCollision", {}),
+        ],
+    },
+    // the naginata swing from the flag's grip
+    flagSwing: {
+        keyframes: [
+            frame(0, {
+                [Bones.HandL]: new Pose(v2.create(19.5, -15)),
+                [Bones.HandR]: new Pose(v2.create(21.5, 14)),
+            }),
+            frame(def("naginata").attack.damageTimes[0] * 0.3, {
+                [Bones.HandL]: new Pose(v2.create(19.5, -15)).rotate(Math.PI * 0.3),
+                [Bones.HandR]: new Pose(v2.create(21.5, 14)).rotate(Math.PI * 0.3),
+            }, math.easeOutSine),
+            frame(def("naginata").attack.damageTimes[0] * 0.9, {
+                [Bones.HandL]: new Pose(v2.create(19.5, -15)).rotate(-Math.PI * 0.85),
+                [Bones.HandR]: new Pose(v2.create(21.5, 14)).rotate(-Math.PI * 0.85),
+            }, math.easeInOutSine),
+            frame(def("naginata").attack.cooldownTime, {
+                [Bones.HandL]: new Pose(v2.create(19.5, -15)),
+                [Bones.HandR]: new Pose(v2.create(21.5, 14)),
             }),
         ],
         effects: [

@@ -1,3 +1,4 @@
+import { FactionTeam } from "../../../gameConfig.ts";
 import { collider } from "../../../utils/collider.ts";
 import { type DeepPartial, util } from "../../../utils/util.ts";
 import { v2 } from "../../../utils/v2.ts";
@@ -40,6 +41,39 @@ function createBarrel(overrides: DeepPartial<ObstacleDef>): ObstacleDef {
         },
     };
     return util.mergeDeep(baseDef, overrides);
+}
+/** A Flag Man's flag, planted where they died (see ObstacleDef.flagZone) */
+function createPlantedFlag(color: string, teamId: FactionTeam, tint: number): ObstacleDef {
+    return {
+        type: "obstacle",
+        scale: { createMin: 1, createMax: 1, destroy: 0.7 },
+        collision: collider.createCircle(v2.create(0, 0), 1.1),
+        // tall enough for a swing to reach it; not collidable, so bullets and players go through
+        height: 0.5,
+        collidable: false,
+        destructible: true,
+        health: 250,
+        hitParticle: "woodChip",
+        explodeParticle: "woodPlank",
+        reflectBullets: false,
+        loot: [],
+        map: { display: true, color: tint, scale: 1.5 },
+        img: {
+            sprite: `map-flag-planted-${color}.img`,
+            scale: 0.5,
+            alpha: 1,
+            tint: 0xffffff,
+            zIdx: 10,
+        },
+        sound: {
+            bullet: "cloth_bullet",
+            punch: "cloth_punch",
+            explode: "crate_break_02",
+            enter: "none",
+        },
+        teamId,
+        flagZone: { radius: 14, attackSpeedMult: 1.2, color: tint },
+    };
 }
 function createBush(overrides: DeepPartial<ObstacleDef>): ObstacleDef {
     const baseDef: ObstacleDef = {
@@ -1915,4 +1949,8 @@ export const MapObstacleDefs: Record<string, ObstacleDef> = {
             residue: "map-woodpile-res-03.img",
         },
     }),
+    flag_planted_red: createPlantedFlag("red", FactionTeam.Red, 0xd83a32),
+    flag_planted_blue: createPlantedFlag("blue", FactionTeam.Blue, 0x2f6fd6),
+    flag_planted_green: createPlantedFlag("green", FactionTeam.Green, 0x3e9b38),
+    flag_planted_orange: createPlantedFlag("orange", FactionTeam.Orange, 0xf08a1c),
 };

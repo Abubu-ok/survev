@@ -461,6 +461,18 @@ export class Obstacle extends BaseGameObject {
         if (this.health === 0 || !this.destructible) return;
         const def = MapObjectDefs.typeToDef(this.type, "obstacle");
 
+        // a planted flag: only an enemy's melee cuts it down
+        if (def.flagZone) {
+            const source = params.source;
+            const weap = params.gameSourceType ? GameObjectDefs.typeToDefSafe(params.gameSourceType) : undefined;
+            if (
+                params.damageType !== DamageType.Player || source?.__type !== ObjectType.Player
+                || source.teamId === def.teamId || weap?.type !== "melee"
+            ) {
+                return;
+            }
+        }
+
         if (params.damageType === DamageType.Player) {
             let armorPiercing = false;
             let stonePiercing = false;

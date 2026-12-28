@@ -33,6 +33,8 @@ export class Obstacle implements AbstractObject {
     active!: boolean;
 
     sprite = new PIXI.Sprite() as ObstacleSprite;
+    /** a planted flag's circle (ObstacleDef.flagZone), drawn on the ground around it */
+    zoneGfx: PIXI.Graphics | null = null;
 
     isNew!: boolean;
     smokeEmitter!: Emitter | null;
@@ -120,6 +122,7 @@ export class Obstacle implements AbstractObject {
     m_free() {
         this.sprite.visible = false;
         this.sprite.parent?.removeChild(this.sprite);
+        this.freeZone();
         if (this.door?.casingSprite) {
             this.door.casingSprite.destroy();
             this.door.casingSprite = null;
@@ -304,6 +307,26 @@ export class Obstacle implements AbstractObject {
         if (doTint && biomeValueAdjust < 1) {
             this.sprite.tint = util.adjustValue(this.sprite.tint as number, biomeValueAdjust);
         }
+
+        // a planted flag's circle, for as long as the flag stands (drawn in world units, scaled in render)
+        const zone = def.flagZone;
+        if (zone && !this.dead && !this.zoneGfx) {
+            const gfx = new PIXI.Graphics();
+            gfx.beginFill(zone.color, 0.12);
+            gfx.lineStyle(0.3, zone.color, 0.7);
+            gfx.drawCircle(0, 0, zone.radius);
+            gfx.endFill();
+            this.zoneGfx = gfx;
+        } else if (this.dead) {
+            this.freeZone();
+        }
+    }
+
+    freeZone() {
+        if (!this.zoneGfx) return;
+        this.zoneGfx.parent?.removeChild(this.zoneGfx);
+        this.zoneGfx.destroy();
+        this.zoneGfx = null;
     }
 
     getInteraction(player: Player) {
@@ -498,6 +521,8 @@ export class Obstacle implements AbstractObject {
             }
 
             renderer.addPIXIObj(this.sprite, layer, zOrd, zIdx);
+            // (on the ground: under players and everything standing on it)
+            if (this.zoneGfx) renderer.addPIXIObj(this.zoneGfx, this.layer, 6, zIdx);
 
             if (this.isDoor && this.door?.casingSprite) {
                 renderer.addPIXIObj(this.door.casingSprite, layer, zOrd + 1, zIdx);
@@ -530,6 +555,12 @@ export class Obstacle implements AbstractObject {
             this.sprite.scale.x *= -1;
         }
         this.sprite.rotation = -rot + this.imgRot;
+
+        if (this.zoneGfx) {
+            this.zoneGfx.position.set(screenPos.x, screenPos.y);
+            const s = camera.m_pixels(1);
+            this.zoneGfx.scale.set(s, s);
+        }
 
         if (this.isDoor && this.door?.casingSprite) {
             const casingPos = camera.m_pointToScreen(

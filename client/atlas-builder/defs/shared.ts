@@ -21,6 +21,12 @@ export const SharedAtlas: AtlasDef = {
         ...BuildingSprites.bunker_egg,
         ...BuildingSprites.bunker_storm,
 
+        // a Flag Man's flag, planted where they died
+        "map/map-flag-planted-red.svg",
+        "map/map-flag-planted-blue.svg",
+        "map/map-flag-planted-green.svg",
+        "map/map-flag-planted-orange.svg",
+
         // planes
         "map/map-plane-01.svg",
         "map/map-plane-02.svg",
