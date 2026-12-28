@@ -33,7 +33,7 @@ import { customizableItems } from "../../../shared/utils/loadout.ts";
 import { math } from "../../../shared/utils/math.ts";
 import { util } from "../../../shared/utils/util.ts";
 import { v2, type Vec2 } from "../../../shared/utils/v2.ts";
-import { ProbBrain } from "./probabilityBots.ts";
+import { ProbBrain, probAt, type ProbRule } from "./probabilityBots.ts";
 import { CUSTOM_TEAM } from "./workerConnection.ts";
 
 const BOT_NAMES = [
@@ -180,6 +180,11 @@ const LEVEL_TABLE = {
      * their way, experts wait until it's on target
      */
     fireCone: [0.75, 0.62, 0.52, 0.44, 0.37, 0.32, 0.29, 0.27, 0.26, 0.25],
+    /**
+     * seconds of keeping a target in view for the aim to settle: the first shots at someone go wider, then it
+     * tightens the longer the bot stays on them (breaking line of sight starts it over)
+     */
+    settleTime: [3, 2.7, 2.4, 2.1, 1.8, 1.5, 1.25, 1, 0.8, 0.6],
     /** max aim rotation speed (radians/sec) */
     turnSpeed: [3, 3.2, 3.5, 3.8, 4.2, 4.8, 5.5, 7.02, 10, 16],
     /** extra random delay between taps with semi-auto guns */
@@ -322,16 +327,26 @@ const NO_READ: BattleRead = { range: 0, strafe: 1, cover: 0, chase: 0, flank: fa
  * Habits only the classic bots have: tested against the probability bots too, they made no difference alone and
  * cost them in squads (their fights go by the rolls in probabilityBots.ts instead)
  */
-const CLASSIC_ONLY = new Set<string>(["reloadBackOff", "healCancel", "hurtPass"]);
+const CLASSIC_ONLY = new Set<string>(["reloadBackOff", "healCancel", "hurtPass", "quickHeal"]);
 
 /** Fight habits (switches, for testing each one against the bots without it). */
 const BATTLE = {
+    /** aim settles while staying on one target (see settleTime) */
+    settleAim: true,
+    /** clearly losing the exchange right now, hurt and able to heal: back off before it's critical */
+    loseTrade: true,
+    /** no one in view but someone was a moment ago: keep the gun pointed where they were */
+    watchDanger: true,
     preAim: true,
     lullReload: true,
     /** reloading close in: back off sideways until it's loaded instead of walking at them with an empty gun */
     reloadBackOff: true,
     /** caught mid heal by someone shooting us: put it away and fight back */
     healCancel: true,
+    /** a fight likely: bandages (3s) over a medkit (6s) unless badly hurt, so we're not stuck healing when it starts */
+    quickHeal: true,
+    /** nothing happening: top up the other gun too, so a dry mag in the next fight has a loaded gun to swap to */
+    reloadBoth: true,
     /** badly hurt, a fresh enemy who hasn't noticed us: leave them be and heal first (see fightToPass) */
     hurtPass: true,
     stutter: false,
@@ -906,6 +921,13 @@ export function switchDelayAt(level: number): number {
 }
 /** Shorter moves than this (out of 1) are standing still near enemies: see act */
 const MOVE_DEADZONE = 0.2;
+
+/** Buildings people go to look round whether or not anything is left in them: clubs, teahouses, mansions, banks. */
+const LANDMARK_RE = /^(club|teahouse|teapavilion|mansion|bank)_\d/;
+/** How far off a bot goes out of its way to one (see pickLandmark). */
+const LANDMARK_RANGE = 110;
+/** An enemy this close to us or a downed teammate (or being shot at all): no kneeling down to revive. */
+const REVIVE_DANGER = 20;
 /** Size of the squares players are sorted into, and how many players it takes to bother (see playersNear) */
 const PLAYER_CELL = 32;
 const PLAYER_GRID_MIN = 64;
@@ -1605,6 +1627,29 @@ export class SquadComms {
     plans = new Map<number, SquadPlan>();
     /** loot containers bots are heading over to explore, so they spread out instead of converging */
     exploring = new Map<number, Player>();
+    private _landmarks?: Array<{ bld: Building; pos: Vec2 }>;
+    /** The clubs, teahouses, mansions and banks, and a spot inside each (see pickLandmark). */
+    landmarks(game: Game): Array<{ bld: Building; pos: Vec2 }> {
+        if (!this._landmarks) {
+            this._landmarks = [];
+            for (const b of game.map.buildings) {
+                if (b.layer !== 0 || !LANDMARK_RE.test(b.type)) continue;
+                let biggest = 0;
+                let pos: Vec2 | undefined;
+                for (const z of b.zoomRegions) {
+                    const r = z.zoomIn;
+                    if (!r) continue;
+                    const area = (r.max.x - r.min.x) * (r.max.y - r.min.y);
+                    if (area > biggest) {
+                        biggest = area;
+                        pos = v2.mul(v2.add(r.min, r.max), 0.5);
+                    }
+                }
+                if (pos) this._landmarks.push({ bld: b, pos });
+            }
+        }
+        return this._landmarks;
+    }
     /** The building closest to `pos` that can be walked into, within `range`. */
     buildingNear(game: Game, pos: Vec2, range: number): Vec2 | undefined {
         this.buildingAt(game, pos); // (fills the list)
@@ -2477,6 +2522,8 @@ type Intent =
     | "loot"
     | "crate"
     | "cutFlag"
+    | "hide"
+    | "landmark"
     | "wander";
 
 /** Length of a walk from `from` through `path`'s corners to `to` (straight if there's no path). */
@@ -2519,7 +2566,7 @@ const FEELINGS = {
 type Feeling = keyof typeof FEELINGS;
 
 /** what we do up on the surface: from a cellar we head out the stairs first */
-const SURFACE_INTENTS = new Set<Intent>(["zone", "gift", "support", "rally", "airdrop", "plan", "hunt", "duty"]);
+const SURFACE_INTENTS = new Set<Intent>(["zone", "gift", "support", "rally", "airdrop", "plan", "hunt", "duty", "landmark"]);
 
 export class OfflineBot {
     skill: BotSkill;
@@ -2667,6 +2714,32 @@ export class OfflineBot {
     form = 0;
     dealtEw = 0;
     takenEw = 0;
+    /** the same, over the last few seconds: how the exchange going on right now is going */
+    dealtNow = 0;
+    takenNow = 0;
+    /** who we've kept in view, and for how long (see settleTime) */
+    trackTarget?: Player;
+    trackTime = 0;
+    /** its mood for now (see rollTemper): aggressive, its usual self, or playing it safe */
+    temper: "aggressive" | "steady" | "passive" = "steady";
+    temperUntil = 0;
+    /** under 20 health: the cover we're getting into before healing, where the danger was, and until when */
+    hide?: { pos: Vec2; from: Vec2; until: number; arrived: boolean; shoots: boolean };
+    /** this low spell's lowCover roll (undefined: not low) */
+    hideRoll?: boolean;
+    /** this retreat's retreatShoot roll (undefined: not retreating) */
+    retreatShoots?: boolean;
+    /** the target ducked out of sight: what we do about it, and until when (see pickHidden) */
+    hid?: { target: Player; choice: "push" | "back" | "wait"; until: number; spot?: Vec2 };
+    /** just killed someone: where to keep shooting, and until when */
+    afterKill?: { pos: Vec2; until: number };
+    afterKillOf?: Player;
+    /** a club, teahouse, mansion or bank we're off to look round, the ones we've been in, and when to roll next */
+    landmark?: { bld: Building; pos: Vec2; until: number };
+    landmarksSeen = new Set<Building>();
+    landmarkAt = 0;
+    /** walking round the crate we're breaking open: which crate, whether we do, which way, when we last turned */
+    circle?: { id: number; on: boolean; side: number; flipAt: number };
     lastDealt = 0;
     lastTaken = 0;
     /** 0..1: how ready its gear is for a fight */
@@ -2887,6 +2960,11 @@ export class OfflineBot {
         return PLAY_STYLES[this.style];
     }
 
+    /** A chance from PROB_RULES at our level (a probability bot's own: shifted by what it plays for). */
+    chance(rule: ProbRule): number {
+        return this.prob ? this.prob.p(rule) : probAt(rule, this.skill.level);
+    }
+
     get game(): Game {
         return this.player.game;
     }
@@ -2910,6 +2988,15 @@ export class OfflineBot {
         const lostTarget = !!this.target && this.target.dead;
         if (gotHit) this.hurtAt = this.comms.time;
         if (gotHit || lostTarget) this.thinkTimer = Math.min(this.thinkTimer, this.skill.reaction * 0.5);
+        // just dropped who we were shooting at: most people keep firing at the spot a moment longer (see act)
+        if (lostTarget && this.target !== this.afterKillOf) {
+            const t = this.target!;
+            const now = this.comms.time;
+            this.afterKillOf = t;
+            if (now - this.lastSeenAt < 0.5 && now - this.firedAt < 1 && Math.random() < this.chance("shootDead")) {
+                this.afterKill = { pos: v2.copy(t.pos), until: now + util.random(0.25, 0.6) };
+            }
+        }
         this.lastTickHealth = p.health;
 
         // (a probability bot confused by a shot from far off does nothing for a moment: see ProbBrain.confused)
@@ -2943,6 +3030,7 @@ export class OfflineBot {
         this.scanObstacles();
         this.pickTarget();
         this.comms.setTarget(p, this.target);
+        this.pickHidden();
         // overwatch's whole job is accurate fire from range: it stands still to shoot far more often
         const watching = this.role === "overwatch" && !!this.plan
             && (this.plan.strategy === "push" || this.plan.strategy === "engage");
@@ -2950,6 +3038,7 @@ export class OfflineBot {
         this.plantsBurst = Math.random() < sk.burstPlant;
         this.hesitating = Math.random() < sk.hesitation;
         this.updateOutlook(dt);
+        this.rollTemper();
         this.hearGunfire();
         this.huntTheHunted();
         this.readCalls();
@@ -2967,6 +3056,7 @@ export class OfflineBot {
         this.readBattle();
         this.updateDuck();
         this.pickWeapon();
+        this.pickHide();
         this.pickHeal();
         this.pickScope();
         this.checkBullets();
@@ -2988,6 +3078,12 @@ export class OfflineBot {
         this.mayPass = this.fightToPass() > 0;
         // probability bots: roll what to do about it (going in without a gun, retreats, specials)
         this.prob?.think();
+        // backing off: some shoot back the whole way, the rest only once cornered (a probability bot always does,
+        // unless it's down under 20)
+        if (!this.retreating) this.retreatShoots = undefined;
+        else {
+            this.retreatShoots ??= this.prob && p.health >= 20 ? true : Math.random() < this.chance("retreatShoot");
+        }
 
         // find somewhere the enemy can't see us while we back off and heal
         this.coverTimer -= dt;
@@ -3031,6 +3127,13 @@ export class OfflineBot {
             && this.hasUsableGun();
         // a downed teammate is always on our mind, fight or no fight (chooseIntent weighs the danger)
         this.pickReviveTarget();
+        // kneeling over a teammate and it's getting dangerous: get up and deal with it (nearly done: finish)
+        if (
+            p.actionType === GameConfig.Action.Revive && !p.carryTargets.length && p.role !== "paramedic"
+            && p.action.duration - p.action.time > 0.7 && this.reviveDanger(p.playerBeingRevived)
+        ) {
+            this.inputs.push(Input.Cancel);
+        }
         if (unarmedVsGun && this.target) {
             this.pickLoot(true);
             const loot = this.lootTarget;
@@ -3048,6 +3151,7 @@ export class OfflineBot {
         } else {
             this.crateTarget = undefined;
         }
+        this.pickLandmark();
         this.pickClearTarget();
         this.useDoors();
         this.skipPathPoints();
@@ -3055,7 +3159,9 @@ export class OfflineBot {
         // aim error drifts instead of jittering every tick, like a human hand
         // (kept for a target 10 units off: aimMiss scales it to wherever they are when we shoot)
         const panicking = this.comms.time - this.hurtAt < 1.5 ? 1 + sk.panic : 1;
-        const err = sk.aimError * (p.moveVel && v2.length(p.moveVel) > 1 ? 1.3 : 1) * panicking;
+        // (first shots at someone go wider, tightening the longer we stay on them)
+        const settle = BATTLE.settleAim ? math.lerp(math.clamp(this.trackTime / sk.settleTime, 0, 1), 1.4, 0.7) : 1;
+        const err = sk.aimError * (p.moveVel && v2.length(p.moveVel) > 1 ? 1.3 : 1) * panicking * settle;
         this.aimOffsetGoal = v2.mul(v2.randomUnit(), util.random(0, err));
         this.meleeAimGoal = util.random(-1, 1) * sk.meleeAimError;
 
@@ -3307,7 +3413,8 @@ export class OfflineBot {
         // adapts: losing its trades lately, it bails out sooner; winning them, it hangs in a bit longer
         const retreatAt = sk.retreatAt * (1 + sk.adapt * (this.form < 0 ? -0.5 * this.form : -0.2 * this.form));
         // recon is quick and hard to hit: it gets out early, heals and comes back
-        const lowHp = p.health < retreatAt + (p.role === "recon" ? 15 : 0);
+        const lowHp = p.health < retreatAt + (p.role === "recon" ? 15 : 0)
+            + (this.temper === "passive" ? 10 : this.temper === "aggressive" ? -5 : 0);
         // (soda and pills count: adrenaline heals over time, see pickHeal)
         const inv = p.invManager;
         const canHeal = inv.has("healthkit") || inv.has("bandage") || inv.has("painkiller") || inv.has("soda");
@@ -3324,6 +3431,14 @@ export class OfflineBot {
         }
         // finishing someone knocked right next to us heals more than hiding would
         if (lone && best?.downed && bestVisible && standing === 0 && v2.distance(best.pos, p.pos) < 10) this.retreating = false;
+        // losing the exchange going on right now (taking far more than we're dealing), already hurt and with
+        // something to heal with: back off and reset now, rather than trade down to nothing first
+        if (
+            BATTLE.loseTrade && !this.retreating && best && !p.downed && canHeal && !winning && sk.adapt > 0.1
+            && this.style !== "rusher" && p.health < 70 && this.takenNow > 30 && this.takenNow > this.dealtNow * 2 + 10
+        ) {
+            this.retreating = true;
+        }
         // probability bots: low, they back off to heal only if this low spell's roll says so
         if (this.prob && best && !p.downed) this.retreating = this.prob.retreats(canHeal, outnumbered);
         // still being shot at by someone out of view (on our own, see above): get out of the open first (cover from
@@ -3832,9 +3947,21 @@ export class OfflineBot {
             // (a Flag Man at any level: the flag is what makes them quick)
             const holsters = sk.holsters || isFlag(p.weapons[WeaponSlot.Melee].type);
             const travelling = holsters && !p.hasPerk("small_arms") && this.comms.time - this.lastThreatAt > 4 && v2.length(this.moveDir) > 0.1;
+            // the other gun's mag still low from the last fight: get it out and top it up too
+            const otherLow = !wantsReload && sk.topOffReload && sk.quickSwap && !p.isReloading()
+                && this.uses("reloadBoth") && this.comms.time - this.lastThreatAt > 2
+                ? GUN_SLOTS.find((s) => {
+                    const def = gunDef(p.weapons[s].type);
+                    return s !== cur && !!def && !isUtilityGun(p.weapons[s].type) && !def.ammoInfinite
+                        && p.weapons[s].ammo < def.maxClip * 0.6 && p.invManager.isValid(def.ammo)
+                        && p.invManager.get(def.ammo) > 0;
+                })
+                : undefined;
             if (wantsReload) {
                 // top off magazines when nothing is happening (before holstering)
                 if (!p.isReloading()) this.inputs.push(Input.Reload);
+            } else if (otherLow !== undefined) {
+                this.inputs.push(otherLow === WeaponSlot.Primary ? Input.EquipPrimary : Input.EquipSecondary);
             } else if (travelling) {
                 if (cur !== WeaponSlot.Melee && !p.isReloading()) this.inputs.push(Input.EquipMelee);
             } else if (cur !== bestSlot && (!curGun || this.gunScore(cur, dist) < bestScore)) {
@@ -3990,6 +4117,8 @@ export class OfflineBot {
             }
             return;
         }
+        // under 20 health after a fight: into cover first, and heal once there (see pickHide)
+        if (this.hide && !this.hide.arrived) return;
 
         // medic: every heal and boost also lands on teammates close by, so heal for the group, not just ourselves
         if (p.hasPerk("aoe_heal") && !(this.targetVisible && enemyDist < 20)) {
@@ -4028,7 +4157,9 @@ export class OfflineBot {
             if (p.health < sk.healAt) {
                 // a big wound (or not enough bandages to cover it) takes the kit; scratches take bandages
                 const bandages = count("bandage");
-                if (count("healthkit") && (missing >= 45 || bandages * 15 < missing - 15)) return use("healthkit");
+                // (with a fight likely, a medkit's six seconds is too long to be caught in: bandages unless it's bad)
+                const hurry = this.uses("quickHeal") && bandages > 0 && missing < 60 && this.expectFight();
+                if (count("healthkit") && !hurry && (missing >= 45 || bandages * 15 < missing - 15)) return use("healthkit");
                 if (bandages && missing >= 12) return use("bandage");
                 // out of real heals: adrenaline heals over time, so drink it right up
                 if (!bandages && !count("healthkit") && p.boost < 75) {
@@ -4050,6 +4181,188 @@ export class OfflineBot {
             // mid fight but out of their sight for a moment: a quick soda keeps healing through the fight
             use("soda");
         }
+    }
+
+    /**
+     * Nobody plays flat out all match: every half minute to a minute and a quarter a bot's mood shifts between
+     * aggressive, its usual self, and playing it safe (letting fights go, not chasing, backing off sooner). Its style,
+     * and a probability bot's focus, tilt which it gets.
+     */
+    rollTemper() {
+        const now = this.comms.time;
+        if (now < this.temperUntil) return;
+        // (not in the middle of a fight)
+        if (this.target && this.targetVisible) {
+            this.temperUntil = now + 5;
+            return;
+        }
+        this.temperUntil = now + util.random(30, 75);
+        let keen = this.chance("moodAggressive");
+        let safe = this.chance("moodPassive");
+        if (this.style === "rusher" || this.style === "hunter" || this.prob?.focus === "kills") {
+            keen += 0.15;
+            safe -= 0.1;
+        }
+        if (this.style === "survivor" || this.style === "marksman" || this.prob?.focus === "survival") {
+            keen -= 0.1;
+            safe += 0.15;
+        }
+        const r = Math.random();
+        this.temper = r < keen ? "aggressive" : r < Math.max(keen, 0) + Math.max(safe, 0) ? "passive" : "steady";
+    }
+
+    /**
+     * Under 20 health with a fight only just over (or still about, out of sight): get into cover from where it came
+     * from first, and heal there, rather than stand in the open with a medkit (a retreat does this already).
+     */
+    pickHide() {
+        const p = this.player;
+        const now = this.comms.time;
+        const inv = p.invManager;
+        const canHeal = inv.has("healthkit") || inv.has("bandage");
+        const seen = !!this.target && !this.target.dead && this.targetVisible;
+        const h = this.hide;
+        if (h && (p.downed || p.health >= 50 || !canHeal || now > h.until || this.retreating || seen)) this.hide = undefined;
+        if (p.health >= 35 || p.downed) this.hideRoll = undefined;
+        if (this.hide) {
+            if (!this.hide.arrived && v2.distance(p.pos, this.hide.pos) < 1.2) {
+                this.hide.arrived = true;
+                // time to heal up there
+                this.hide.until = now + 10;
+            }
+            return;
+        }
+        if (p.health >= 20 || p.downed || !canHeal || this.retreating || seen || this.outsideZone) return;
+        if (now - this.lastThreatAt > 10) return;
+        const t = this.target && !this.target.dead ? this.target : undefined;
+        const from = t
+            ? (this.lastSeenPos ?? t.pos)
+            : this.shotBy && !this.shotBy.dead && now - this.shotAt < 10
+            ? this.shotBy.pos
+            : now - this.lastSeenAt < 10
+            ? this.lastSeenPos
+            : undefined;
+        if (!from) return;
+        this.hideRoll ??= Math.random() < this.chance("lowCover");
+        if (!this.hideRoll) return;
+        // (once per low spell: if it doesn't work out, heal where we are)
+        this.hideRoll = false;
+        const spot = this.findCover(from);
+        if (!spot || v2.distance(spot, p.pos) > 18 || this.zoneUnsafe(spot)) return;
+        this.hide = {
+            pos: spot,
+            from: v2.copy(from),
+            until: now + 6,
+            arrived: v2.distance(spot, p.pos) < 1.2,
+            shoots: Math.random() < this.chance("retreatShoot"),
+        };
+    }
+
+    /**
+     * Over half health and the enemy has just ducked behind something: push them (most of the time), back off into
+     * cover, or wait 3 seconds with the gun on where they went and then decide again (see hidPush).
+     */
+    pickHidden() {
+        const p = this.player;
+        const t = this.target;
+        const now = this.comms.time;
+        const seen = this.lastSeenPos;
+        const hidden = !!t && !t.dead && !t.downed && !this.targetVisible && !!seen && now - this.lastSeenAt < 12
+            && v2.distance(t.pos, p.pos) < this.viewRange() && p.health > 50 && !p.downed && !this.retreating
+            && this.hasUsableGun();
+        if (!hidden) {
+            this.hid = undefined;
+            return;
+        }
+        const h = this.hid?.target === t ? this.hid : undefined;
+        if (h && (h.choice !== "wait" || now < h.until)) return;
+        // (only someone who's only just gone: one long gone is a chase like any other)
+        if (!h && now - this.lastSeenAt > 2) return;
+        const shift = this.temper === "passive" ? -0.25 : this.temper === "aggressive" ? 0.12 : 0;
+        const push = math.clamp(this.chance("hidPush") + shift, 0, 1);
+        const r = Math.random();
+        const choice = r < push ? "push" : r < push + (1 - push) * (2 / 3) ? "back" : "wait";
+        this.hid = { target: t!, choice, until: now + 3 };
+        if (choice === "back") {
+            const away = v2.normalizeSafe(v2.sub(p.pos, seen!), v2.randomUnit());
+            const run = v2.add(p.pos, v2.mul(away, 8));
+            this.hid.spot = this.findCover(seen!) ?? (this.isPathClear(p.pos, run) ? run : undefined);
+        }
+    }
+
+    /** Being shot at, or an enemy close to us or to `down`: too dangerous to kneel down for a revive. */
+    reviveDanger(down: Player | undefined): boolean {
+        const p = this.player;
+        if (this.comms.time - this.hurtAt < 2.5) return true;
+        if (this.threatsNear(p.pos, REVIVE_DANGER).length) return true;
+        return !!down && this.threatsNear(down.pos, REVIVE_DANGER).length > 0;
+    }
+
+    /**
+     * Some places draw people in whether or not anything is left in them: a club, a teahouse, a mansion, a bank. Now
+     * and then, with nothing going on, a bot goes to look round one nearby it hasn't been in (see landmark).
+     */
+    pickLandmark() {
+        const p = this.player;
+        const now = this.comms.time;
+        const here = this.comms.buildingAt(this.game, p.pos);
+        if (here && LANDMARK_RE.test(here.type)) this.landmarksSeen.add(here);
+        const l = this.landmark;
+        if (
+            l && (this.landmarksSeen.has(l.bld) || v2.distance(l.pos, p.pos) < 4 || now > l.until || this.target
+                || this.zoneUnsafe(l.pos))
+        ) {
+            this.landmarksSeen.add(l.bld);
+            this.landmark = undefined;
+        }
+        if (this.landmark || this.target || p.downed || p.layer !== 0 || now < this.landmarkAt) return;
+        this.landmarkAt = now + util.random(15, 25);
+        if (Math.random() >= this.chance("landmark")) return;
+        let best: { bld: Building; pos: Vec2 } | undefined;
+        let bestD = LANDMARK_RANGE;
+        for (const m of this.comms.landmarks(this.game)) {
+            if (this.landmarksSeen.has(m.bld) || this.zoneUnsafe(m.pos)) continue;
+            const d = v2.distance(m.pos, p.pos);
+            if (d < bestD) {
+                bestD = d;
+                best = m;
+            }
+        }
+        if (best) this.landmark = { bld: best.bld, pos: best.pos, until: now + bestD / 8 + 15 };
+    }
+
+    /** What others already on their way to (or at) a container cost it: a second one is fine, a third isn't. */
+    crateRivalCost(rivals: number): number {
+        return rivals >= 2 ? 16 : rivals * 4;
+    }
+
+    /**
+     * Walking round a crate while breaking it open (rolled once per crate, see circleCrate): the step to take, or
+     * undefined to stand and swing.
+     */
+    circleStep(o: Obstacle, aim: Vec2): Vec2 | undefined {
+        const p = this.player;
+        const now = this.comms.time;
+        let c = this.circle;
+        if (!c || c.id !== o.__id) {
+            const on = Math.random() < this.chance("circleCrate");
+            c = this.circle = { id: o.__id, on, side: Math.random() < 0.5 ? 1 : -1, flipAt: -Infinity };
+        }
+        if (!c.on) return undefined;
+        const round = v2.mul(v2.perp(aim), c.side);
+        // (anything in the way but the crate itself: back round the other way, and stop if that's blocked too)
+        const a = p.pos;
+        const b = v2.add(p.pos, v2.mul(round, 1.6));
+        for (const x of this.game.grid.intersectLineSegment(a, b)) {
+            if (x === o || x.__type !== ObjectType.Obstacle || !this.isBlocking(x)) continue;
+            if (!collider.intersectSegment(x.collider, a, b)) continue;
+            if (now - c.flipAt < 1.5) c.on = false;
+            c.side = -c.side;
+            c.flipAt = now;
+            return undefined;
+        }
+        // (leaning in a little to stay in reach)
+        return v2.normalizeSafe(v2.add(round, v2.mul(aim, 0.35)), round);
     }
 
     /** Enemies were seen near us recently, or the squad is about to go in. */
@@ -4358,10 +4671,12 @@ export class OfflineBot {
     isOthersCrate(o: Obstacle) {
         const p = this.player;
         const myDist = v2.distance(p.pos, o.pos);
+        let n = 0;
         for (const other of this.comms.playersNear(o.pos, 4)) {
             if (other === p || !util.sameLayer(other.layer, o.layer)) continue;
             const d = v2.distance(other.pos, o.pos);
-            if (d < 4 && d < myDist) return true;
+            // (one other at it is fine: two can break one open together; a third leaves it to them)
+            if (d < 4 && d < myDist && ++n >= 2) return true;
         }
         return false;
     }
@@ -4454,7 +4769,7 @@ export class OfflineBot {
             const mine = !!this.sweep && o.parentBuilding === this.sweep;
             if (mine) return 18;
             return pullOf(o) * 0.6 + (this.sweptByOther(o) ? this.sharePenalty(o) : 0)
-                - this.rivalsFor(o.pos, v2.distance(p.pos, o.pos), 10) * 12;
+                - this.crateRivalCost(this.rivalsFor(o.pos, v2.distance(p.pos, o.pos), 10));
         };
         let bestCrate: Obstacle | undefined;
         let bestCrateScore = this.crateTarget
@@ -5179,6 +5494,15 @@ export class OfflineBot {
 
         this.aimOffset = v2.lerp(Math.min(dt * 4, 1), this.aimOffset, this.aimOffsetGoal);
         this.prob?.update(dt);
+        // how long we've stayed on the target (a moment out of view is fine, longer starts the aim over)
+        if (this.target && this.targetVisible) {
+            if (this.target !== this.trackTarget) this.trackTime = 0;
+            this.trackTarget = this.target;
+            this.trackTime += dt;
+        } else if (!this.target || now - this.lastSeenAt > 0.6) {
+            this.trackTarget = undefined;
+            this.trackTime = 0;
+        }
 
         const gas = game.gas;
         let outsideZone = this.zoneUnsafe(p.pos);
@@ -5321,6 +5645,15 @@ export class OfflineBot {
                     const seen = this.lastSeenPos;
                     if (v2.distance(seen, p.pos) > 2) aim = v2.normalizeSafe(v2.sub(seen, p.pos), dir);
                 }
+                // they ducked behind something and we decided to back off, or to wait a moment with the gun on the
+                // spot (see pickHidden)
+                const hid = this.hid?.target === target ? this.hid : undefined;
+                if (hid && hid.choice !== "push") {
+                    const spot = hid.choice === "back" ? hid.spot : undefined;
+                    move = spot && v2.distance(spot, p.pos) > 1 ? this.moveTo(spot, dt) : v2.create(0, 0);
+                    const seen = this.lastSeenPos ?? target.pos;
+                    if (v2.distance(seen, p.pos) > 2) aim = v2.normalizeSafe(v2.sub(seen, p.pos), dir);
+                }
                 // support fire: keep the spot they ducked behind under fire so teammates can move up on them
                 if (
                     (p.role === "lieutenant" || p.role === "captain") && usingGun && weapDef.fireMode === "auto"
@@ -5345,7 +5678,8 @@ export class OfflineBot {
                 const styleRange = this.styleDef.range * (isShotgun ? 0.33 : 1);
                 ideal = Math.max(
                     isShotgun ? 3 : 5,
-                    ideal + this.battle.range + styleRange + (this.prob?.rangeAdd() ?? 0),
+                    ideal + this.battle.range + styleRange + (this.prob?.rangeAdd() ?? 0)
+                        + (this.temper === "passive" ? 3 : this.temper === "aggressive" ? -2 : 0),
                 );
                 if (this.punish) ideal = Math.min(ideal, isShotgun ? 4 : 8);
                 // knocked, with their friends close by: walking in to finish them walks into the friends. Finish
@@ -5589,8 +5923,8 @@ export class OfflineBot {
                 }
             }
             aim = this.targetVisible ? v2.normalizeSafe(v2.sub(target.pos, p.pos), move) : move;
-            // still shoot back if cornered (a probability bot shoots back the whole way)
-            if (this.prob && this.targetVisible) {
+            // shooting back the whole way (this retreat's roll, see retreatShoot), or only once cornered
+            if (this.retreatShoots && this.targetVisible) {
                 const back = this.coverFire(target, healing);
                 if (back) aim = back;
             } else if (this.targetVisible && v2.distance(p.pos, target.pos) < 10 && this.reactionTimer <= 0) {
@@ -5600,6 +5934,14 @@ export class OfflineBot {
                 this.shootStart = this.tapTimer <= 0;
                 if (this.shootStart) this.tapTimer = 0.15;
             }
+        } else if (intent === "hide" && this.hide) {
+            // under 20 health: into cover from where the danger was, then heal there with the gun that way
+            const h = this.hide;
+            move = v2.distance(p.pos, h.pos) > 1 ? this.moveTo(h.pos, dt) : v2.create(0, 0);
+            if (h.arrived || v2.distance(p.pos, h.pos) < 4) aim = v2.normalizeSafe(v2.sub(h.from, p.pos), this.aimDir);
+        } else if (intent === "landmark" && this.landmark) {
+            move = this.moveTo(this.landmark.pos, dt);
+            if (this.deadEndTime > 3) this.landmark = undefined;
         } else if (intent === "zone") {
             // the way into the zone runs through something breakable: smash it rather than walk into it
             const blocker = this.clearTarget && !this.clearTarget.dead ? this.smash(this.clearTarget) : undefined;
@@ -5640,8 +5982,10 @@ export class OfflineBot {
                 if (p.actionType === GameConfig.Action.None) {
                     // a paramedic carries them out instead of sitting still under fire for the revive
                     const input = this.shouldCarry(this.reviveTarget) ? Input.Carry : Input.Revive;
+                    // (it got dangerous since we decided: not kneeling down now, see reviveDanger)
+                    const risky = input === Input.Revive && p.role !== "paramedic" && this.reviveDanger(this.reviveTarget);
                     // never press Carry twice in a tick: with nobody left to pick up it puts everyone down
-                    if (!this.inputs.includes(input)) this.inputs.push(input);
+                    if (!risky && !this.inputs.includes(input)) this.inputs.push(input);
                 }
             }
         } else if (intent === "rally" && this.rallyPos) {
@@ -5742,6 +6086,8 @@ export class OfflineBot {
                 if (hit.blocked && v2.distance(p.pos, stand) < 1) this.crateTimer += dt * 4;
                 // at the spot but the swing still falls short: lean in
                 move = hit.move ?? (v2.distance(p.pos, stand) < 1 ? hit.aim : this.moveTo(stand, dt));
+                // in reach: some walk round it as they swing (see circleCrate)
+                if (hit.move && v2.length(hit.move) < 0.01) move = this.circleStep(this.crateTarget, hit.aim) ?? move;
             } else {
                 move = this.moveTo(stand, dt);
             }
@@ -5829,6 +6175,7 @@ export class OfflineBot {
         if (
             !carrying && target && this.targetVisible && intent !== "fight" && intent !== "retreat"
             && intent !== "crawl" && !this.passing && !this.prob?.ignoresFire()
+            && !(intent === "hide" && !this.hide?.shoots)
         ) {
             const coverAim = this.coverFire(target, healing || reviving);
             if (coverAim) aim = coverAim;
@@ -5884,6 +6231,28 @@ export class OfflineBot {
         // on the stairs the feelers see walls of the floor we're leaving (we switch floors halfway): walk straight
         this.moveDir = this.unstuckTimer > 0 || p.layer >= 2 ? this.goalDir : this.steer(this.goalDir, smashing);
 
+        // nobody in view, but someone was a moment ago: keep the gun on where they were, like a person would,
+        // rather than looking wherever we walk (their reappearance then needs no turn)
+        if (BATTLE.watchDanger && !aim && !carrying && !this.throwPlan && !p.downed && sk.adapt > 0) {
+            const seen = this.lastSeenPos;
+            const d = seen ? v2.distance(seen, p.pos) : 0;
+            if (seen && now - this.lastSeenAt < 6 && d > 3 && d < 45) aim = v2.normalizeSafe(v2.sub(seen, p.pos), this.aimDir);
+        }
+        // just dropped them: keep firing at the spot a moment longer, like most people do (see shootDead)
+        const ak = this.afterKill;
+        const fresh = !!this.target && !this.target.dead && this.targetVisible;
+        if (ak && (now > ak.until || carrying || p.downed || fresh || this.throwPlan)) {
+            this.afterKill = undefined;
+        } else if (ak) {
+            const w = p.weapons[p.curWeapIdx];
+            if (gunDef(w.type) && w.ammo > 0) {
+                const to = v2.sub(ak.pos, p.pos);
+                aim = v2.normalizeSafe(v2.add(to, this.aimMiss(v2.length(to))), this.aimDir);
+                this.shoot = true;
+                this.shootStart = this.tapTimer <= 0;
+                if (this.shootStart) this.tapTimer = 0.15;
+            }
+        }
         // aim: look where we're going when not fighting; turn speed is limited by skill
         if (this.throwPlan) aim = v2.normalizeSafe(v2.sub(this.throwPlan.at, p.pos), this.aimDir);
         this.desiredAim = aim ?? (v2.length(this.moveDir) > 0 ? this.moveDir : this.aimDir);
@@ -7928,6 +8297,10 @@ export class OfflineBot {
                 return !p.downed && !!this.crateTarget && !this.crateTarget.dead;
             case "cutFlag":
                 return !p.downed && !!this.flagTarget && !this.flagTarget.dead;
+            case "hide":
+                return !p.downed && !!this.hide;
+            case "landmark":
+                return !p.downed && !!this.landmark;
             case "wander":
                 return !p.downed;
         }
@@ -7976,6 +8349,9 @@ export class OfflineBot {
         const keep = Math.exp(-dt / 30);
         this.dealtEw = this.dealtEw * keep + dealt;
         this.takenEw = this.takenEw * keep + taken;
+        const keepNow = Math.exp(-dt / 3);
+        this.dealtNow = this.dealtNow * keepNow + dealt;
+        this.takenNow = this.takenNow * keepNow + taken;
         // small samples count for little: a single stray shot isn't a trend
         this.form = math.clamp((this.dealtEw - this.takenEw) / Math.max(this.dealtEw + this.takenEw, 60), -1, 1);
 
@@ -8022,6 +8398,8 @@ export class OfflineBot {
         const ready = this.readiness;
         const lootScale = 1 - a * 0.5 * ready * (0.4 + 0.6 * this.lateness);
         const hungry = a * 12 * (0.5 - ready);
+        // 1: in an aggressive mood, -1: playing it safe (see rollTemper)
+        const mood = this.temper === "aggressive" ? 1 : this.temper === "passive" ? -1 : 0;
 
         consider("grabGun", 90);
         consider("retreat", 85);
@@ -8049,6 +8427,12 @@ export class OfflineBot {
             // they ran into the gas (or a strike zone): let it finish them rather than follow
             if (this.deadly(this.lastSeenPos ?? target.pos)) chase -= 35;
             chase += this.battle.chase;
+            // the mood we're in: keen, or happy to let them go (unless they're nearly done)
+            if (mood > 0) chase += 10;
+            else if (mood < 0 && !(target.downed || target.health < 30)) chase -= 15;
+            // they ducked behind something: pushing them goes ahead; backing off and waiting happen here too
+            const hid = this.hid?.target === target ? this.hid.choice : undefined;
+            if (hid) chase += hid === "push" ? 15 : 20;
             consider("chase", chase);
         }
         // the gas: urgent when it's on us, pressing when it's about to close
@@ -8065,7 +8449,10 @@ export class OfflineBot {
             // (a paramedic doesn't wait for the fight to end: it scoops them up and carries them out, see
             // shouldCarry, unless the enemy is right on it)
             const paramedic = p.role === "paramedic" && p.carryTargets.length < 2 && dist > 7;
-            consider("revive", threat ? (paramedic ? 80 : close && dist > 12 ? 78 : 40) : inGas ? 88 : 82);
+            // being shot, or an enemy close to us or them: no kneeling down for it now (a paramedic carries them off)
+            if (paramedic || !this.reviveDanger(down)) {
+                consider("revive", threat ? (paramedic ? 80 : close && dist > 12 ? 78 : 40) : inGas ? 88 : 82);
+            }
         }
         consider("clear", 65);
         // a teammate asked us for heals or ammo: quick to do and it keeps them alive (beats rallying and plans)
@@ -8083,13 +8470,13 @@ export class OfflineBot {
                 return def ? gunRating(def) : 0;
             }),
         );
-        consider("airdrop", 60 + (best < 60 ? 10 : 0) + hungry + style.airdrop);
+        consider("airdrop", 60 + (best < 60 ? 10 : 0) + hungry + style.airdrop + mood * 6);
         consider("plan", this.plan?.strategy === "push" ? 55 : 44);
         if (this.duty) consider("duty", this.duty.score);
         consider(
             "hunt",
             (p.health > 40 ? 35 : 15) + a * (20 * (ready - 0.5) + 15 * ready * this.lateness + 10 * this.form)
-                + style.hunt,
+                + style.hunt + (mood > 0 ? 12 : mood < 0 ? -20 : 0),
         );
         // loot and crates: as much as they're worth (an unarmed bot's gun, a medkit when hurt...)
         if (this.lootTarget) {
@@ -8110,6 +8497,10 @@ export class OfflineBot {
         }
         // an enemy Flag Man's planted flag speeds up their side's shooting: cut it down (better bots care more)
         if (this.flagTarget) consider("cutFlag", 35 + 4 * sk.level);
+        // under 20 health after a fight: cover before healing (see pickHide)
+        consider("hide", 84);
+        // a club, teahouse, mansion or bank close by: worth a look (see pickLandmark)
+        consider("landmark", 34);
         consider("wander", 1);
 
         // probability bots: hanging back from a squad, diving for loot under fire, going it alone
@@ -8165,7 +8556,9 @@ export class OfflineBot {
         // badly hurt and they're fresh: a fifth of the deaths were fights started 30 health behind. Heal first
         const hurt = this.uses("hurtPass") && p.health + 30 < t.health ? this.skill.counterplay : 0;
         // (probability bots: playing for kills takes them all the more, playing to survive leaves them)
-        return this.styleDef.caution * 25 + losing * 30 + hurt * 25 + (this.prob?.passAdd() ?? 0);
+        // (and our mood: playing it safe lets most of them go)
+        const mood = this.temper === "passive" ? 30 : this.temper === "aggressive" ? -15 : 0;
+        return this.styleDef.caution * 25 + losing * 30 + hurt * 25 + (this.prob?.passAdd() ?? 0) + mood;
     }
 
     /**
