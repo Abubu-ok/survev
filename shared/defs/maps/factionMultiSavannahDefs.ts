@@ -11,7 +11,7 @@ const mapDef: PartialMapDef = {
         icon: "img/gui/star.svg",
         buttonCss: "btn-mode-faction-multi",
         buttonText: "multi",
-        backgroundImg: "img/main_splash_0_7_0.png",
+        backgroundImg: "img/splashes/multifactions.webp",
     },
     assets: {
         audio: [
@@ -81,7 +81,7 @@ const mapDef: PartialMapDef = {
             { name: "coconut_01", channel: "sfx" },
             { name: "potato_pickup_01", channel: "ui" },
         ],
-        atlases: ["loadout", "shared", "multifaction", "savannah"],
+        atlases: ["loadout", "shared", "multifaction", "savannah_no_multifaction"],
     },
     biome: {
         colors: {
@@ -102,6 +102,7 @@ const mapDef: PartialMapDef = {
     gameMode: {
         maxPlayers: 100,
         sniperMode: true,
+        botFill: { fillTo: 100 },
         factionMode: true,
         multiFactionMode: true,
         factions: 4,
@@ -270,6 +271,17 @@ const mapDef: PartialMapDef = {
                     role: "bugler",
                     circleIdx: 0,
                     wait: 74,
+                },
+                {
+                    role: "flag_man",
+                    circleIdx: 0,
+                    wait: 76,
+                },
+                {
+                    // only goes to players who turned on "Paramedic, Nukr + Flag Man"
+                    role: "paramedic",
+                    circleIdx: 0,
+                    wait: 78,
                 },
             ],
         },
@@ -615,6 +627,31 @@ const mapDef: PartialMapDef = {
         ],
         tier_flare_gun_pillbox: [
             { name: "no2mk5", count: 1, weight: 1},
+        ],
+        // the gold statues and the cloud bunker's mystery crate, as on the other 25v25v25v25 maps and Savannah
+        tier_statue_gold: [
+            { name: "tier_throwables", count: 2, weight: 1 },
+            { name: "tier_airdrop_scopes", count: 1, weight: 1 },
+        ],
+        tier_statue_gold_perks: [{ name: "", count: 1, weight: 1 }],
+        tier_statue_gold_potato: [{ name: "", count: 1, weight: 1 }],
+        tier_perks_rare: [
+            { name: "windwalk", count: 1, weight: 1 },
+            { name: "high_velocity", count: 1, weight: 1 },
+            { name: "amped_explosives", count: 1, weight: 1 },
+            { name: "splinter", count: 1, weight: 1 },
+            { name: "small_arms", count: 1, weight: 1 },
+            { name: "takedown", count: 1, weight: 1 },
+            { name: "bonus_22", count: 1, weight: 1 },
+            { name: "bonus_9mm", count: 1, weight: 1 },
+            { name: "bonus_45", count: 1, weight: 1 },
+        ],
+        tier_cloud_mystery: [
+            { name: "p90", count: 1, weight: 1 },
+            { name: "american180", count: 1, weight: 1 },
+            { name: "marlin25mg", count: 1, weight: 1 },
+            { name: "hdm_dual", count: 1, weight: 1 },
+            { name: "fiveseven_dual", count: 1, weight: 1 },
         ],
     },
     mapGen: {

@@ -1637,7 +1637,10 @@ export class GameMap {
 
                 const divisions = 10;
                 let divisionIdx: number;
-                const teamId = teamOverrides[type] ?? ("teamId" in def ? def.teamId : undefined);
+                const defTeam = teamOverrides[type] ?? ("teamId" in def ? def.teamId : undefined);
+                // only red (1) and blue (2) have a side here: the multi-faction buildings (logging camps, team 3)
+                // spawn anywhere
+                const teamId = defTeam && defTeam <= 2 ? defTeam : undefined;
                 if (teamId) {
                     if (teamObjects.includes(type)) {
                         // picks any of the divisions on the team's side (0-4 for red, 5-9 for blue)

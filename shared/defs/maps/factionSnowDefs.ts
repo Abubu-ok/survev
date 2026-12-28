@@ -24,7 +24,7 @@ const mapDef: PartialMapDef = {
         icon: "img/gui/star.svg",
         buttonCss: "btn-mode-faction-snow",
         buttonText: "50v50",
-        backgroundImg: "img/main_splash_0_7_0.png",
+        backgroundImg: "img/splashes/snow.webp",
     },
     assets: {
         audio: [
@@ -95,7 +95,7 @@ const mapDef: PartialMapDef = {
             { name: "snowball_02", channel: "sfx" },
             { name: "snowball_pickup_01", channel: "ui" },
         ],
-        atlases: ["loadout", "shared", "faction", "snow", "factionSnow"],
+        atlases: ["loadout", "shared", "faction", "snow_no_faction", "factionSnow"],
     },
     biome: {
         colors: {

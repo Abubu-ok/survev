@@ -97,6 +97,7 @@ const mapDef: PartialMapDef = {
     },
     gameMode: {
         maxPlayers: 100,
+        botFill: { fillTo: 100 },
         factionMode: true,
         factions: 2,
     },
@@ -239,6 +240,17 @@ const mapDef: PartialMapDef = {
                     role: "bugler",
                     circleIdx: 0,
                     wait: 74,
+                },
+                {
+                    role: "flag_man",
+                    circleIdx: 0,
+                    wait: 76,
+                },
+                {
+                    // only goes to players who turned on "Paramedic, Nukr + Flag Man"
+                    role: "paramedic",
+                    circleIdx: 0,
+                    wait: 78,
                 },
             ],
         },

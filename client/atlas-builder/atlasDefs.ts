@@ -1,5 +1,6 @@
 import type { Atlas } from "../../shared/defs/mapDefs.ts";
 import { BeachAtlas } from "./defs/beach.ts";
+import { BuildingSprites } from "./defs/buildings.ts";
 import { CobaltAtlas } from "./defs/cobalt.ts";
 import { DesertAtlas } from "./defs/desert.ts";
 import { FactionAtlas } from "./defs/faction.ts";
@@ -26,18 +27,31 @@ function without(atlas: AtlasDef, loadedWith: AtlasDef): AtlasDef {
     return { images: atlas.images.filter((img) => !have.has(img)) };
 }
 
+/** Every sprite of the given atlases, once each. */
+function combine(...atlases: AtlasDef[]): AtlasDef {
+    return { images: [...new Set(atlases.flatMap((a) => a.images))] };
+}
+
 export const Atlases: Record<Atlas, AtlasDef> = {
     loadout: LoadoutAtlas,
     shared: SharedAtlas,
     main: MainAtlas,
     desert: DesertAtlas,
     faction: FactionAtlas,
-    factionSnow: FactionSnowAtlas,
+    // Supernova's winter 50v50 loads faction + snow + its own
+    factionSnow: without(FactionSnowAtlas, combine(FactionAtlas, SnowAtlas, SharedAtlas, LoadoutAtlas)),
+    snow_no_faction: without(SnowAtlas, FactionAtlas),
     multifaction: MultiFactionAtlas,
     // 25v25v25v25 spring loads main + multifaction, the snow one multifaction + snow
     multifaction_no_main: without(MultiFactionAtlas, MainAtlas),
     snow_no_multifaction: without(SnowAtlas, MultiFactionAtlas),
     turkey_no_multifaction: without(TurkeyAtlas, MultiFactionAtlas),
+    savannah_no_multifaction: without(SavannahAtlas, MultiFactionAtlas),
+    // Supernova's cobalt 50v50: cobalt's buildings plus main's and savannah's, and the cloud bunker
+    cobalt_faction: without(
+        combine(MainAtlas, CobaltAtlas, SavannahAtlas, { images: BuildingSprites.bunker_cloud }),
+        combine(FactionAtlas, SharedAtlas, LoadoutAtlas),
+    ),
     halloween: HalloweenAtlas,
     potato: PotatoAtlas,
     snow: SnowAtlas,

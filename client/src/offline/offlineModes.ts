@@ -44,6 +44,14 @@ export const BOT_MATCH_MODES: BotMatchMode[] = [
     { label: "Woods Summer", mapName: "woods_summer", teamMode: TeamMode.Solo },
     { label: "Turkey 25v25v25v25", mapName: "faction_multi_turkey", teamMode: TeamMode.Squad },
     { label: "Jungle", mapName: "jungle", teamMode: TeamMode.Solo },
+    // Supernova's
+    { label: "Winter 50v50", mapName: "faction_snow", teamMode: TeamMode.Squad },
+    { label: "Night 50v50", mapName: "faction_night", teamMode: TeamMode.Squad },
+    { label: "Woods 50v50", mapName: "faction_woods", teamMode: TeamMode.Squad },
+    { label: "Spring Woods 50v50", mapName: "faction_woods_spring", teamMode: TeamMode.Squad },
+    { label: "Cobalt 50v50", mapName: "faction_cobalt", teamMode: TeamMode.Squad },
+    { label: "Savannah 25v25v25v25", mapName: "faction_multi_savannah", teamMode: TeamMode.Squad },
+    { label: "Blizzard", mapName: "blizzard", teamMode: TeamMode.Solo },
 ];
 
 export const TEAM_SIZES: Array<{ teamMode: TeamMode; label: string }> = [

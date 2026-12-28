@@ -11,7 +11,7 @@ const mapDef: PartialMapDef = {
         icon: "img/gui/star.svg",
         buttonCss: "btn-mode-faction",
         buttonText: "50v50",
-        backgroundImg: "img/main_splash_0_7_0.png",
+        backgroundImg: "img/splashes/cobalt.webp",
     },
     assets: {
         audio: [
@@ -84,7 +84,7 @@ const mapDef: PartialMapDef = {
             { name: "vault_change_03", channel: "sfx" },
             { name: "watering_01", channel: "sfx" },
         ],
-        atlases: ["loadout", "main", "shared", "faction", "cobalt"],
+        atlases: ["loadout", "shared", "faction", "cobalt_faction"],
     },
     biome: {
         colors: {
@@ -100,6 +100,7 @@ const mapDef: PartialMapDef = {
     },
     gameMode: {
         maxPlayers: 100,
+        botFill: { fillTo: 100 },
         factionMode: true,
         factions: 2,
         perkMode: true,
@@ -244,6 +245,17 @@ const mapDef: PartialMapDef = {
                     role: "bugler",
                     circleIdx: 0,
                     wait: 74,
+                },
+                {
+                    role: "flag_man",
+                    circleIdx: 0,
+                    wait: 76,
+                },
+                {
+                    // only goes to players who turned on "Paramedic, Nukr + Flag Man"
+                    role: "paramedic",
+                    circleIdx: 0,
+                    wait: 78,
                 },
             ]
         },
