@@ -5129,6 +5129,11 @@ export class Player extends BaseGameObject {
         }
     }
 
+    /** the map's base move speed multiplier (the Blizzard slows everyone down), 1 on other maps */
+    speedMult(): number {
+        return this.game.map.mapDef.gameConfig.playerSpeedMult ?? 1;
+    }
+
     recalculateSpeed(hasTreeClimbing: boolean): void {
         if (this.debug.speedEnabled) {
             this.speed = this.debug.speed;
@@ -5136,15 +5141,15 @@ export class Player extends BaseGameObject {
             // prevents self reviving players from getting an unnecessary speed boost
             if (this.action.targetId && !(this.downed && this.hasPerk("self_revive"))) {
                 // player reviving
-                this.speed = GameConfig.player.downedMoveSpeed + 2; // not specified in game config so i just estimated
+                this.speed = (GameConfig.player.downedMoveSpeed + 2) * this.speedMult(); // not specified in game config so i just estimated
             } else {
                 // player being revived
-                this.speed = GameConfig.player.downedRezMoveSpeed;
+                this.speed = GameConfig.player.downedRezMoveSpeed * this.speedMult();
             }
         } else if (this.downed) {
-            this.speed = GameConfig.player.downedMoveSpeed;
+            this.speed = GameConfig.player.downedMoveSpeed * this.speedMult();
         } else {
-            this.speed = GameConfig.player.moveSpeed;
+            this.speed = GameConfig.player.moveSpeed * this.speedMult();
         }
 
         // if melee is selected increase speed

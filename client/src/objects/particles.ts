@@ -3831,6 +3831,18 @@ const EmitterDefs: Record<string, EmitterDef> = {
         maxCount: Number.MAX_VALUE,
         zOrd: 999,
     },
+    blizzard_snow: {
+        particle: "snow",
+        rate: new Range(0.0010, 0.0017),
+        maxRate: new Range(0.0060, 0.085),
+        maxElapsed: 250,
+        radius: 70,
+        speed: new Range(50, 70),
+        angle: Math.PI * 0.2,
+        rot: new Range(0, Math.PI * 2),
+        maxCount: Number.MAX_VALUE,
+        zOrd: 999,
+    },
 
     // Healing Particles
 

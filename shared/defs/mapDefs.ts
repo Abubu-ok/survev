@@ -35,6 +35,7 @@ import { WoodsSummer } from "./maps/woodsSummerDefs.ts";
 import { FactionWoods } from "./maps/factionWoodsDefs.ts";
 import { FactionWoodsSpring } from "./maps/factionWoodsSpringDefs.ts";
 import { FactionCobalt } from "./maps/factionCobaltDefs.ts";
+import { Blizzard } from "./maps/blizzardDefs.ts";
 
 export type Atlas =
     | "loadout"
@@ -64,6 +65,7 @@ const _MapDefs = {
     remnant: Remnant,
     faction_multi_savannah: FactionMultiSavannah,
     faction: Faction,
+    blizzard: Blizzard,
     faction_cobalt: FactionCobalt,
     faction_woods: FactionWoods,
     faction_woods_spring: FactionWoodsSpring,
@@ -235,6 +237,8 @@ export interface MapDef {
         bleedDamage: number;
         bleedDamageMult: number;
         gasDamageScaleMult: number;
+        /** multiplies everyone's base move speed (the Blizzard's 0.85), 1 when unset */
+        playerSpeedMult?: number;
     };
     lootTable: Record<
         string,
