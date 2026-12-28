@@ -99,6 +99,27 @@ export const PROB_RULES = {
     killFocus: { p: 0.5, trend: 1 },
     /** shot from far off (a new spell of being shot at): stands there doing nothing, confused (see confusedTimeAt) */
     confused: { p: 0.4, trend: -1 },
+
+    // --- every bot: the classic bots roll these too (see OfflineBot.chance) ---
+    /** under 20 health after a fight: into cover first, and only then heal (rolled once each time it gets that low) */
+    lowCover: { p: 0.85, trend: 1 },
+    /** backing off under 20 health (a classic bot: any time it backs off): shoots back on the way (once per retreat) */
+    retreatShoot: { p: 0.5, trend: 0 },
+    /** goes to look round a club, teahouse, mansion or bank nearby, looted or not (rolled every 20s or so) */
+    landmark: { p: 0.25, trend: 0 },
+    /** circles round a crate while breaking it open (rolled once per crate) */
+    circleCrate: { p: 0.2, trend: 1 },
+    /**
+     * over half health, the enemy just ducked behind something: push them. The rest of the time it backs off (two
+     * parts in three) or waits 3 seconds and decides again (see OfflineBot.pickHidden)
+     */
+    hidPush: { p: 0.7, trend: 1 },
+    /** just killed someone: keeps shooting where they were for a moment */
+    shootDead: { p: 0.9, trend: -1 },
+    /** mood for the next half minute or so: plays aggressively (see OfflineBot.rollTemper) */
+    moodAggressive: { p: 0.3, trend: 0 },
+    /** ...or plays it safe: lets fights go, doesn't chase, backs off sooner. The rest of the time: its usual self */
+    moodPassive: { p: 0.25, trend: 0 },
 } satisfies Record<string, { p: number; trend: Trend }>;
 export type ProbRule = keyof typeof PROB_RULES;
 
@@ -132,8 +153,8 @@ export type Focus = "kills" | "survival";
  * and heals up. (How it picks what to do is shifted as well: see ProbBrain.weigh and passAdd.)
  */
 const FOCUS_SHIFT: Record<Focus, Partial<Record<ProbRule, number>>> = {
-    kills: { pushOnReload: 0.2, pushSquad: 0.2, retreatHeal: -0.15, comboMelee: 0.05 },
-    survival: { pushOnReload: -0.15, pushSquad: -0.3, retreatHeal: 0.3, cover: 0.15, bushCamp: 0.02 },
+    kills: { pushOnReload: 0.2, pushSquad: 0.2, retreatHeal: -0.15, comboMelee: 0.05, hidPush: 0.1 },
+    survival: { pushOnReload: -0.15, pushSquad: -0.3, retreatHeal: 0.3, cover: 0.15, bushCamp: 0.02, hidPush: -0.15 },
 };
 /** How long a confused bot stands there (see the confused rule): 2.6s at level 1, 2s at 4-5, 1.2s at 10. */
 export function confusedTimeAt(level: number): number {
