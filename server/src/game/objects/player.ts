@@ -5008,7 +5008,10 @@ export class Player extends BaseGameObject {
         return math.max(rally, this.flagZoneMult);
     }
 
-    /** Flag Man swings their flag: everyone on the team nearby (themselves too) attacks faster for a few seconds */
+    /**
+     * Flag Man swings their flag: everyone on the team nearby (themselves too) attacks faster for a few seconds
+     * and gets some adrenaline
+     */
     raiseFlag(): void {
         if (this.rallyCooldown > 0) return;
         const props = PerkProperties.rally;
@@ -5017,9 +5020,9 @@ export class Player extends BaseGameObject {
         const color = FLAG_EMOTE_COLORS[this.teamId];
         for (const player of affected) {
             player.rallyTicker = props.duration;
-            if (color && player.__id != this.__id) {
-                this.game.playerBarn.addEmote(`emote_flag_rally_${color}`, player.__id);
-            }
+            if (!player.downed) player.boost = math.clamp(player.boost + props.boost, player.minBoost, 100);
+            // (the Flag Man gets one too: the only sign their rally went off)
+            if (color) this.game.playerBarn.addEmote(`emote_flag_rally_${color}`, player.__id);
         }
     }
 

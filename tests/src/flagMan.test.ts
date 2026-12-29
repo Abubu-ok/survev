@@ -65,29 +65,40 @@ test("Flag Man with the flag out: faster than anyone with no adrenaline, slower 
     expect(flagFull / plainFull).toBeLessThan(1.1);
 });
 
-test("Rally: a swing of the flag speeds up nearby allies' swings and gun fire by 1.15x for 3 seconds, every 12", () => {
-    const { flagMan, mate, farMate, enemy } = setup();
+test("Rally: a swing of the flag speeds up nearby allies' swings and gun fire by 1.25x for 5 seconds, every 10", () => {
+    const { game, flagMan, mate, farMate, enemy } = setup();
     const props = PerkProperties.rally;
-    expect(props.attackSpeedMult).toBe(1.15);
+    expect(props.attackSpeedMult).toBe(1.25);
+    expect(props.duration).toBe(5);
+    expect(props.cooldown).toBe(10);
 
+    mate.boost = 10;
     swing(flagMan);
+    // and 20 adrenaline each
+    expect(mate.boost).toBe(10 + props.boost);
+    expect(farMate.boost).toBe(0);
+    expect(enemy.boost).toBe(0);
+    // the rally shows over the Flag Man's head too, not only over the allies'
+    const rallied = game.playerBarn.emotes.filter((e) => e.type === "emote_flag_rally_red").map((e) => e.playerId);
+    expect(rallied).toContain(flagMan.__id);
+    expect(rallied).toContain(mate.__id);
     expect(flagMan.rallyCooldown).toBe(props.cooldown);
     expect(mate.rallyTicker).toBe(props.duration);
     expect(flagMan.rallyTicker).toBe(props.duration);
     // out of reach, or the other side: nothing
     expect(farMate.rallyTicker).toBe(0);
     expect(enemy.rallyTicker).toBe(0);
-    expect(mate.attackSpeedMult()).toBeCloseTo(1.15);
+    expect(mate.attackSpeedMult()).toBeCloseTo(1.25);
 
-    // a gun fires 1.15x as often, and so does a melee swing
+    // a gun fires 1.25x as often, and so does a melee swing
     mate.weaponManager.setWeapon(WeaponSlot.Primary, "ak47", 30);
     mate.weaponManager.setCurWeapIndex(WeaponSlot.Primary);
     mate.weaponManager.fireWeapon(false);
     const ak = GameObjectDefs.typeToDef("ak47", "gun");
-    expect(mate.weapons[WeaponSlot.Primary].cooldown).toBeCloseTo(ak.fireDelay / 1.15);
+    expect(mate.weapons[WeaponSlot.Primary].cooldown).toBeCloseTo(ak.fireDelay / 1.25);
     swing(mate);
     expect(mate.weapons[WeaponSlot.Melee].cooldown).toBeCloseTo(
-        GameObjectDefs.typeToDef(mate.weapons[WeaponSlot.Melee].type, "melee").attack.cooldownTime / 1.15,
+        GameObjectDefs.typeToDef(mate.weapons[WeaponSlot.Melee].type, "melee").attack.cooldownTime / 1.25,
     );
 
     // still cooling down: another swing rallies nobody
@@ -96,11 +107,11 @@ test("Rally: a swing of the flag speeds up nearby allies' swings and gun fire by
     expect(mate.rallyTicker).toBe(0);
 
     // wears off
-    for (let i = 0; i < 40; i++) flagMan.game.playerBarn.update(0.1);
+    for (let i = 0; i < 60; i++) flagMan.game.playerBarn.update(0.1);
     expect(flagMan.attackSpeedMult()).toBe(1);
 });
 
-test("Hold the Line: the flag is planted where they die; allies inside its circle attack 1.2x as fast until an enemy's melee cuts it down", () => {
+test("Hold the Line: the flag is planted where they die; allies inside its circle attack 1.25x as fast until an enemy's melee cuts it down", () => {
     const { game, flagMan, mate, farMate, enemy } = setup();
     const at = v2.copy(flagMan.pos);
     flagMan.kill({ amount: 999, damageType: GameConfig.DamageType.Player, dir: v2.create(1, 0) });
@@ -114,9 +125,11 @@ test("Hold the Line: the flag is planted where they die; allies inside its circl
     expect(game.lootBarn.loots.some((l) => l.type === "flag_red")).toBe(false);
 
     const zone = MapObjectDefs.typeToDef(flag.type, "obstacle").flagZone!;
-    expect(zone.attackSpeedMult).toBe(1.2);
+    expect(zone.attackSpeedMult).toBe(1.25);
+    expect(zone.radius).toBe(18);
+    expect(flag.health).toBe(400);
     for (const p of [mate, farMate, enemy]) p.update(0.01);
-    expect(mate.attackSpeedMult()).toBeCloseTo(1.2);
+    expect(mate.attackSpeedMult()).toBeCloseTo(1.25);
     expect(farMate.attackSpeedMult()).toBe(1);
     expect(enemy.attackSpeedMult()).toBe(1);
 

@@ -25,8 +25,8 @@ import { InputHandler } from "./input.ts";
 import { InputBinds, InputBindUi } from "./inputBinds.ts";
 import {
     BALANCED_BOT_LEVEL,
-    BOT_MATCH_MODES,
     defaultBotsFor,
+    fillBotModeSelect,
     LAG_WARNING_BOTS,
     resolveBotMode,
     shownBotPick,
@@ -1046,10 +1046,7 @@ export class Application {
         const total = $("#bot-total");
         const lagWarning = $("#bot-count-warning");
 
-        modeSelect.empty();
-        BOT_MATCH_MODES.forEach((mode, i) => {
-            if (!mode.hidden) modeSelect.append($("<option>").val(`${i}`).text(mode.label));
-        });
+        fillBotModeSelect(modeSelect[0]);
 
         // (a "Duo" or "Squad" picked before the team size had its own buttons: Normal, at that size)
         const pick = shownBotPick(this.config.get("botModeIdx")!, this.config.get("botTeamMode")!);

@@ -52,7 +52,7 @@ function createPlantedFlag(color: string, teamId: FactionTeam, tint: number): Ob
         height: 0.5,
         collidable: false,
         destructible: true,
-        health: 250,
+        health: 400,
         hitParticle: "woodChip",
         explodeParticle: "woodPlank",
         reflectBullets: false,
@@ -72,7 +72,7 @@ function createPlantedFlag(color: string, teamId: FactionTeam, tint: number): Ob
             enter: "none",
         },
         teamId,
-        flagZone: { radius: 14, attackSpeedMult: 1.2, color: tint },
+        flagZone: { radius: 18, attackSpeedMult: 1.25, color: tint },
     };
 }
 function createBush(overrides: DeepPartial<ObstacleDef>): ObstacleDef {

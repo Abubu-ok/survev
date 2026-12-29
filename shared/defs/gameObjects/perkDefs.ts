@@ -57,11 +57,13 @@ export const PerkProperties = {
         hasteDuration: 5,
     },
     // Flag Man: a swing of the flag speeds up the attacks of everyone on the team nearby (melee swings and gun fire)
+    // and tops up their adrenaline
     rally: {
-        attackSpeedMult: 1.15,
-        duration: 3,
-        cooldown: 12,
-        effectRange: 30,
+        attackSpeedMult: 1.25,
+        duration: 5,
+        cooldown: 10,
+        effectRange: 35,
+        boost: 20,
     },
     // (Flag Man's Hold the Line: the planted flag's circle and strength are on its obstacle, flag_planted_*)
     chambered: {
