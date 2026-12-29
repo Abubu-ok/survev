@@ -1,5 +1,6 @@
 import type { MapDefKey } from "../../../shared/defs/mapDefs.ts";
-import { TeamMode } from "../../../shared/gameConfig.ts";
+import { MapObjectDefs } from "../../../shared/defs/register.ts";
+import { GameConfig, TeamMode } from "../../../shared/gameConfig.ts";
 import type { Loadout } from "../../../shared/utils/loadout.ts";
 import { math } from "../../../shared/utils/math.ts";
 import { Config } from "../config.ts";
@@ -123,6 +124,26 @@ export class Game {
     // for debug
     preventStart = false;
     debugSpeedMulti = 1;
+
+    // set from the editor in bot matches
+    /** how fast loot drifts around lakes (see Loot.update) */
+    lakeCurrent = GameConfig.lakeCurrent;
+    /** seconds a revive takes, when the editor changed it: for revives by people and by bots */
+    reviveTimes: { player: number; bot: number } | undefined;
+    /** every tree's health, when the editor changed it (0: as the map has them) */
+    treeHealth = 0;
+
+    /** Gives every tree `health` (0: back to normal), keeping how damaged each one is. */
+    setTreeHealth(health: number) {
+        if (health === this.treeHealth) return;
+        this.treeHealth = health;
+        for (const obstacle of this.map.obstacles) {
+            if (!obstacle.isTree || obstacle.dead) continue;
+            const max = health || MapObjectDefs.typeToDef(obstacle.type, "obstacle").health;
+            obstacle.maxHealth = max;
+            obstacle.health = obstacle.healthT * max;
+        }
+    }
 
     constructor(id: string, config: ServerGameConfig) {
         const start = Date.now();

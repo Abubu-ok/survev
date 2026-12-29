@@ -24,7 +24,7 @@ function mouseWheel(wheel: MouseWheel) {
 }
 
 /** bumped when keys are added, so saved binds pick up the new defaults */
-const BINDS_VERSION = 3;
+const BINDS_VERSION = 4;
 
 const BindDefs = {
     [GameInput.MoveLeft]: def("Move Left", inputKey(Key.A)),
@@ -63,6 +63,10 @@ const BindDefs = {
     [GameInput.TeamPingSingle]: def("Team Ping Menu", null),
     // (H: free by default. G was surviv's hidden "open the big map" key whenever G isn't bound, so it clashed)
     [GameInput.Carry]: def("Carry (Paramedic)", inputKey(Key.H)),
+    // (1 to 4 pick weapons, so these go on 5 and 6)
+    [GameInput.ToggleAutoFire]: def("Toggle Auto-Fire", inputKey(Key.Five)),
+    [GameInput.ToggleAutoQuickSwitch]: def("Toggle Auto Quickswitch (bot matches)", inputKey(Key.Six)),
+    [GameInput.ToggleEditor]: def("Open Editor (bot matches)", inputKey(Key.Tilde)),
 };
 
 export class InputBinds {
@@ -168,6 +172,11 @@ export class InputBinds {
                 this.setBind(GameInput.Carry, null);
                 newBinds.push(GameInput.Carry);
             }
+        }
+
+        // version 4 added the editor, auto-fire and auto quickswitch keys
+        if (version < 4) {
+            newBinds.push(GameInput.ToggleAutoFire, GameInput.ToggleAutoQuickSwitch, GameInput.ToggleEditor);
         }
 
         // Set default inputs for the new binds, as long as those

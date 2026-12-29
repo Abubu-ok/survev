@@ -121,6 +121,12 @@ export class Game {
     private editorLoading = false;
     /** this match runs in the browser against bots */
     offline = false;
+    /** auto-fire (its key toggles it): fire stays held down for you while a gun is out */
+    autoFire = false;
+    /** auto quickswitch (bot matches only, its key toggles it): a shot from a slow gun brings out the other gun */
+    autoQuickSwitch = false;
+    /** the gun slot and magazine last frame, to see shots */
+    private lastShotCheck = { slot: -1, type: "", ammo: 0 };
     /** the dead can fly a free camera around (bot matches and hosted games: the server checks, see Client.canFreecam) */
     freecamAllowed = false;
     /** the free camera: where it is, how far it sees, and what we last told the server */
@@ -211,6 +217,7 @@ export class Game {
                 joinMessage.bot = false;
                 joinMessage.buffedRoles = !!this.m_config.get("buffedRoles");
                 joinMessage.paramedicRole = !!this.m_config.get("paramedicRole");
+                joinMessage.autoLoot = !!this.m_config.get("autoLoot");
                 joinMessage.loadout = this.m_config.get("loadout")!;
                 this.m_sendMessage(net.MsgType.Join, joinMessage, 8192);
             };
@@ -494,11 +501,61 @@ export class Game {
         );
     }
 
+    /** The auto-fire and auto quickswitch keys, and what they do (see the fields). */
+    private updateAutoFire(inputMsg: net.InputMsg) {
+        if (this.m_inputBinds.isBindPressed(Input.ToggleAutoFire)) {
+            this.autoFire = !this.autoFire;
+            this.m_ui2Manager.showNotice(`Auto-fire ${this.autoFire ? "on" : "off"}`);
+        }
+        if (this.m_inputBinds.isBindPressed(Input.ToggleAutoQuickSwitch)) {
+            // (a macro for a trick people learn by hand: online it would be an unfair edge)
+            if (this.offline) {
+                this.autoQuickSwitch = !this.autoQuickSwitch;
+                this.m_ui2Manager.showNotice(`Auto quickswitch ${this.autoQuickSwitch ? "on" : "off"}`);
+            } else {
+                this.m_ui2Manager.showNotice("Auto quickswitch only works in bot matches");
+            }
+        }
+
+        const local = this.m_activePlayer.m_localData;
+        const slot = local.m_curWeapIdx;
+        const weap = local.m_weapons[slot];
+        const def = weap ? GameObjectDefs.typeToDefSafe(weap.type) : undefined;
+        const gun = def?.type === "gun" ? def : undefined;
+
+        // just holds the trigger down: automatic guns keep firing, single-shot ones still need a click each.
+        // (guns only: a held grenade would never be thrown)
+        if (this.autoFire && gun) inputMsg.shootHold = true;
+
+        // a shot: the magazine of the same gun went down
+        const last = this.lastShotCheck;
+        const shot = !!gun && last.slot === slot && last.type === weap.type && weap.ammo < last.ammo;
+        last.slot = slot;
+        last.type = weap?.type ?? "";
+        last.ammo = weap?.ammo ?? 0;
+        if (
+            !shot || !gun || !this.autoQuickSwitch || !this.offline || gun.fireDelay < 0.5
+            || (slot !== WeaponSlot.Primary && slot !== WeaponSlot.Secondary)
+        ) {
+            return;
+        }
+        // onto the other gun, if it's loaded, and not one the game makes slow to switch to (the same deploy group)
+        const other = slot === WeaponSlot.Primary ? WeaponSlot.Secondary : WeaponSlot.Primary;
+        const otherWeap = local.m_weapons[other];
+        const otherDef = otherWeap ? GameObjectDefs.typeToDefSafe(otherWeap.type) : undefined;
+        if (
+            otherDef?.type === "gun" && otherWeap.ammo > 0
+            && (otherDef.deployGroup === undefined || otherDef.deployGroup !== gun.deployGroup)
+        ) {
+            inputMsg.addInput(other === WeaponSlot.Primary ? Input.EquipPrimary : Input.EquipSecondary);
+        }
+    }
+
     update(dt: number) {
         this.debugHUD.m_update(dt, this);
 
         if (this.editorAllowed) {
-            if (this.m_input.keyPressed(Key.Tilde)) {
+            if (this.m_inputBinds.isBindPressed(Input.ToggleEditor)) {
                 if (this.editor) this.editor.setEnabled(!this.editor.enabled);
                 else this.loadEditor(true);
             }
@@ -680,6 +737,7 @@ export class Game {
             );
             inputMsg.shootStart = this.m_inputBinds.isBindPressed(Input.Fire) || this.m_touch.shotDetected;
             inputMsg.shootHold = this.m_inputBinds.isBindDown(Input.Fire) || this.m_touch.shotDetected;
+            this.updateAutoFire(inputMsg);
             inputMsg.portrait = this.m_camera.m_screenWidth < this.m_camera.m_screenHeight;
             const checkInputs = [
                 Input.Reload,

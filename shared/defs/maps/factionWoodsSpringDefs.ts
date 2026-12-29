@@ -462,8 +462,10 @@ const mapDef: PartialMapDef = {
                         outerRad: 52,
                         centerObj: "teapavilion_01w",
                         riverMaskRad: 0,
+                        // (well off the river: at 0.4 it often sat where the river town goes, which then took
+                        // thousands of tries to place and slowed map loads to seconds)
                         spawnBound: {
-                            pos: v2.create(0.40, 0.50),
+                            pos: v2.create(0.25, 0.50),
                             rad: 56,
                         },
                     },

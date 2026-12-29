@@ -1373,6 +1373,14 @@ export class UiManager2 {
         pickupMessage.duration = 3;
     }
 
+    /** A short line of text where pickup messages go (e.g. a setting toggled by its key). */
+    showNotice(text: string) {
+        const pickupMessage = this.newState.pickupMessage;
+        pickupMessage.message = text;
+        pickupMessage.ticker = 0;
+        pickupMessage.duration = 2;
+    }
+
     displayKillMessage(text: string, count: string) {
         const killMessage = this.newState.killMessage;
         killMessage.text = text;

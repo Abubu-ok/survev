@@ -1244,8 +1244,9 @@ const SkinDefs = {
     backpack04_cloud: defineSkin("backpack04", {
         name: "Experimental Pack",
         hasDesc: true,
-        desc: "You can equip an extra perk.",
-        maxPerks: 2,
+        desc: "You can equip up to 8 perks.",
+        // (8 is also the most anyone can have, role perks included: see GameConfig.player.maxPerks)
+        maxPerks: 8,
         lootImg: { sprite: "loot-pack-04-cloud.img" },
     }),
     helmet03_lt_winter_red: defineSkin("helmet03", {
@@ -1546,51 +1547,6 @@ const SkinDefs = {
         },
         lootImg: {
             sprite: "player-helmet-sergeant.img",
-            rot: 0.5 * Math.PI,
-        },
-    }),
-    helmet03_marksman_aged: defineSkin("helmet03", {
-        name: "Marksman Helmet",
-        role: "marksman_aged",
-        skinImg: {
-            baseTint: 0xffffff,
-            baseTintRed: 0xffffff,
-            baseTintBlue: 0xffffff,
-            baseSprite: "player-helmet-marksman.img",
-            spriteScale: 0.3,
-        },
-        lootImg: {
-            sprite: "player-helmet-marksman.img",
-            rot: 0.5 * Math.PI,
-        },
-    }),
-    helmet04_medic_aged: defineSkin("helmet04", {
-        name: "Medic Helmet",
-        role: "medic_aged",
-        skinImg: {
-            baseTint: 0xffffff,
-            baseTintRed: 0xffffff,
-            baseTintBlue: 0xffffff,
-            baseSprite: "player-helmet-medic.img",
-            spriteScale: 0.3,
-        },
-        lootImg: {
-            sprite: "player-helmet-medic.img",
-            rot: 0.5 * Math.PI,
-        },
-    }),
-    helmet04_leader_aged: defineSkin("helmet04", {
-        name: "Commander Helmet",
-        role: "leader_aged",
-        skinImg: {
-            baseTint: 0xffffff,
-            baseTintRed: 0xffffff,
-            baseTintBlue: 0xffffff,
-            baseSprite: "player-helmet-leader.img",
-            spriteScale: 0.3,
-        },
-        lootImg: {
-            sprite: "player-helmet-leader.img",
             rot: 0.5 * Math.PI,
         },
     }),

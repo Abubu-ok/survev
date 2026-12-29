@@ -295,6 +295,12 @@ const mapDef: PartialMapDef = {
                     circleIdx: 0,
                     wait: 76,
                 },
+                {
+                    // only goes to players who turned on "Paramedic, Nukr + Flag Man"
+                    role: "paramedic",
+                    circleIdx: 0,
+                    wait: 78,
+                },
             ],
         },
         bagSizes: {},

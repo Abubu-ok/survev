@@ -30,6 +30,7 @@ import { ObjectType } from "../../../../shared/net/objectSerializeFns.ts";
 import { type Circle, coldet } from "../../../../shared/utils/coldet.ts";
 import { collider } from "../../../../shared/utils/collider.ts";
 import { customizableItems } from "../../../../shared/utils/loadout.ts";
+import { LOADOUT_DELAY } from "../../../../shared/utils/matchLoadout.ts";
 import { math } from "../../../../shared/utils/math.ts";
 import { assert, util } from "../../../../shared/utils/util.ts";
 import { v2, type Vec2 } from "../../../../shared/utils/v2.ts";
@@ -211,6 +212,7 @@ export class PlayerBarn {
         );
         player.buffedRoles = joinMsg.buffedRoles;
         player.paramedicRole = joinMsg.paramedicRole;
+        player.autoLoot = joinMsg.autoLoot;
 
         this.activatePlayer(player, group, team);
         player.setLoadout(
@@ -1464,6 +1466,8 @@ export class Player extends BaseGameObject {
 
     name: string;
     isMobile: boolean;
+    /** picks up loot by walking over it like on mobile (a setting for PC) */
+    autoLoot = false;
     /** picked the stronger Lone Survivr on the home page */
     buffedRoles = false;
     /** "Paramedic, Nukr + Flag Man" on the home page: may be promoted to paramedic, Lone Nukr or Flag Man */
@@ -1481,6 +1485,14 @@ export class Player extends BaseGameObject {
         noClip: false,
         teleportToPings: false,
         godMode: false,
+        /** guns don't use up their magazine */
+        infiniteMag: false,
+        /** 0..1 of all damage healed straight back, and no dying while above 0 */
+        damageReduction: 0,
+        /** strobes aren't used up */
+        autoFillStrobe: false,
+        /** seconds from a thrown strobe to the airstrike (undefined: the strobe's own) */
+        strikeDelay: undefined as number | undefined,
 
         /** drag and drop loot, obstacles, and buildings */
         moveObjMode: <MoveObjsMode> {
@@ -1621,6 +1633,7 @@ export class Player extends BaseGameObject {
         }
 
         if (this.game.config.gearedStart) this.giveGearedStart();
+        if (this.game.config.loadouts) this.loadoutTicker = LOADOUT_DELAY;
 
         this.weaponManager.showNextThrowable();
         this.recalculateScale();
@@ -1660,6 +1673,82 @@ export class Player extends BaseGameObject {
         }
     }
 
+    /** seconds until this player's bot match loadout is handed out (counted once the match has started) */
+    loadoutTicker: number | undefined;
+    /** item types from the loadout that don't drop when this player dies */
+    keptItems = new Set<string>();
+
+    /** Hands out the bot match loadout (the player's or the bots'). Role gear and weapons stay as they are. */
+    giveMatchLoadout() {
+        const loadouts = this.game.config.loadouts;
+        if (!loadouts) return;
+        const l = this.bot ? loadouts.bots : loadouts.player;
+        const keep = (type: string) => {
+            if (loadouts.keepOnDeath) this.keptItems.add(type);
+        };
+        const noDrop = (type: string) => {
+            return !!(GameObjectDefs.typeToDefSafe(type) as { noDrop?: boolean } | undefined)?.noDrop;
+        };
+
+        // (backpack first: it sets how much ammo fits)
+        for (const slot of ["backpack", "helmet", "chest"] as const) {
+            const type = l[slot];
+            if (!type || noDrop(this[slot])) continue;
+            const old = this[slot];
+            if (old && old !== type && slot !== "backpack") {
+                const def = GameObjectDefs.typeToDefSafe(old) as HelmetDef | ChestDef | undefined;
+                if (def && def.level >= 1) this.dropLoot(old);
+            }
+            this[slot] = type;
+            keep(type);
+        }
+
+        const guns = [[GameConfig.WeaponSlot.Primary, l.primary], [GameConfig.WeaponSlot.Secondary, l.secondary]];
+        for (const [slot, type] of guns as Array<[number, string]>) {
+            if (!type || noDrop(this.weapons[slot].type)) continue;
+            if (this.weapons[slot].type) this.weaponManager.dropGun(slot);
+            const def = GameObjectDefs.typeToDef(type, "gun");
+            this.weaponManager.setWeapon(slot, type, def.maxClip);
+            if (this.invManager.isValid(def.ammo)) {
+                this.invManager.set(def.ammo, this.invManager.getMaxCapacity(def.ammo));
+            }
+            keep(type);
+        }
+
+        if (l.melee && !noDrop(this.weapons[GameConfig.WeaponSlot.Melee].type)) {
+            this.weaponManager.dropMelee();
+            this.weaponManager.setWeapon(GameConfig.WeaponSlot.Melee, l.melee, 0);
+            keep(l.melee);
+        }
+
+        if (l.throwable && this.invManager.isValid(l.throwable)) {
+            this.invManager.set(l.throwable, this.invManager.getMaxCapacity(l.throwable));
+            keep(l.throwable);
+        }
+
+        if (l.scope && this.invManager.isValid(l.scope)) {
+            this.invManager.set(l.scope, 1);
+            this.scope = l.scope;
+            keep(l.scope);
+        }
+
+        if (l.perk && !this.hasPerk(l.perk) && this.perks.length < GameConfig.player.maxPerks) {
+            // (a perk kept on death isn't droppable at all)
+            this.addPerk(l.perk, !loadouts.keepOnDeath);
+        }
+
+        this.weaponManager.showNextThrowable();
+        this.weapsDirty = true;
+        this.inventoryDirty = true;
+        this.setDirty();
+    }
+
+    /** The editor's strobe auto-fill: a full stack of IR strobes. */
+    fillStrobes() {
+        this.invManager.set("strobe", this.invManager.getMaxCapacity("strobe"));
+        this.inventoryDirty = true;
+    }
+
     update(dt: number): void {
         if (this.dead) {
             if (!this.sentDeathEmote) {
@@ -1673,6 +1762,14 @@ export class Player extends BaseGameObject {
         }
 
         this.timeAlive += dt;
+
+        if (this.loadoutTicker !== undefined && this.game.started) {
+            this.loadoutTicker -= dt;
+            if (this.loadoutTicker <= 0) {
+                this.loadoutTicker = undefined;
+                if (!this.downed) this.giveMatchLoadout();
+            }
+        }
 
         if (this.game.map.factionMode && this.timeUntilHidden > 0) {
             this.timeUntilHidden -= dt;
@@ -2249,7 +2346,8 @@ export class Player extends BaseGameObject {
         // Mobile auto interaction
         //
         this.mobileDropTicker -= dt;
-        if (this.isMobile && this.mobileDropTicker <= 0 && !this.downed && !this.dead) {
+        // (PC players can turn on auto loot in the settings: just the loot, not the doors)
+        if ((this.isMobile || this.autoLoot) && this.mobileDropTicker <= 0 && !this.downed && !this.dead) {
             const closestLoot = this.getClosestLoot();
 
             if (closestLoot) {
@@ -2314,7 +2412,7 @@ export class Player extends BaseGameObject {
                 }
             }
 
-            const obstacles = this.getInteractableObstacles();
+            const obstacles = this.isMobile ? this.getInteractableObstacles() : [];
             for (let i = 0; i < obstacles.length; i++) {
                 const obstacle = obstacles[i];
                 if (obstacle.isDoor && obstacle.door && !obstacle.door.open) {
@@ -2734,6 +2832,14 @@ export class Player extends BaseGameObject {
             if (helmet) {
                 reduceDamage(helmet.damageReduction * (isHeadShot ? 1 : 0.3));
             }
+        }
+
+        // the editor's damage reduction (bot matches): the hit counts in full as damage taken, that part of it is
+        // healed straight back, and it can't kill
+        if (this.debug.damageReduction > 0) {
+            const taken = finalDamage;
+            finalDamage = math.max(0, math.min(finalDamage * (1 - this.debug.damageReduction), this._health - 1));
+            this.damageTaken += taken - finalDamage;
         }
 
         if (this._health - finalDamage < 0) {
@@ -3184,17 +3290,19 @@ export class Player extends BaseGameObject {
         //
 
         this.weaponManager.setCurWeapIndex(GameConfig.WeaponSlot.Melee);
+        // (`kept`: bot match loadout items set to stay with their owner)
+        const kept = this.keptItems;
         for (let i = 0; i < GameConfig.WeaponSlot.Count; i++) {
             const weap = this.weapons[i];
             if (!weap.type) continue;
             const def = GameObjectDefs.typeToDef(weap.type);
             switch (def.type) {
                 case "gun":
-                    this.weaponManager.dropGun(i);
+                    if (!kept.has(weap.type)) this.weaponManager.dropGun(i);
                     weap.type = "";
                     break;
                 case "melee":
-                    if (def.noDropOnDeath || weap.type === "fists") break;
+                    if (def.noDropOnDeath || weap.type === "fists" || kept.has(weap.type)) break;
                     this.game.lootBarn.addLoot(weap.type, this.pos, this.layer, 1, {
                         pushSpeed: util.random(7.5, 11),
                         dir: v2.randomUnit(),
@@ -3209,7 +3317,7 @@ export class Player extends BaseGameObject {
 
         for (const item of Object.keys(this.invManager.items) as InventoryItem[]) {
             // const def = GameObjectDefs[item] as AmmoDef | HealDef;
-            if (item == "1xscope" || (this.game.map.sniperMode && item == "2xscope")) {
+            if (item == "1xscope" || (this.game.map.sniperMode && item == "2xscope") || kept.has(item)) {
                 continue;
             }
 
@@ -3226,7 +3334,7 @@ export class Player extends BaseGameObject {
             const type = this[item];
             if (!type) continue;
             const def = GameObjectDefs.typeToDef(type) as HelmetDef | ChestDef | BackpackDef;
-            if (!!(def as ChestDef).noDrop || def.level < 1) continue;
+            if (!!(def as ChestDef).noDrop || def.level < 1 || kept.has(type)) continue;
             this.game.lootBarn.addLoot(type, this.pos, this.layer, 1, {
                 pushSpeed: util.random(7.5, 11),
                 dir: v2.randomUnit(),
@@ -3579,30 +3687,33 @@ export class Player extends BaseGameObject {
 
         this.playerBeingRevived = playerToRevive;
         playerToRevive.revivedBy = this;
+        // (the editor can change how long revives take in bot matches: for people and for bots)
+        const times = this.game.reviveTimes;
+        const duration = times ? (this.bot ? times.bot : times.player) : GameConfig.player.reviveDuration;
         if (this.downed && this.hasPerk("self_revive")) {
             this.doAction(
                 "",
                 GameConfig.Action.Revive,
-                GameConfig.player.reviveDuration,
+                duration,
                 this.__id,
             );
         } else {
             playerToRevive.doAction(
                 "",
                 GameConfig.Action.Revive,
-                GameConfig.player.reviveDuration,
+                duration,
             );
             this.doAction(
                 "",
                 GameConfig.Action.Revive,
-                GameConfig.player.reviveDuration,
+                duration,
                 playerToRevive.__id,
             );
 
             if (this.weaponManager.cookingThrowable) {
                 this.weaponManager.throwThrowable(true);
             }
-            this.playAnim(GameConfig.Anim.Revive, GameConfig.player.reviveDuration);
+            this.playAnim(GameConfig.Anim.Revive, duration);
         }
     }
 
@@ -4889,6 +5000,39 @@ export class Player extends BaseGameObject {
             this.health = 100;
             this.setDirty();
         }
+
+        if (msg.refill) {
+            this.health = 100;
+            this.boost = 100;
+            this.setDirty();
+        }
+
+        if (msg.infiniteMag && !this.debug.infiniteMag) {
+            // start from full magazines
+            for (const slot of [GameConfig.WeaponSlot.Primary, GameConfig.WeaponSlot.Secondary]) {
+                const def = GameObjectDefs.typeToDefSafe(this.weapons[slot].type);
+                if (def?.type === "gun") this.weapons[slot].ammo = math.max(this.weapons[slot].ammo, def.maxClip);
+            }
+            this.weapsDirty = true;
+        }
+        this.debug.infiniteMag = msg.infiniteMag;
+
+        this.game.reviveTimes = msg.reviveTimeEnabled
+            ? { player: math.clamp(msg.playerReviveTime, 0.1, 60), bot: math.clamp(msg.botReviveTime, 0.1, 60) }
+            : undefined;
+
+        this.debug.damageReduction = math.clamp(msg.damageReduction || 0, 0, 1);
+
+        if (msg.autoFillStrobe && !this.debug.autoFillStrobe) this.fillStrobes();
+        this.debug.autoFillStrobe = msg.autoFillStrobe;
+
+        this.debug.strikeDelay = msg.strikeDelayEnabled ? math.clamp(msg.strikeDelay || 0, 0, 60) : undefined;
+
+        this.game.setTreeHealth(msg.treeHealthEnabled ? math.clamp(Math.round(msg.treeHealth), 100, 10000) : 0);
+
+        this.game.lakeCurrent = msg.lakeCurrentEnabled
+            ? math.clamp(msg.lakeCurrent || 0, 0, 50)
+            : GameConfig.lakeCurrent;
     }
 
     doAction(

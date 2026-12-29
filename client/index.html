@@ -128,6 +128,14 @@
                                 <p class="slider-text" data-l10n="index-music-volume">Music Volume</p>
                                 <input type="range" min="0" max="100" value="100" class="slider sl-music-volume">
                             </div>
+                            <details class="detailed-volume">
+                                <summary class="slider-text">Detailed Volume</summary>
+                                <div
+                                    class="js-detailed-volume"
+                                    data-item-class="slider-container ui-slider-container"
+                                    data-text-class="slider-text"
+                                ></div>
+                            </details>
                             <a id="btn-game-quit" class="btn-quit btn-game-menu btn-darken" data-l10n="game-quit-game"
                             >Quit Game</a>
                         </div>
@@ -1324,6 +1332,11 @@
                                         title="Name your own bots and pick each one's level"
                                     >Custom Bots <span id="custom-bots-count"></span></a>
                                     <a
+                                        class="btn-darken menu-option"
+                                        id="btn-match-loadouts"
+                                        title="Guns, armor and more for you and the bots, handed out 10 seconds into the match"
+                                    >Loadouts <span id="match-loadouts-count"></span></a>
+                                    <a
                                         class="btn-green btn-darken menu-option"
                                         id="btn-start-offline"
                                         style="width: 100%"
@@ -2250,7 +2263,15 @@
                         </div>
                         <div class="modal-settings-item hide-on-mobile">
                             <input id="editorInBotMatches" type="checkbox"><p class="modal-settings-checkbox-text">
-                                Editor in bot matches (press ` to open)
+                                Editor in bot matches (press ` to open: the key can be changed in Keybinds)
+                            </p>
+                        </div>
+                        <div
+                            class="modal-settings-item hide-on-mobile"
+                            title="Pick up loot by walking over it, like on mobile: ammo, heals, better armor and packs, and guns into an empty slot. Doors still need the Interact key."
+                        >
+                            <input id="autoLoot" type="checkbox"><p class="modal-settings-checkbox-text">
+                                Auto loot (takes effect from the next match)
                             </p>
                         </div>
                         <div class="modal-settings-item slider-container main-volume-slider">
@@ -2265,6 +2286,14 @@
                             <p class="modal-slider-text" data-l10n="index-music-volume">Music Volume</p>
                             <input type="range" min="0" max="100" value="50" class="slider sl-music-volume" id="">
                         </div>
+                        <details class="modal-settings-item detailed-volume">
+                            <summary class="modal-settings-checkbox-text">Detailed Volume</summary>
+                            <div
+                                class="js-detailed-volume"
+                                data-item-class="slider-container main-volume-slider"
+                                data-text-class="modal-slider-text"
+                            ></div>
+                        </details>
                         <div id="settings-links">
                             <!--
                                 <a href="privacy.html" target="_blank" class="footer-after" data-l10n="index-privacy">privacy</a>
@@ -2364,6 +2393,35 @@
                         <span id="custom-bots-total"></span>
                         <a id="btn-custom-bots-clear">Clear all</a>
                         <a class="close" id="btn-custom-bots-done">Done</a>
+                    </div>
+                </div>
+            </div>
+            <div id="modal-match-loadouts" class="modal">
+                <div class="modal-content modal-close">
+                    <div class="modal-header">
+                        <span class="close close-corner"></span>
+                        <h2>Loadouts</h2>
+                    </div>
+                    <div class="modal-body">
+                        <div class="custom-bots-help">
+                            What you and the bots get 10 seconds into a bot match (or 10 seconds after joining later).
+                            Leave a slot empty to loot it as usual. Guns come loaded with a full pack of ammo, and
+                            role gear and weapons are never replaced.
+                        </div>
+                        <label class="custom-bots-toggle">
+                            <input type="checkbox" id="match-loadouts-keep" />
+                            <span>Loadout items don't drop when their owner dies</span>
+                        </label>
+                        <div id="match-loadouts-grid" class="match-loadouts-grid">
+                            <span></span>
+                            <span class="match-loadouts-head">You</span>
+                            <span class="match-loadouts-head">Bots</span>
+                        </div>
+                    </div>
+                    <div class="modal-footer modal-footer-round custom-bots-footer">
+                        <span></span>
+                        <a id="btn-match-loadouts-clear">Clear all</a>
+                        <a class="close">Done</a>
                     </div>
                 </div>
             </div>

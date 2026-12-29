@@ -34,6 +34,8 @@ export class AudioManager {
     masterVolume = 1;
     soundVolume = 1;
     musicVolume = 1;
+    /** the "Detailed volume" settings: one for each sound channel (1 when left out) */
+    channelVolumes: Record<string, number> = {};
     baseVolume = 0.5;
     sounds: Record<
         string,
@@ -207,7 +209,8 @@ export class AudioManager {
             return null;
         }
         if (a && (!this.mute || options.forceStart)) {
-            const baseVolume = this.baseVolume * 1 * this.getTypeVolume(a.type) * options.volumeScale;
+            const baseVolume = this.baseVolume * 1 * this.getTypeVolume(a.type) * options.volumeScale
+                * (this.channelVolumes[options.channel] ?? 1);
             const diffLayer = options.layer !== undefined
                 && !util.sameAudioLayer(options.layer, this.activeLayer);
             const filter = options.filter
@@ -292,7 +295,8 @@ export class AudioManager {
         options.volumeScale = options.volumeScale || 1;
         const a = soundDefs.Channels[channel];
         if (instance && a) {
-            const baseVolume = this.baseVolume * 1 * this.getTypeVolume(a.type) * options.volumeScale;
+            const baseVolume = this.baseVolume * 1 * this.getTypeVolume(a.type) * options.volumeScale
+                * (this.channelVolumes[channel] ?? 1);
             const diff = v2.sub(this.cameraPos, soundPos);
             const dist = v2.length(diff);
             let range = a.maxRange * options.rangeMult;

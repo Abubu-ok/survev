@@ -11,6 +11,8 @@ export class JoinMsg implements AbstractMsg {
     buffedRoles = false;
     /** "Paramedic, Nukr + Flag Man" on the home page: may be promoted to paramedic, Lone Nukr or Flag Man */
     paramedicRole = false;
+    /** settings: pick up loot by walking over it on PC too (mobile always does) */
+    autoLoot = false;
     loadout = {
         outfit: "",
         melee: "",
@@ -31,6 +33,7 @@ export class JoinMsg implements AbstractMsg {
         s.writeBoolean(this.bot);
         s.writeBoolean(this.buffedRoles);
         s.writeBoolean(this.paramedicRole);
+        s.writeBoolean(this.autoLoot);
 
         s.writeGameType(this.loadout.outfit);
         s.writeGameType(this.loadout.melee);
@@ -52,6 +55,7 @@ export class JoinMsg implements AbstractMsg {
         this.bot = s.readBoolean();
         this.buffedRoles = s.readBoolean();
         this.paramedicRole = s.readBoolean();
+        this.autoLoot = s.readBoolean();
 
         this.loadout.outfit = s.readGameType();
         this.loadout.melee = s.readGameType();

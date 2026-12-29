@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { MapDefKey } from "../../../shared/defs/mapDefs.ts";
 import { TeamMode } from "../../../shared/gameConfig.ts";
+import type { MatchLoadouts } from "../../../shared/utils/matchLoadout.ts";
 import { type FindGameMatchData, type FindGamePrivateError, loadoutSchema } from "../../../shared/types/api.ts";
 import { zSpectateFilter } from "../../../shared/types/moderation.ts";
 import type { MatchDataTable } from "../api/db/schema.ts";
@@ -38,6 +39,8 @@ export interface ServerGameConfig {
     readonly teamMode: TeamMode;
     /** everyone starts with level 3 armor and two random guns (an option for bot matches and hosted games) */
     readonly gearedStart?: boolean;
+    /** bot matches: items for the player and for the bots, handed out a little after the start */
+    readonly loadouts?: MatchLoadouts;
 }
 
 export const zFindGamePrivateBody = z.object({

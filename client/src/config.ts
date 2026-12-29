@@ -1,5 +1,6 @@
 import { GameConfig } from "../../shared/gameConfig.ts";
 import loadout from "../../shared/utils/loadout.ts";
+import { emptyLoadout, type MatchLoadouts } from "../../shared/utils/matchLoadout.ts";
 import { util } from "../../shared/utils/util.ts";
 import { v2 } from "../../shared/utils/v2.ts";
 
@@ -30,6 +31,21 @@ export const debugToolsConfig = {
     teleportToPings: false,
     moveObjs: false,
     preventGameStart: false,
+
+    // (tools for bot matches)
+    infiniteMag: false,
+    reviveTimeEnabled: false,
+    playerReviveTime: GameConfig.player.reviveDuration,
+    botReviveTime: GameConfig.player.reviveDuration,
+    /** percent */
+    damageReduction: 0,
+    autoFillStrobe: false,
+    strikeDelayEnabled: false,
+    strikeDelay: 3,
+    treeHealthEnabled: false,
+    treeHealth: 1000,
+    lakeCurrentEnabled: false,
+    lakeCurrent: GameConfig.lakeCurrent,
 };
 
 export const debugRendererConfig = {
@@ -109,6 +125,17 @@ const defaultConfig = {
     masterVolume: 1,
     musicVolume: 1,
     soundVolume: 1,
+    /** "Detailed volume": each kind of sound (the sound channels in soundDefs.ts), on top of the SFX volume */
+    channelVolumes: {
+        activePlayer: 1,
+        otherPlayers: 1,
+        hits: 1,
+        sfx: 1,
+        ambient: 1,
+        ui: 1,
+    } as Record<string, number>,
+    /** PC: pick up loot by walking over it, like on mobile */
+    autoLoot: false,
 
     touchMoveStyle: "anywhere" as AimStyle,
     touchAimStyle: "anywhere" as AimStyle,
@@ -143,6 +170,8 @@ const defaultConfig = {
     probabilityBots: false,
     /** offline bot matches: everyone starts with level 3 armor and two random guns */
     gearedStart: false,
+    /** bot matches: items for you and for the bots, handed out 10 seconds in */
+    matchLoadouts: { player: emptyLoadout(), bots: emptyLoadout(), keepOnDeath: true } as MatchLoadouts,
 
     /** the last settings used to host a game (see host/hostSession.ts) */
     hostSettings: {} as { modeIdx?: number; bots?: number; botLevel?: number; fillSquads?: boolean },

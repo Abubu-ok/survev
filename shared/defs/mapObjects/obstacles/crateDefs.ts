@@ -524,7 +524,7 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         health: 140,
         loot: [
             autoLoot("m1014", 1),
-            autoLoot("helmet04_leader_aged", 1),
+            autoLoot("helmet03_lt_aged", 1),
             autoLoot("outfitRedLeaderAged", 1),
             autoLoot("machete_taiga", 1),
         ],
@@ -1305,7 +1305,7 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         health: 140,
         loot: [
             autoLoot("an94", 1),
-            autoLoot("helmet04_leader_aged", 1),
+            autoLoot("helmet03_lt_aged", 1),
             autoLoot("outfitBlueLeaderAged", 1),
             autoLoot("kukri_trad", 1),
         ],
@@ -2059,17 +2059,5 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         },
         destroyType: "crate_13x",
         explodeParticle: "airdropCrate04",
-    }),
-    crate_21d: createCrate({
-        health: 140,
-        loot: [
-            tierLoot("tier_guns", 1, 2),
-            tierLoot("tier_cloud_02", 1, 1),
-            tierLoot("tier_aged_faction_helmet_sp", 1, 1),
-        ],
-        map: { display: false, color: 0x496f, scale: 0.875 },
-        terrain: { grass: true, beach: false },
-        img: { sprite: "map-crate-21.img" },
-        sound: { explode: "crate_break_01" },
     }),
 };

@@ -1,6 +1,7 @@
 import { inject as injectAnalytics } from "@vercel/analytics";
 import $ from "jquery";
 import * as PIXI from "pixi.js-legacy";
+import { GameObjectDefs } from "../../shared/defs/register.ts";
 import { GameConfig } from "../../shared/gameConfig.ts";
 import * as net from "../../shared/net/net.ts";
 import type {
@@ -11,6 +12,15 @@ import type {
     GameWsDisconnectReason,
 } from "../../shared/types/api.ts";
 import { math } from "../../shared/utils/math.ts";
+import {
+    cleanLoadouts,
+    emptyLoadout,
+    fitsSlot,
+    isEmptyLoadout,
+    type LoadoutSlot,
+    LoadoutSlots,
+    type MatchLoadouts,
+} from "../../shared/utils/matchLoadout.ts";
 import { Account } from "./account.ts";
 import { Ambiance } from "./ambiance.ts";
 import { api } from "./api.ts";
@@ -214,6 +224,7 @@ export class Application {
             });
             this.initBotMatchMenu();
             this.initCustomBotsMenu();
+            this.initMatchLoadoutsMenu();
             // games people host in their browser for friends (see host/hostSession.ts)
             this.hostMenu = new HostMenu(
                 this.config,
@@ -293,6 +304,7 @@ export class Application {
                 this.audioManager.setMusicVolume(r);
                 this.config.set("musicVolume", r);
             });
+            this.setupDetailedVolume();
             $(".modal-settings-item")
                 .children("input")
                 .each((_t, r) => {
@@ -608,7 +620,50 @@ export class Application {
         this.languageSelect.val(this.localization.getLocale());
     }
 
+    /** The "Detailed Volume" sliders (in the settings, and in the match's menu): one for each kind of sound. */
+    setupDetailedVolume() {
+        const channels: Array<[string, string]> = [
+            ["activePlayer", "Your Sounds"],
+            ["otherPlayers", "Other Players"],
+            ["hits", "Hits"],
+            ["sfx", "Explosions + Effects"],
+            ["ambient", "Ambient"],
+            ["ui", "Menus + Alerts"],
+        ];
+        $(".js-detailed-volume").each((_i, el) => {
+            const box = $(el);
+            for (const [channel, label] of channels) {
+                const item = $("<div>").addClass(box.data("item-class"));
+                item.append($("<p>").addClass(box.data("text-class")).text(label));
+                const slider = $<HTMLInputElement>("<input type=\"range\" min=\"0\" max=\"100\">")
+                    .addClass("slider sl-channel-volume")
+                    .attr("data-channel", channel);
+                // (don't let the drag reach the game, or move the menus)
+                slider.on("mousedown", (e) => e.stopPropagation());
+                slider.on("input", () => {
+                    const volumes = { ...this.config.get("channelVolumes")! };
+                    volumes[channel] = Number(slider.val()) / 100;
+                    this.config.set("channelVolumes", volumes);
+                });
+                box.append(item.append(slider));
+            }
+        });
+        this.applyChannelVolumes();
+    }
+
+    applyChannelVolumes() {
+        const volumes = this.config.get("channelVolumes")!;
+        this.audioManager.channelVolumes = volumes;
+        $(".sl-channel-volume").each((_i, el) => {
+            const v = volumes[el.getAttribute("data-channel") ?? ""] ?? 1;
+            // (not the one being dragged: that would fight the mouse)
+            if (document.activeElement !== el) (el as HTMLInputElement).value = `${Math.round(v * 100)}`;
+        });
+    }
+
     onConfigModified(key?: ConfigKey) {
+        if (!key || key === "channelVolumes") this.applyChannelVolumes();
+
         if (key === "colorblindShapes" && this.game?.initialized) {
             // takes effect straight away, mid-match too
             const playerBarn = this.game.m_playerBarn;
@@ -862,6 +917,7 @@ export class Application {
                     levels,
                     !!this.config.get("probabilityBots"),
                     !!this.config.get("gearedStart"),
+                    cleanLoadouts(this.config.get("matchLoadouts")),
                 ),
             ],
             joinToken: `offline-${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -1034,6 +1090,94 @@ export class Application {
         });
         $("#btn-custom-bots").on("click", () => {
             error.text("");
+            modal.show();
+        });
+        render();
+    }
+
+    /** The "Loadouts" window: items for the player and for the bots, handed out 10 seconds into a bot match. */
+    initMatchLoadoutsMenu() {
+        const modal = new MenuModal($("#modal-match-loadouts"));
+        const grid = $("#match-loadouts-grid");
+        const keep = $<HTMLInputElement>("#match-loadouts-keep");
+        const SLOT_NAMES: Record<LoadoutSlot, string> = {
+            primary: "Primary",
+            secondary: "Secondary",
+            melee: "Melee",
+            throwable: "Throwable",
+            helmet: "Helmet",
+            chest: "Vest",
+            backpack: "Backpack",
+            scope: "Scope",
+            perk: "Perk",
+        };
+        const nameOf = (type: string) => {
+            const def = GameObjectDefs.typeToDef(type) as { name?: string };
+            return this.localization.translate(`game-${type}`) || def.name || type;
+        };
+        // every item that fits each slot, by name (the type too where two share a name)
+        const options = {} as Record<LoadoutSlot, Array<{ type: string; label: string }>>;
+        for (const slot of Object.keys(LoadoutSlots) as LoadoutSlot[]) {
+            const types = GameObjectDefs.getAllTypes().filter((t) => {
+                const def = GameObjectDefs.typeToDef(t) as { noDrop?: boolean };
+                return fitsSlot(slot, t) && !def.noDrop && t !== "fists";
+            });
+            const counts = new Map<string, number>();
+            for (const t of types) counts.set(nameOf(t), (counts.get(nameOf(t)) ?? 0) + 1);
+            options[slot] = types
+                .map((type) => {
+                    const name = nameOf(type);
+                    return { type, label: counts.get(name)! > 1 ? `${name} (${type})` : name };
+                })
+                .sort((a, b) => a.label.localeCompare(b.label));
+        }
+
+        const saved = (): MatchLoadouts => {
+            const l = cleanLoadouts(this.config.get("matchLoadouts"));
+            return {
+                player: l?.player ?? emptyLoadout(),
+                bots: l?.bots ?? emptyLoadout(),
+                keepOnDeath: this.config.get("matchLoadouts")?.keepOnDeath !== false,
+            };
+        };
+        const selects: Array<{ who: "player" | "bots"; slot: LoadoutSlot; el: JQuery<HTMLSelectElement> }> = [];
+        const render = () => {
+            const l = saved();
+            for (const s of selects) s.el.val(l[s.who][s.slot]);
+            keep.prop("checked", l.keepOnDeath);
+            const used = Object.values(l.player).filter(Boolean).length + Object.values(l.bots).filter(Boolean).length;
+            $("#match-loadouts-count").text(used ? `(${used})` : "");
+        };
+        const save = () => {
+            const l = saved();
+            for (const s of selects) l[s.who][s.slot] = s.el.val() as string;
+            l.keepOnDeath = keep.prop("checked");
+            this.config.set("matchLoadouts", l);
+            render();
+        };
+
+        for (const slot of Object.keys(LoadoutSlots) as LoadoutSlot[]) {
+            grid.append($("<span>").addClass("match-loadouts-slot").text(SLOT_NAMES[slot]));
+            for (const who of ["player", "bots"] as const) {
+                const el = $<HTMLSelectElement>("<select>");
+                el.append($("<option>").val("").text("-"));
+                for (const o of options[slot]) el.append($("<option>").val(o.type).text(o.label));
+                el.on("change", save);
+                el.on("keydown", (e) => e.stopPropagation());
+                grid.append(el);
+                selects.push({ who, slot, el });
+            }
+        }
+        keep.on("change", save);
+        $("#btn-match-loadouts-clear").on("click", () => {
+            const l = saved();
+            if (isEmptyLoadout(l.player) && isEmptyLoadout(l.bots)) return;
+            const cleared = { player: emptyLoadout(), bots: emptyLoadout(), keepOnDeath: l.keepOnDeath };
+            this.config.set("matchLoadouts", cleared);
+            render();
+        });
+        $("#btn-match-loadouts").on("click", () => {
+            render();
             modal.show();
         });
         render();
