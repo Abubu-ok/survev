@@ -157,8 +157,10 @@ const SCOPES = ["1xscope", "2xscope", "4xscope", "8xscope", "15xscope"];
  * The rows are spaced so each level beats the one below about 80% of the time in 1v1s with the same gear.
  * Levels 7-9 were then eased back a little towards level 6 (7 keeps 75% of its edge over 6, 8 keeps 80%,
  * 9 keeps 85%), so they're still a step up from 6 and from each other, just not as steep.
- * Levels 1-5 fire almost as fast as the rest and are held back by their aim (aimError, aimShake) instead, which
- * bunches the bottom up a bit: 2 beats 1 about 55% of the time, 3 beats 2 about 70%.
+ * Levels 1-5 fire almost as fast as the rest and are held back by their aim (aimError, aimShake) instead. Levels 1-2
+ * barely hit anything: two of them often can't finish each other in 45 seconds, but when one does, 2 beats 1 about
+ * 3 times in 4 and 3 beats 2 about 4 times in 5 (measured with all the eases below, from 5 units apart: they don't
+ * see much further).
  */
 const LEVEL_TABLE = {
     // --- reflexes & aim ------------------------------------------------------
@@ -167,7 +169,7 @@ const LEVEL_TABLE = {
     /** seconds between decisions */
     thinkInterval: [1.2, 0.89, 0.7, 0.58, 0.47, 0.37, 0.33, 0.26, 0.21, 0.11],
     /** aim error radius (world units) at 10 units of distance */
-    aimError: [34, 26, 15.5, 9.5, 7, 4.7, 3.2, 2.36, 1.76, 0.72],
+    aimError: [34, 16, 12.5, 9.5, 7, 4.7, 3.2, 2.36, 1.76, 0.72],
     /**
      * shaky hands (radians): every shot goes off up to this far either side of where the bot means to aim. Beginners
      * spray fast but all over the place, experts put each shot where they want it
@@ -179,7 +181,7 @@ const LEVEL_TABLE = {
      * how far off (radians) its aim can still be when it pulls the trigger: beginners fire the moment the gun swings
      * their way, experts wait until it's on target
      */
-    fireCone: [0.75, 0.62, 0.52, 0.44, 0.37, 0.32, 0.29, 0.27, 0.26, 0.25],
+    fireCone: [0.75, 0.68, 0.56, 0.44, 0.37, 0.32, 0.29, 0.27, 0.26, 0.25],
     /**
      * seconds of keeping a target in view for the aim to settle: the first shots at someone go wider, then it
      * tightens the longer the bot stays on them (breaking line of sight starts it over)
@@ -194,7 +196,7 @@ const LEVEL_TABLE = {
     /** 0..1 chance per decision of standing still while firing an automatic at range (tighter spread) */
     burstPlant: [0, 0, 0, 0, 0, 0.021, 0.053, 0.116, 0.207, 0.4],
     /** extra aim error (fraction) for a moment after getting hit: beginners panic, experts don't flinch */
-    panic: [1.5, 1.4, 1.1, 0.94, 0.72, 0.53, 0.43, 0.33, 0.23, 0.09],
+    panic: [1.5, 1.25, 1.05, 0.94, 0.72, 0.53, 0.43, 0.33, 0.23, 0.09],
     /**
      * 0..1 chance of quickswitching after a shot from a slow gun (pump shotgun, bolt-action), from level 5 on
      * (see UNLOCK_LEVEL.quickSwap): level 5 often forgets, 10 never does
@@ -1033,14 +1035,11 @@ const PERK_VALUE: Record<string, number> = {
 };
 
 /** Rotates `from` towards `to` by at most `maxAngle` radians. */
-function rotateTowards(from: Vec2, to: Vec2, maxAngle: number): Vec2 {
-    const a = Math.atan2(from.y, from.x);
-    const b = Math.atan2(to.y, to.x);
-    let diff = b - a;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    const ang = a + math.clamp(diff, -maxAngle, maxAngle);
-    return v2.create(Math.cos(ang), Math.sin(ang));
+/** an angle difference brought into -PI..PI */
+function wrapAngle(a: number): number {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
 }
 
 function obstacleDef(o: Obstacle): ObstacleDef | undefined {
@@ -1362,7 +1361,7 @@ export class LootClaims {
 
     constructor(readonly game: Game) {}
 
-    private lootCells?: { at: number; cols: number; rows: number; cells: Loot[][] };
+    private lootCells?: { at: number; cols: number; rows: number; cells: Loot[][]; used: number[] };
     /**
      * The loot lying in the 16-unit squares around a circle, like game.grid.intersectCollider but without every wall
      * and tree in between (check the distance yourself). Sorted out again every tenth of a second, since loot gets pushed about.
@@ -1372,17 +1371,21 @@ export class LootClaims {
         if (!g) {
             const cols = Math.ceil(this.game.map.width / 16) + 1;
             const rows = Math.ceil(this.game.map.height / 16) + 1;
-            g = this.lootCells = { at: -1, cols, rows, cells: Array.from({ length: cols * rows }, () => []) };
+            g = this.lootCells = { at: -1, cols, rows, cells: Array.from({ length: cols * rows }, () => []), used: [] };
         }
         // (loot hardly moves: a tenth of a second out of date is fine, and new drops are in by the next look)
         if (this.time - g.at >= 0.1 || this.time < g.at) {
             g.at = this.time;
-            for (const cell of g.cells) cell.length = 0;
+            // (only the squares that had loot need emptying: most of the map has none)
+            for (const i of g.used) g.cells[i].length = 0;
+            g.used.length = 0;
             for (const loot of this.game.lootBarn.loots) {
                 if (loot.destroyed) continue;
                 const x = math.clamp(Math.floor(loot.pos.x / 16), 0, g.cols - 1);
                 const y = math.clamp(Math.floor(loot.pos.y / 16), 0, g.rows - 1);
-                g.cells[y * g.cols + x].push(loot);
+                const cell = g.cells[y * g.cols + x];
+                if (!cell.length) g.used.push(y * g.cols + x);
+                cell.push(loot);
             }
         }
         const out: Loot[] = [];
@@ -1803,6 +1806,11 @@ export class SquadComms {
 
     /** searches of the whole map left this tick (see pickExplore) */
     farSearches = 0;
+    /**
+     * path plans left this tick (see moveTo): a plan can take a few ms, and when lots of bots need one at once (the
+     * start of a match, everyone running from the gas) the rest wait a tick or two on the way they were going
+     */
+    plansLeft = 0;
 
     private _siteLeft = new Map<Structure, { at: number; worth: number }>();
     /** How much is left to open down in a bunker (refreshed every few seconds): 2 per container, up to 24. */
@@ -2022,6 +2030,23 @@ export class SquadComms {
     }
 
     private bldSearches = new Map<UnderGrid, Map<number, UnderSearch>>();
+    private bfsQueue = new Int32Array(0);
+    /**
+     * How long a search of a building's floor plan stays good: only vault doors change it (opening), so without any
+     * it's kept a while: bots ask again every second or two on the way to the same spot, and most of those were
+     * whole new searches
+     */
+    private bldSearchLife(g: UnderGrid) {
+        return g.gates.length ? 1 : 10;
+    }
+    /** Drops searches that have run out (also those of grids since rebuilt, see forgetGridsAt). */
+    private pruneBldSearches() {
+        for (const [g, cache] of this.bldSearches) {
+            const keep = this.bldSearchLife(g);
+            for (const [k, v] of cache) if (this.time - v.at >= keep) cache.delete(k);
+            if (!cache.size) this.bldSearches.delete(g);
+        }
+    }
     /**
      * A walk into (or across) a surface building to `to`, from `from` inside the grid or from the edge of the grid
      * nearest to it: corners only. Undefined if `to` is off the grid or there's no way in.
@@ -2034,24 +2059,46 @@ export class SquadComms {
         let cache = this.bldSearches.get(g);
         if (!cache) this.bldSearches.set(g, cache = new Map());
         let s = cache.get(goal);
-        if (!s || this.time - s.at >= 1) {
-            for (const [k, v] of cache) if (this.time - v.at >= 1) cache.delete(k);
+        const keep = this.bldSearchLife(g);
+        if (!s || this.time - s.at >= keep) {
+            for (const [k, v] of cache) if (this.time - v.at >= keep) cache.delete(k);
             const { w, h } = g;
-            const seen = new Uint8Array(w * h);
-            const next = new Int32Array(w * h).fill(-1);
-            const steps = new Int32Array(w * h);
-            const queue = [goal];
+            const n = w * h;
+            const seen = new Uint8Array(n);
+            const next = new Int32Array(n).fill(-1);
+            const steps = new Int32Array(n);
+            // (one of these per grid: every cell goes in at most once. The same cells in the same order as
+            // underOpen and a plain array, which made this a good part of all the time bots spend finding their way)
+            const queue = this.bfsQueue.length >= n ? this.bfsQueue : (this.bfsQueue = new Int32Array(n));
+            const { blocked, gate, gates } = g;
+            let tail = 0;
+            queue[tail++] = goal;
             seen[goal] = 1;
-            for (let q = 0; q < queue.length; q++) {
+            for (let q = 0; q < tail; q++) {
                 const a = queue[q];
+                const ax = a % w;
                 for (let k = 0; k < 4; k++) {
-                    const c = k === 0 ? a - 1 : k === 1 ? a + 1 : k === 2 ? a - w : a + w;
-                    if (c < 0 || c >= w * h || seen[c] || !this.underOpen(g, c)) continue;
-                    if ((c === a - 1 || c === a + 1) && Math.floor(c / w) !== Math.floor(a / w)) continue;
+                    let c: number;
+                    if (k === 0) {
+                        if (ax === 0) continue;
+                        c = a - 1;
+                    } else if (k === 1) {
+                        if (ax === w - 1) continue;
+                        c = a + 1;
+                    } else {
+                        c = k === 2 ? a - w : a + w;
+                        if (c < 0 || c >= n) continue;
+                    }
+                    if (seen[c] || blocked[c]) continue;
+                    const gk = gate[c];
+                    if (gk >= 0) {
+                        const o = gates[gk];
+                        if (!(o.dead || !o.collidable || !!o.door?.open)) continue;
+                    }
                     seen[c] = 1;
                     next[c] = a;
                     steps[c] = steps[a] + 1;
-                    queue.push(c);
+                    queue[tail++] = c;
                 }
             }
             s = { g, start: goal, seen, from: next, at: this.time, steps };
@@ -2062,14 +2109,23 @@ export class SquadComms {
         if (start < 0) {
             let bestCost = Infinity;
             const { w, h } = g;
-            for (let i = 0; i < w * h; i++) {
-                const x = i % w;
-                const y = Math.floor(i / w);
-                if (!s.seen[i] || (x > 0 && y > 0 && x < w - 1 && y < h - 1)) continue;
-                const cost = v2.distance(from, this.underCenter(g, i)) + (s.steps?.[i] ?? this.pathSteps(s, i)) * g.cell;
+            const tryCell = (i: number) => {
+                if (!s.seen[i]) return;
+                const cost = v2.distance(from, this.underCenter(g, i))
+                    + (s.steps?.[i] ?? this.pathSteps(s, i)) * g.cell;
                 if (cost < bestCost) {
                     bestCost = cost;
                     start = i;
+                }
+            };
+            // only the cells round the edge, in the same order as a scan of the whole grid would meet them
+            // (going through every cell for those was a good part of all the time bots spend finding their way)
+            for (let y = 0; y < h; y++) {
+                if (y === 0 || y === h - 1) {
+                    for (let x = 0; x < w; x++) tryCell(y * w + x);
+                } else {
+                    tryCell(y * w);
+                    if (w > 1) tryCell(y * w + w - 1);
                 }
             }
             if (start < 0) return undefined;
@@ -2255,6 +2311,7 @@ export class SquadComms {
     update(dt: number) {
         this.time += dt;
         this.farSearches = 2;
+        this.plansLeft = 3;
 
         // gunfire anyone could hear: who fired, where, when (a shot only marks its shooter for one fire delay,
         // so it's sampled every tick here rather than on each bot's slower decisions)
@@ -2271,6 +2328,7 @@ export class SquadComms {
         if (this.pruneTimer <= 0) {
             this.pruneTimer = 1;
             this.updateDrops();
+            this.pruneBldSearches();
             for (const [group, list] of this.calls) {
                 const kept = list.filter((c) => this.time - c.time < 15);
                 if (kept.length) this.calls.set(group, kept);
@@ -2883,6 +2941,11 @@ export class OfflineBot {
     moveDir = v2.create(0, 0);
     aimDir = v2.create(1, 0);
     desiredAim = v2.create(1, 0);
+    /** how fast the aim is turning right now (radians/sec, see turnAim) */
+    aimTurnVel = 0;
+    /** where the aim wanted to point last tick, and how fast that is moving (a target running across us) */
+    aimGoalAngle?: number;
+    aimGoalRate = 0;
     shoot = false;
     shootStart = false;
     /** last time we were breaking an obstacle (game time) */
@@ -6265,11 +6328,50 @@ export class OfflineBot {
         const gunClose = !!aim && !meleeing && !!this.target && this.targetVisible && !this.throwPlan
             ? math.clamp(6 / Math.max(v2.distance(p.pos, this.target.pos), 0.1), 1, 3)
             : 1;
-        const turn = (aim ? sk.turnSpeed * (meleeing ? 1 + 2 * sk.meleeTrack : gunClose) : 8) * dt;
-        this.aimDir = rotateTowards(this.aimDir, this.desiredAim, turn);
+        const maxTurn = aim ? sk.turnSpeed * (meleeing ? 1 + 2 * sk.meleeTrack : gunClose) : 8;
+        this.aimDir = this.turnAim(this.desiredAim, maxTurn, dt, !!aim);
         this.updateThrow(dt);
         this.updateSpecialShot();
         this.updateRally();
+    }
+
+    /**
+     * Turns the aim towards `goal` the way a hand moves a mouse: it speeds up into a turn and eases off as it
+     * gets there, instead of snapping round at full speed and stopping dead (which looks like flicking). On a
+     * target it also follows how fast they're moving across us, so the easing doesn't leave it trailing behind
+     * someone who runs sideways. Small wobbles in where we're walking are smoothed out of where we look.
+     */
+    turnAim(goal: Vec2, maxTurn: number, dt: number, onTarget: boolean): Vec2 {
+        const cur = Math.atan2(this.aimDir.y, this.aimDir.x);
+        const want = Math.atan2(goal.y, goal.x);
+        const diff = wrapAngle(want - cur);
+        // how fast the spot we want is sweeping round (a jump, to someone else or somewhere new, isn't sweeping)
+        let rate = 0;
+        if (this.aimGoalAngle !== undefined && dt > 0) {
+            const moved = wrapAngle(want - this.aimGoalAngle);
+            if (Math.abs(moved) < Math.max(0.3, maxTurn * dt * 1.5)) rate = moved / dt;
+        }
+        this.aimGoalAngle = want;
+        this.aimGoalRate = onTarget ? math.lerp(Math.min(dt * 12, 1), this.aimGoalRate, rate) : 0;
+        // close the gap at a speed that falls off as we get there, never faster than the hand can turn...
+        const ease = onTarget ? 18 : 7;
+        const wantVel = math.clamp(
+            this.aimGoalRate + diff * Math.min(ease, 0.8 / Math.max(dt, 1e-3)),
+            -maxTurn,
+            maxTurn,
+        );
+        // ...and get up to that speed over a moment (well under a tenth of a second on a target; the very
+        // fastest hands, up close, take a little longer rather than whipping round)
+        const accel = Math.min(maxTurn * (onTarget ? 14 : 7), 150) * dt;
+        this.aimTurnVel += math.clamp(wantVel - this.aimTurnVel, -accel, accel);
+        let step = this.aimTurnVel * dt;
+        // arriving: settle on it rather than swinging past
+        if (step * diff > 0 && Math.abs(step) > Math.abs(diff)) {
+            step = diff;
+            this.aimTurnVel = this.aimGoalRate;
+        }
+        const ang = cur + step;
+        return v2.create(Math.cos(ang), Math.sin(ang));
     }
 
     /** Enemies seen in the last few seconds within `rad` of `pos` (where they were last seen). */
@@ -7636,16 +7738,23 @@ export class OfflineBot {
         return best;
     }
 
-    /** Looks for enemy grenades about to go off near us. */
+    /**
+     * Looks for grenades about to go off near us: an enemy's (if we notice it), or our own. Everyone knows where
+     * they threw their own, so walking after the enemy we just threw at doesn't take us into it.
+     */
     checkGrenades() {
         const p = this.player;
         const sk = this.skill;
-        if (sk.grenadeSense <= 0 || this.fleeTimer > 0) return;
+        if (this.fleeTimer > 0) return;
         const cp = sk.counterplay;
         for (const proj of this.game.projectileBarn.projectiles) {
-            if (proj.dead || proj.playerId === p.__id || !util.sameLayer(proj.layer, p.layer)) continue;
+            if (proj.dead || !util.sameLayer(proj.layer, p.layer)) continue;
+            const own = proj.playerId === p.__id;
+            if (!own && sk.grenadeSense <= 0) continue;
             const thrower = this.game.objectRegister.getById(proj.playerId);
-            if (thrower?.__type === ObjectType.Player && this.game.isTeamMode && thrower.teamId === p.teamId) continue;
+            if (!own && thrower?.__type === ObjectType.Player && this.game.isTeamMode && thrower.teamId === p.teamId) {
+                continue;
+            }
             const def = GameObjectDefs.typeToDefSafe(proj.type) as { explosionType?: string } | undefined;
             const expl = def?.explosionType
                 ? (GameObjectDefs.typeToDefSafe(def.explosionType) as
@@ -7653,15 +7762,15 @@ export class OfflineBot {
                     | undefined)
                 : undefined;
             // counterplay: knows smoke is harmless
-            if (cp > 0 && expl && !expl.damage) continue;
+            if ((cp > 0 || own) && expl && !expl.damage) continue;
             const rad = (expl?.rad?.max ?? 8) + 2;
-            // counterplay: runs from where it'll be when it goes off, not where it is now
-            const blast = cp > 0 ? this.blastPos(proj) : proj.pos;
+            // counterplay: runs from where it'll be when it goes off, not where it is now (our own: we know)
+            const blast = cp > 0 || own ? this.blastPos(proj) : proj.pos;
             const d = v2.distance(p.pos, blast);
             if (d > rad) continue;
             // ...and knows a wall between us and the blast stops it
-            if (cp > 0 && this.blastBlocked(blast, p.pos)) continue;
-            if (Math.random() > sk.grenadeSense) continue;
+            if ((cp > 0 || own) && this.blastBlocked(blast, p.pos)) continue;
+            if (!own && Math.random() > sk.grenadeSense) continue;
             let dir = v2.normalizeSafe(v2.sub(p.pos, blast), v2.randomUnit());
             if (cp > 0 && Math.random() < cp) {
                 const spot = this.blastCover(blast, rad, proj.fuseTime);
@@ -9333,7 +9442,8 @@ export class OfflineBot {
             return direct;
         }
 
-        if ((!this.path || goalMoved || this.pathTimer <= 0) && this.planCooldown <= 0) {
+        if ((!this.path || goalMoved || this.pathTimer <= 0) && this.planCooldown <= 0 && this.comms.plansLeft > 0) {
+            this.comms.plansLeft--;
             this.path = this.planPath(goal);
             this.pathGoal = v2.copy(goal);
             // keep following the same plan instead of re-planning from wherever we are every couple of seconds
@@ -9876,6 +9986,7 @@ export class OfflineBotManager {
 
         const bot = new OfflineBot(client.player, level, this.claims, this.comms, place?.style, this.probability);
         this.bots.push(bot);
+        this.botsChanged = true;
         return bot;
     }
 
@@ -9898,6 +10009,7 @@ export class OfflineBotManager {
         if (!bot) return undefined;
 
         util.removeFrom(this.bots, bot);
+        this.botsChanged = true;
         const p = bot.player;
         const botClient = p.client;
         botClient.player = me;
@@ -9918,23 +10030,35 @@ export class OfflineBotManager {
 
     update(dt: number, updateShared = true) {
         this.admit(dt);
-        if (updateShared) {
-            this.claims.update(dt);
-            this.comms.update(dt);
-        }
         const eco = this.eco;
+        if (updateShared) {
+            // (what every bot shares only needs doing as often as bots act, not on every one of the server's ticks)
+            this.sharedDt += dt;
+            if (this.sharedDt >= (eco?.sharedStep ?? 0)) {
+                this.claims.update(this.sharedDt);
+                this.comms.update(this.sharedDt);
+                this.sharedDt = 0;
+            }
+        }
         if (!eco) {
             for (const bot of this.bots) bot.update(dt);
             return;
         }
         const started = performance.now();
         // what people can see right now (their own player, or the one they're watching)
-        const botClients = new Set(this.bots.map((b) => b.player.client));
-        const eyes: Player[] = [];
+        const botClients = this.botClients;
+        if (this.botsChanged) {
+            this.botsChanged = false;
+            botClients.clear();
+            for (const b of this.bots) botClients.add(b.player.client);
+        }
+        const eyes = this.eyes;
+        eyes.length = 0;
         for (const c of this.game.clientBarn.clients) {
             const p = c.spectating ?? c.player;
             if (p && !botClients.has(c)) eyes.push(p);
         }
+        const seenStep = eco.seenStep ?? 0;
         const far: OfflineBot[] = [];
         const n = this.bots.length;
         for (let i = 0; i < n; i++) {
@@ -9945,6 +10069,7 @@ export class OfflineBotManager {
             bot.thinkSlow = seen ? 1 : eco.think;
             bot.owedTime += dt;
             if (seen) {
+                if (bot.owedTime < seenStep) continue;
                 bot.update(bot.owedTime);
                 bot.owedTime = 0;
             } else if (bot.owedTime >= eco.step) {
@@ -9962,13 +10087,20 @@ export class OfflineBotManager {
     }
 
     nextBot = 0;
+    private sharedDt = 0;
+    /** the bots' clients, kept up to date when bots join or someone takes one over */
+    private botClients = new Set<Client>();
+    private botsChanged = true;
+    private eyes: Player[] = [];
     /**
      * Keeps ticks short (undefined: every bot updates every tick). Bots nobody can see act only once `step` seconds
      * have gone by, take `think` times as long between decisions, and wait for the next tick when this one's bots
      * have already taken `budget` ms (but never longer than `maxWait` seconds). It's the same for every side, and
-     * they're back to full speed before they come into view.
+     * they're back to full speed before they come into view. Bots people can see act every tick, or every
+     * `seenStep` seconds. Each bot keeps its own clock, so bots on the same step take turns over the ticks rather
+     * than all coming due on the same one. What they all share (loot claims, squad comms) updates every `sharedStep`.
      */
-    eco?: { step: number; think: number; budget: number; maxWait: number };
+    eco?: { step: number; think: number; budget: number; maxWait: number; seenStep?: number; sharedStep?: number };
 }
 
 /**

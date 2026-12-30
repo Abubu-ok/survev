@@ -88,6 +88,9 @@ const IDLE = 0.2;
 function startLoop(players: number) {
     const big = players > 100;
     let ticksPerSync = big ? 1 : 2;
+    // still too busy at one tick per update (a slow phone): bots nobody can see go easy like in big matches, until
+    // there's room to go back to two ticks
+    let strained = false;
     let tick = 0;
     let load = 0;
     let checkAt = performance.now() + 3000;
@@ -96,7 +99,17 @@ function startLoop(players: number) {
     const saveBots = () => {
         if (bots) {
             const period = SYNC_MS / ticksPerSync;
-            bots.eco = { step: big ? 0.055 : 0.03, think: big ? 1.5 : 1, budget: period * 0.35, maxWait: 0.15 };
+            const lean = big || strained;
+            // bots people can see step once per update to the page (it can't show more than that, and the game's
+            // balance was tuned at that rate): with two ticks per update, half of them go on each tick
+            const seenStep = (SYNC_MS / 1000) * 0.8;
+            bots.eco = {
+                step: lean ? 0.055 : 0.03,
+                seenStep,
+                think: lean ? 1.5 : 1,
+                budget: period * 0.35,
+                maxWait: 0.15,
+            };
         }
     };
     saveBots();
@@ -128,9 +141,14 @@ function startLoop(players: number) {
             const want = ticksPerSync === 2 ? (load > BUSY ? 1 : 2) : load < IDLE ? 2 : 1;
             if (want !== ticksPerSync) {
                 ticksPerSync = want;
+                strained &&= want === 1;
                 saveBots();
                 load *= want === 2 ? 2 : 0.5;
                 tick = 0;
+                checkAt = now + 5000;
+            } else if (ticksPerSync === 1 && !strained && load > BUSY) {
+                strained = true;
+                saveBots();
                 checkAt = now + 5000;
             }
         }

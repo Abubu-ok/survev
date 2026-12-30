@@ -1,7 +1,8 @@
 // Probability bots: a second version of the offline bots, picked with the "Probability Bots" box. They find their way
 // around, loot, heal and follow the zone like the normal bots (it's the same OfflineBot), but how they fight is rolled
 // from the chances in PROB_RULES instead: when they go in with melee, run, dodge, push or make a mistake. They aim
-// with a delay rather than a set error: where the target was a moment ago, and about 3 shots in 4 aimed true.
+// with a delay rather than a set error: where the target was a moment ago, and about 3 shots in 4 aimed true
+// (more at higher levels, see accuracyAt).
 //
 // The chances in PROB_RULES are for a level 4-5 bot. Each rule says which way it goes with level: things good players
 // do more of get more likely the higher the level, mistakes get less likely, and the rest stay the same (see probAt).
@@ -168,8 +169,24 @@ const CONFUSED_RANGE = 20;
 /** Hit again this soon after the last hit: the same spell of being shot at (no new confusion roll). */
 const SHOT_SPELL = 4;
 
-/** Share of shots aimed true, at every level (the rest are aimed just past them). */
+/** Share of shots aimed true at level 4-5 (the rest are aimed just past them): see accuracyAt for other levels. */
 export const PROB_ACCURACY = 0.75;
+/** Added to the share of true shots per level up from 4-5, and taken off per level down (more: beginners differ more). */
+const ACCURACY_PER_LEVEL = { up: 0.04, down: 0.055 };
+
+/** Share of shots aimed true at a level: 56% at level 1, 75% at 4-5, 97% at 10. */
+export function accuracyAt(level: number): number {
+    const d = math.clamp(level, 1, 10) - BASE_LEVEL;
+    return math.clamp(PROB_ACCURACY + d * (d > 0 ? ACCURACY_PER_LEVEL.up : ACCURACY_PER_LEVEL.down), 0.5, 0.97);
+}
+
+/**
+ * How far past the target a missed shot goes, as a multiple of the level 4-5 miss: beginners miss by a mile, experts
+ * only just (a near miss that sometimes still clips them). Halves every 5 levels: 1.6x at level 1, 0.47x at 10.
+ */
+export function missScaleAt(level: number): number {
+    return 2 ** (-(math.clamp(level, 1, 10) - BASE_LEVEL) / 5);
+}
 /** Health under which a bot counts as low (retreat and heal, ambushes). */
 const LOW_HEALTH = 35;
 /** Centre-to-centre distance counted as melee range. */
@@ -312,7 +329,7 @@ export class ProbBrain {
         return this.bot.comms.time;
     }
 
-    /** The level's skill, adjusted: accuracy comes from the aim delay and PROB_ACCURACY, cover and dodging from the rules. */
+    /** The level's skill, adjusted: accuracy comes from the aim delay and accuracyAt, cover and dodging from the rules. */
     tune(s: BotSkill) {
         s.aimError = 0;
         s.aimShake = 0;
@@ -347,7 +364,7 @@ export class ProbBrain {
         }
         if (now >= this.aimRollAt) {
             this.aimRollAt = now + util.random(0.25, 0.45);
-            this.aimTrue = Math.random() < PROB_ACCURACY;
+            this.aimTrue = Math.random() < accuracyAt(this.level);
             this.missSide = Math.random() < 0.5 ? 1 : -1;
         }
         if (now >= this.leadRollAt) {
@@ -440,7 +457,8 @@ export class ProbBrain {
         }
         if (!this.aimTrue) {
             const dir = v2.normalizeSafe(v2.sub(point, p.pos), v2.create(1, 0));
-            point = v2.add(point, v2.mul(v2.perp(dir), this.missSide * (target.rad + util.random(0.8, 1.6))));
+            const off = target.rad + util.random(0.8, 1.6) * missScaleAt(this.level);
+            point = v2.add(point, v2.mul(v2.perp(dir), this.missSide * off));
         }
         return point;
     }
