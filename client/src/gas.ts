@@ -63,6 +63,18 @@ export class GasRenderer {
         }
     }
 
+    /**
+     * Force re-upload of the canvas-backed texture after a WebGL context loss.
+     * The HTMLCanvasElement source survives context loss, but the WebGL texture
+     * holding its contents does not, so we must mark it dirty for re-upload.
+     */
+    restoreWebGL() {
+        if (this.canvas) {
+            const tex = (this.display as PIXI.Sprite).texture;
+            tex.update();
+        }
+    }
+
     render(gasPos: Vec2, gasRad: number, active: boolean) {
         if (this.canvas != null) {
             const canvas = this.canvas;

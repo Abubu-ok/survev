@@ -97,6 +97,7 @@ export class Application {
     checkedPingTest = false;
     hasFocus = true;
     newsDisplayed = true;
+    webglContextLost = false;
 
     updateLogoBasedOnLanguage(lang: string) {
         const header = $("#start-row-header");
@@ -395,11 +396,8 @@ export class Application {
             );
 
             if (this.pixi.renderer.type === PIXI.RENDERER_TYPE.WEBGL) {
-                this.pixi.view.addEventListener("webglcontextrestored", () => {
-                    if (this.game?.initialized && this.game.m_map.mapLoaded) {
-                        this.game.m_map.renderMap(this.pixi!.renderer, false);
-                    }
-                });
+                this.pixi.view.addEventListener("webglcontextlost", this.onWebGLContextLost);
+                this.pixi.view.addEventListener("webglcontextrestored", this.onWebGLContextRestored);               
             }
 
             this.loadoutMenu.loadoutDisplay = this.loadoutDisplay;
@@ -416,8 +414,57 @@ export class Application {
         }
     }
 
+    /** Fired when the GPU/WebGL context is lost (driver reset, tab sleeping, etc.). */
+    private onWebGLContextLost = () => {
+        this.webglContextLost = true;
+        console.warn("WebGL context lost");
+    };
+
+    /** Fired when the GPU/WebGL context is restored. Re-uploads GPU resources PIXI cannot restore itself. */
+    private onWebGLContextRestored = () => {
+        this.webglContextLost = false;
+        this.restoreWebGLContext();
+    };
+
+    /**
+     * Restore GPU resources that PIXI does not automatically rebuild after a WebGL context loss.
+     * - PIXI automatically re-uploads textures/atlases/spritesheets/shaders/buffers.
+     * - PIXI.RenderTexture (the minimap) has no backing source, so its content is gone and must be re-rendered.
+     * - Graphics objects are re-tessellated by PIXI, but we force a mask/ground redraw to be safe.
+     * - Canvas-mode gas texture needs an explicit re-upload from its 2D canvas source.
+     * Safe to call before the game is initialized (becomes a no-op).
+     */
+    restoreWebGLContext() {
+        try {
+            const game = this.game;
+            const map = game?.m_map;
+            const pixi = this.pixi;
+            if (!game || !map || !pixi?.renderer) return;
+
+            // Minimap RenderTexture content is lost; PIXI won't restore it.
+            if (map.mapLoaded) {
+                map.renderMap(pixi.renderer, false);
+            }
+
+            // Force Graphics objects (ground + layer masks) to re-tessellate / redraw.
+            const renderer = game.m_renderer;
+            if (renderer) {
+                renderer.layerMaskDirty = true;
+                renderer.resize(map, game.m_camera);
+                renderer.redrawLayerMask(game.m_camera, map);
+            }
+
+            // Gas canvas texture (canvas mode) — force re-upload from 2D canvas source.
+            game.m_gas.gasRenderer.restoreWebGL();
+        } catch (err) {
+            console.error("Failed to restore WebGL context resources", err);
+        }
+    }
+
     onUnload() {
         this.teamMenu.leave();
+        this.pixi?.view.removeEventListener("webglcontextlost", this.onWebGLContextLost);
+        this.pixi?.view.removeEventListener("webglcontextrestored", this.onWebGLContextRestored);
     }
 
     onResize() {
