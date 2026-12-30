@@ -94,6 +94,10 @@ export enum Input {
     TeamPingSingle,
     /** paramedic: pick up / put down a downed teammate */
     Carry,
+    // (client only, never sent to the server)
+    ToggleEditor,
+    ToggleAutoFire,
+    ToggleAutoQuickSwitch,
     Count,
 }
 
@@ -164,7 +168,7 @@ export const GameConfig = {
     // the protocol we originated from was 78
     // remember to bump this every time a serialization function is changed
     // or a definition item added, removed or moved
-    protocolVersion: 1044,
+    protocolVersion: 1045,
     Action,
     Anim,
     DamageType,
@@ -306,6 +310,12 @@ export const GameConfig = {
         soundRangeMax: 92,
         fallOff: 0,
     },
+    /**
+     * Loot floating in a lake drifts counter-clockwise around it (rivers already carry loot downstream).
+     * Pushed this much each second; the drag makes the top speed this / 2.5. It ignores bridges.
+     * (the editor in bot matches can change it)
+     */
+    lakeCurrent: 1,
     airstrike: {
         actionOffset: 0,
         bombJitter: 4,

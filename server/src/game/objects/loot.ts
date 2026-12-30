@@ -386,6 +386,8 @@ export class Loot extends BaseGameObject {
             type: "",
             zIdx: 0,
         };
+        /** the surface is a bridge's (lakes carry loot through those) */
+        let onBridge = false;
 
         const onStairs = this.layer & 0x2;
 
@@ -436,6 +438,7 @@ export class Loot extends BaseGameObject {
                                     type: objSurf.type,
                                     zIdx: obj.zIdx,
                                 };
+                                onBridge = obj.type.includes("bridge");
                                 break;
                             }
                         }
@@ -452,6 +455,7 @@ export class Loot extends BaseGameObject {
                         type: obj.surface,
                         zIdx: 9999999,
                     };
+                    onBridge = false;
                     break;
                 }
                 case ObjectType.Structure: {
@@ -494,6 +498,26 @@ export class Loot extends BaseGameObject {
                 finalRiver.spline.getClosestTtoPoint(this.pos),
             );
             this.pushLoot(tangent, 0.5 * dt);
+        } else if (this.layer === 0 && (!surface.type || onBridge) && this.game.lakeCurrent > 0) {
+            // lakes: round and round, counter-clockwise (straight through any bridge on the way)
+            const lakes = this.game.map.lakes;
+            for (let i = 0; i < lakes.length; i++) {
+                const lake = lakes[i];
+                if (
+                    !coldet.testPointAabb(this.pos, lake.aabb.min, lake.aabb.max)
+                    || !math.pointInsidePolygon(this.pos, lake.waterPoly)
+                ) {
+                    continue;
+                }
+                const fromCenter = v2.sub(this.pos, lake.center);
+                const dist = v2.length(fromCenter);
+                if (dist > 0.5) {
+                    // (the map's y axis points up, so this turns counter-clockwise on screen)
+                    const tangent = v2.create(-fromCenter.y / dist, fromCenter.x / dist);
+                    this.pushLoot(tangent, this.game.lakeCurrent * dt);
+                }
+                break;
+            }
         }
 
         if (this.layer !== originalLayer) {

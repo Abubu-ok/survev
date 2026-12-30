@@ -59,6 +59,8 @@ export class Editor {
     spawnLoot = false;
     promoteToRole = false;
     toggleLayer = false;
+    /** just opened: health and adrenaline to 100 */
+    refill = false;
 
     printLootStats = false;
 
@@ -267,6 +269,63 @@ export class Editor {
                 this.sendMsg = true;
             });
         }
+
+        // Cheats
+        {
+            const folder = tools.addFolder({
+                title: "Cheats",
+            });
+            folder.addBinding(this.toolParams, "infiniteMag", {
+                label: "Infinite Magazine",
+            });
+            folder.addBinding(this.toolParams, "autoFillStrobe", {
+                label: "Auto-fill Strobes",
+            });
+            // (counts as damage taken in full, that part is healed straight back, and nothing kills you while on)
+            folder.addBinding(this.toolParams, "damageReduction", {
+                label: "Damage Reduction %",
+                min: 0,
+                max: 100,
+                step: 1,
+            });
+            folder.on("change", () => {
+                this.sendMsg = true;
+                this.config.set("debugTools", this.toolParams);
+            });
+        }
+
+        type ToolKey = keyof Editor["toolParams"];
+        /** a folder with an on/off switch and some number sliders */
+        const addToggledSliders = (
+            title: string,
+            enabledKey: ToolKey,
+            sliders: Array<{ key: ToolKey; label: string; min: number; max: number; step: number }>,
+        ) => {
+            const folder = tools.addFolder({ title, expanded: false });
+            folder.addBinding(this.toolParams, enabledKey, { label: "Enabled" });
+            for (const s of sliders) {
+                folder.addBinding(this.toolParams, s.key, { label: s.label, min: s.min, max: s.max, step: s.step });
+            }
+            folder.on("change", () => {
+                this.sendMsg = true;
+                this.config.set("debugTools", this.toolParams);
+            });
+        };
+        addToggledSliders("Revive Time", "reviveTimeEnabled", [
+            { key: "playerReviveTime", label: "Player (s)", min: 0.1, max: 30, step: 0.1 },
+            { key: "botReviveTime", label: "Bots (s)", min: 0.1, max: 30, step: 0.1 },
+        ]);
+        // (how long after a strobe lands the airstrike comes)
+        addToggledSliders("Strike Delay", "strikeDelayEnabled", [
+            { key: "strikeDelay", label: "Seconds", min: 0, max: 20, step: 0.1 },
+        ]);
+        addToggledSliders("Tree Health", "treeHealthEnabled", [
+            { key: "treeHealth", label: "Health", min: 100, max: 10000, step: 50 },
+        ]);
+        // (loot in lakes drifts round counter-clockwise; 0 stops it)
+        addToggledSliders("Lake Current", "lakeCurrentEnabled", [
+            { key: "lakeCurrent", label: "Strength", min: 0, max: 20, step: 0.1 },
+        ]);
         //
         // Renderer
         //
@@ -362,7 +421,10 @@ export class Editor {
     setEnabled(e: boolean) {
         this.enabled = e;
         this.refreshUi();
-        if (e) this.sendMsg = true;
+        if (e) {
+            this.sendMsg = true;
+            this.refill = true;
+        }
 
         this.toolParams.enabled = e;
         this.config.set("debugTools", this.toolParams);
@@ -430,6 +492,21 @@ export class Editor {
         msg.moveObjs = this.toolParams.moveObjs;
         msg.preventGameStart = this.toolParams.preventGameStart;
 
+        const p = this.toolParams;
+        msg.refill = this.refill;
+        msg.infiniteMag = p.infiniteMag;
+        msg.reviveTimeEnabled = p.reviveTimeEnabled;
+        msg.playerReviveTime = p.playerReviveTime;
+        msg.botReviveTime = p.botReviveTime;
+        msg.damageReduction = math.clamp(p.damageReduction, 0, 100) / 100;
+        msg.autoFillStrobe = p.autoFillStrobe;
+        msg.strikeDelayEnabled = p.strikeDelayEnabled;
+        msg.strikeDelay = p.strikeDelay;
+        msg.treeHealthEnabled = p.treeHealthEnabled;
+        msg.treeHealth = math.clamp(Math.round(p.treeHealth), 100, 10000);
+        msg.lakeCurrentEnabled = p.lakeCurrentEnabled;
+        msg.lakeCurrent = p.lakeCurrent;
+
         return msg;
     }
 
@@ -441,6 +518,7 @@ export class Editor {
         this.printLootStats = false;
 
         this.toggleLayer = false;
+        this.refill = false;
         this.sendMsg = false;
     }
 }

@@ -2,6 +2,7 @@
 // instead of a game server over a WebSocket.
 
 import { Connection, ConnectionState } from "../../../shared/net/connection.ts";
+import { cleanLoadouts, type MatchLoadouts } from "../../../shared/utils/matchLoadout.ts";
 import { BALANCED_BOT_LEVEL, defaultBotsFor, MAX_MATCH_PLAYERS, maxBotsFor } from "./offlineModes.ts";
 
 export type OfflineToWorker =
@@ -21,6 +22,8 @@ export type OfflineToWorker =
         probability?: boolean;
         /** everyone starts with level 3 armor and two random guns */
         gearedStart?: boolean;
+        /** items for the player and for the bots, 10 seconds in */
+        loadouts?: MatchLoadouts;
     }
     // (`conn`: whose messages these are in a hosted game; 0 or left out is the person whose page this is)
     | { type: "data"; data: ArrayBuffer; conn?: number }
@@ -146,10 +149,12 @@ export function makeOfflineUrl(
     levelCounts?: number[],
     probability = false,
     gearedStart = false,
+    loadouts?: MatchLoadouts,
 ) {
     const params = new URLSearchParams({ teamMode: `${teamMode}`, map: mapName, level: `${botLevel}` });
     if (probability) params.set("prob", "1");
     if (gearedStart) params.set("geared", "1");
+    if (loadouts) params.set("loadouts", JSON.stringify(loadouts));
     if (botCount > 0) params.set("bots", `${botCount}`);
     if (customBots.length) params.set("custom", JSON.stringify(customBots));
     if (levelCounts?.some((n) => n > 0)) params.set("levels", cleanLevelCounts(levelCounts).join(","));
@@ -234,6 +239,12 @@ export class WorkerConnection extends Connection {
 
         const probability = params.get("prob") === "1";
         const gearedStart = params.get("geared") === "1";
+        let loadouts: MatchLoadouts | undefined;
+        try {
+            loadouts = cleanLoadouts(JSON.parse(params.get("loadouts") ?? "null"));
+        } catch {
+            loadouts = undefined;
+        }
         this.post({
             type: "create",
             teamMode,
@@ -245,6 +256,7 @@ export class WorkerConnection extends Connection {
             joinToken,
             probability,
             gearedStart,
+            loadouts,
         });
     }
 

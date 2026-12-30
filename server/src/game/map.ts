@@ -982,6 +982,12 @@ export class GameMap {
         }
 
         const sortFn = (a: MapSpawn, b: MapSpawn) => {
+            // things with a set place go first, before randomly placed buildings can take it
+            // (a 25v25v25v25 team's base, in its corner)
+            const placedA = a.customRule ? 1 : 0;
+            const placedB = b.customRule ? 1 : 0;
+            if (placedA !== placedB) return placedB - placedA;
+
             const priorityA = mapGen.importantSpawns.indexOf(a.type) + 1;
             const priorityB = mapGen.importantSpawns.indexOf(b.type) + 1;
 

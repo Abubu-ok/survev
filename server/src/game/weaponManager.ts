@@ -789,7 +789,8 @@ export class WeaponManager {
 
         this.player.cancelAction();
 
-        weapon.ammo--;
+        // (the editor's infinite magazine in bot matches)
+        if (!this.player.debug.infiniteMag) weapon.ammo--;
         this.player.weapsDirty = true;
         this.player.game.matchRecorder.onShot(this.player, itemDef.bulletCount);
         this.player.game.antiCheat.onShot(this.player, itemDef);
@@ -1400,7 +1401,7 @@ export class WeaponManager {
             const duration = 3;
             const airstrikeOffset = 5;
             let airstrikesLeft = 3;
-            let strikeDelay = throwableDef.strikeDelay;
+            let strikeDelay = this.player.debug.strikeDelay ?? throwableDef.strikeDelay;
 
             // Randomize the direction to make strobes less predictable, was not in surviv
             let rotAngle = -Math.PI / 2;
@@ -1434,7 +1435,10 @@ export class WeaponManager {
          * Remove the throwable from the inventory
          * This will handle showing next throwables or switching weapons if theres none left
          */
-        this.player.invManager.take(oldThrowableType as InventoryItem, 1);
+        // (the editor's strobe auto-fill in bot matches: always another one)
+        if (oldThrowableType !== "strobe" || !this.player.debug.autoFillStrobe) {
+            this.player.invManager.take(oldThrowableType as InventoryItem, 1);
+        }
     }
 
     /**

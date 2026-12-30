@@ -4201,7 +4201,6 @@ function createSavannahPatch(
         grass_color?: number;
         tree_large?: BuildingChildObjType;
         tree_small?: BuildingChildObjType;
-        center_object?: BuildingChildObjType;
     },
 ): BuildingDef {
     const baseDef: BuildingDef = {
@@ -4264,7 +4263,7 @@ function createSavannahPatch(
         ceiling: { zoomRegions: [], imgs: [] },
         mapObjects: [
             {
-                type: params.center_object || "crate_21",
+                type: "crate_21",
                 pos: v2.create(0, 0),
                 scale: 1,
                 ori: 0,
@@ -26676,10 +26675,4 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
 
     campsite_faction_snow_01: createFactionSnowCampsite({}, {}),
     campsite_faction_snow_02: createFactionSnowCampsite2({}, {}),
-    savannah_patch_02: createSavannahPatch({
-        terrain: { grass: true, beach: false, spawnPriority: 1 },
-    }, {
-        grass_color: 0xebc634,
-        center_object: "crate_21d",
-    }),
 };

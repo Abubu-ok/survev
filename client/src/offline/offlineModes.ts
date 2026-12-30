@@ -27,7 +27,7 @@ export const BOT_MATCH_MODES: BotMatchMode[] = [
     { label: "Snow", mapName: "snow", teamMode: TeamMode.Solo },
     { label: "Potato", mapName: "potato", teamMode: TeamMode.Solo },
     // new modes go at the end: the menu remembers the picked mode by its position
-    { label: "50v50 Potato", mapName: "faction_potato", teamMode: TeamMode.Squad },
+    { label: "Potato 50v50", mapName: "faction_potato", teamMode: TeamMode.Squad },
     { label: "Spring 25v25v25v25", mapName: "faction_multi_spring", teamMode: TeamMode.Squad },
     { label: "Potato 25v25v25v25", mapName: "faction_multi_potato", teamMode: TeamMode.Squad },
     { label: "Spring", mapName: "main_spring", teamMode: TeamMode.Solo },
@@ -53,6 +53,41 @@ export const BOT_MATCH_MODES: BotMatchMode[] = [
     { label: "Savannah 25v25v25v25", mapName: "faction_multi_savannah", teamMode: TeamMode.Squad },
     { label: "Blizzard", mapName: "blizzard", teamMode: TeamMode.Solo },
 ];
+
+/**
+ * The menus' mode list, in the order shown: grouped into regular maps, 50v50 and 25v25v25v25, each alphabetical
+ * after its plain mode (Normal, 50v50, 25v25v25v25). Only the order shown changes: a mode's id is still its place in BOT_MATCH_MODES.
+ */
+export function botModeMenu(): Array<{ group: string; modes: Array<{ idx: number; label: string }> }> {
+    const groups = [
+        { group: "Battle royale", modes: [] as Array<{ idx: number; label: string }> },
+        { group: "50v50", modes: [] as Array<{ idx: number; label: string }> },
+        { group: "25v25v25v25", modes: [] as Array<{ idx: number; label: string }> },
+    ];
+    BOT_MATCH_MODES.forEach((mode, idx) => {
+        if (mode.hidden) return;
+        const gameMode = MapDefs[mode.mapName].gameMode;
+        const group = !gameMode.factionMode ? 0 : gameMode.multiFactionMode || (gameMode.factions ?? 2) > 2 ? 2 : 1;
+        groups[group].modes.push({ idx, label: mode.label });
+    });
+    const plain = new Set(["Normal", "50v50", "25v25v25v25"]);
+    const rank = (m: { label: string }) => (plain.has(m.label) ? 0 : 1);
+    for (const g of groups) {
+        g.modes.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
+    }
+    return groups.filter((g) => g.modes.length);
+}
+
+/** Fills a mode <select> from botModeMenu, a group of options per kind of mode. */
+export function fillBotModeSelect(select: HTMLSelectElement): void {
+    select.replaceChildren();
+    for (const g of botModeMenu()) {
+        const group = document.createElement("optgroup");
+        group.label = g.group;
+        for (const m of g.modes) group.append(new Option(m.label, `${m.idx}`));
+        select.append(group);
+    }
+}
 
 export const TEAM_SIZES: Array<{ teamMode: TeamMode; label: string }> = [
     { teamMode: TeamMode.Solo, label: "Solo" },

@@ -13,7 +13,7 @@ import {
 } from "../host/hostSession.ts";
 import {
     BALANCED_BOT_LEVEL,
-    BOT_MATCH_MODES,
+    fillBotModeSelect,
     resolveBotMode,
     TEAM_SIZES,
     teamSizePickable,
@@ -170,9 +170,7 @@ export class HostMenu {
 
     private initControls() {
         const modeSelect = $<HTMLSelectElement>("#host-mode");
-        BOT_MATCH_MODES.forEach((m, i) => {
-            if (!m.hidden) modeSelect.append($("<option>").val(`${i}`).text(m.label));
-        });
+        fillBotModeSelect(modeSelect[0]);
         const sizeSelect = $<HTMLSelectElement>("#host-team-size");
         for (const s of TEAM_SIZES) sizeSelect.append($("<option>").val(`${s.teamMode}`).text(s.label));
         const level = $<HTMLSelectElement>("#host-bot-level");

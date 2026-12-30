@@ -247,6 +247,12 @@ const mapDef: PartialMapDef = {
                     wait: 76,
                 },
                 {
+                    // Supernova's
+                    role: "sergeant",
+                    circleIdx: 0,
+                    wait: 77,
+                },
+                {
                     // only goes to players who turned on "Paramedic, Nukr + Flag Man"
                     role: "paramedic",
                     circleIdx: 0,

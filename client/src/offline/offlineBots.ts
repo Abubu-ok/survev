@@ -8173,7 +8173,7 @@ export class OfflineBot {
     }
 
     /**
-     * Flag Man: swinging the flag rallies everyone within 30 (attacks 1.15x as fast for 3 seconds, every 12
+     * Flag Man: swinging the flag rallies everyone within 35 (attacks 1.25x as fast for 5 seconds, every 10
      * seconds), so swing it when teammates nearby are in a fight, ourselves included. Better bots see the moment
      * sooner (see rallyDelayAt).
      */
