@@ -24,6 +24,8 @@ export type OfflineToWorker =
         gearedStart?: boolean;
         /** items for the player and for the bots, 10 seconds in */
         loadouts?: MatchLoadouts;
+        /** every bot is in when the match opens, instead of most of them arriving over the first minute */
+        spawnAll?: boolean;
     }
     // (`conn`: whose messages these are in a hosted game; 0 or left out is the person whose page this is)
     | { type: "data"; data: ArrayBuffer; conn?: number }
@@ -88,6 +90,38 @@ export function cleanCustomBots(list: unknown): CustomBot[] {
     return out;
 }
 
+/** A saved set of bots to switch between: the named bots and the "bots per level" boxes. */
+export interface BotLineup {
+    name: string;
+    bots: CustomBot[];
+    levels: number[];
+}
+
+/** Most saved lineups. */
+export const MAX_LINEUPS = 50;
+/** Longest lineup name. */
+export const LINEUP_NAME_LEN = 32;
+
+/** Cleans up the saved lineups: named, no two with the same name, their bots and boxes tidied. */
+export function cleanLineups(list: unknown): BotLineup[] {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set<string>();
+    const out: BotLineup[] = [];
+    for (const l of list) {
+        const name = String(l?.name ?? "").trim().slice(0, LINEUP_NAME_LEN);
+        if (!name || seen.has(name.toLowerCase()) || out.length >= MAX_LINEUPS) continue;
+        seen.add(name.toLowerCase());
+        out.push({ name, bots: cleanCustomBots(l?.bots), levels: cleanLevelCounts(l?.levels) });
+    }
+    return out;
+}
+
+/** Two bot setups are the same (names, levels, teams and the level boxes). */
+export function sameLineup(a: Omit<BotLineup, "name">, b: Omit<BotLineup, "name">): boolean {
+    return JSON.stringify(cleanCustomBots(a.bots)) === JSON.stringify(cleanCustomBots(b.bots))
+        && cleanLevelCounts(a.levels).join() === cleanLevelCounts(b.levels).join();
+}
+
 /** Most bots the level boxes can add up to. */
 export const MAX_LEVEL_BOX_BOTS = MAX_MATCH_PLAYERS - 1;
 
@@ -150,10 +184,12 @@ export function makeOfflineUrl(
     probability = false,
     gearedStart = false,
     loadouts?: MatchLoadouts,
+    spawnAll = false,
 ) {
     const params = new URLSearchParams({ teamMode: `${teamMode}`, map: mapName, level: `${botLevel}` });
     if (probability) params.set("prob", "1");
     if (gearedStart) params.set("geared", "1");
+    if (spawnAll) params.set("all", "1");
     if (loadouts) params.set("loadouts", JSON.stringify(loadouts));
     if (botCount > 0) params.set("bots", `${botCount}`);
     if (customBots.length) params.set("custom", JSON.stringify(customBots));
@@ -239,6 +275,7 @@ export class WorkerConnection extends Connection {
 
         const probability = params.get("prob") === "1";
         const gearedStart = params.get("geared") === "1";
+        const spawnAll = params.get("all") === "1";
         let loadouts: MatchLoadouts | undefined;
         try {
             loadouts = cleanLoadouts(JSON.parse(params.get("loadouts") ?? "null"));
@@ -257,6 +294,7 @@ export class WorkerConnection extends Connection {
             probability,
             gearedStart,
             loadouts,
+            spawnAll,
         });
     }
 

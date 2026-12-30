@@ -10,7 +10,14 @@ import { ClientSocket } from "../../../server/src/game/socket.ts";
 import { type MapDefKey, MapDefs } from "../../../shared/defs/mapDefs.ts";
 import type { TeamMode } from "../../../shared/gameConfig.ts";
 import type { GameWsDisconnectReason } from "../../../shared/types/api.ts";
-import { type Arrival, arrivalTime, balancedBotLevel, customPlacer, OfflineBotManager } from "./offlineBots.ts";
+import {
+    type Arrival,
+    arrivalTime,
+    balancedBotLevel,
+    customPlacer,
+    JOIN_SPREAD,
+    OfflineBotManager,
+} from "./offlineBots.ts";
 import { BALANCED_BOT_LEVEL } from "./offlineModes.ts";
 import {
     type BotPlan,
@@ -61,6 +68,8 @@ let balanced = false;
 let customBots: CustomBot[] = [];
 let plan: BotPlan | undefined;
 let botLevel = 5;
+/** every bot comes in when the match opens (the "Spawn All at Once" box) */
+let spawnAll = false;
 let playerJoined = false;
 const socket = new WorkerSocket();
 /** everyone playing: the page's own person (0) and, in a hosted game, each guest by their number */
@@ -168,7 +177,7 @@ function shutdown() {
  * The page's own person and their bots (offline), or everyone who's in once all have arrived (hosted). Bots don't all
  * appear at once: about 20 are there at the start and the rest come in over the first 55 seconds or so, like people
  * joining a match (see queueBots). The player's own squadmates come with them, and each of the player's numbered
- * squads arrives together.
+ * squads arrives together. With spawnAll they're all there from the start.
  */
 function addBots() {
     if (!game || !bots || botsAdded) return;
@@ -193,14 +202,18 @@ function addBots() {
         const key = c.team === CUSTOM_TEAM.mine || c.team > 0 ? c.team : 1000 + i;
         parties.set(key, [...(parties.get(key) ?? []), arrival]);
     });
-    for (const [key, party] of parties) bots.queueParty(key === CUSTOM_TEAM.mine ? 0 : arrivalTime(), party);
+    for (const [key, party] of parties) {
+        bots.queueParty(key === CUSTOM_TEAM.mine || spawnAll ? 0 : arrivalTime(), party);
+    }
+    // (a spread of 0: every arrival time is now)
+    const spread = spawnAll ? 0 : JOIN_SPREAD;
     bots.takenNames = new Set(customBots.map((c) => c.name.toLowerCase()));
     if (plan) {
         // the level boxes: exactly that many of each level
         const rest = plan.rest.slice();
-        bots.queueBots(rest.length, () => rest.pop() ?? 5);
+        bots.queueBots(rest.length, () => rest.pop() ?? 5, spread);
     } else {
-        bots.queueBots(Math.max(0, botCount - customBots.length), balanced ? balancedBotLevel : undefined);
+        bots.queueBots(Math.max(0, botCount - customBots.length), balanced ? balancedBotLevel : undefined, spread);
     }
     // the ones already there come in now, so they spawn with us
     bots.admit(0);
@@ -274,6 +287,7 @@ self.onmessage = (e: MessageEvent<OfflineToWorker>) => {
             customBots = msg.customBots ?? [];
             plan = msg.plan;
             botLevel = msg.botLevel;
+            spawnAll = !!msg.spawnAll;
             // offline matches add their own bots; the multiplayer lobby filler stays off
             game.botFiller = undefined;
             balanced = msg.botLevel === BALANCED_BOT_LEVEL;

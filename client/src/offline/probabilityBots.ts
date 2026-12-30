@@ -6,6 +6,9 @@
 //
 // The chances in PROB_RULES are for a level 4-5 bot. Each rule says which way it goes with level: things good players
 // do more of get more likely the higher the level, mistakes get less likely, and the rest stay the same (see probAt).
+//
+// Each bot also gets an archetype at spawn (aggressive, tactical or passive, by level: see archetypeOddsAt), which
+// scales the chances of pushing, backing off and hiding (see ARCHETYPES and ProbBrain.p).
 
 import type { Obstacle } from "../../../server/src/game/objects/obstacle.ts";
 import type { Player } from "../../../server/src/game/objects/player.ts";
@@ -24,6 +27,8 @@ const GUN_SLOTS = [WeaponSlot.Primary, WeaponSlot.Secondary];
 
 /** 1: better players do it more, -1: a mistake, better players do it less, 0: the same at every level */
 type Trend = 1 | -1 | 0;
+/** Which archetype multiplier a rule takes (see ARCHETYPES): pushing for kills, backing off, or hiding. */
+type Category = "aggr" | "retreat" | "hide";
 
 /** Every chance the probability bots roll, for a level 4-5 bot (see probAt for other levels). */
 export const PROB_RULES = {
@@ -45,7 +50,7 @@ export const PROB_RULES = {
     /** the enemy is knocked or nearly dead, or our gun is (nearly) empty: finish with melee instead of reloading */
     finishWithFists: { p: 0.6, trend: 0 },
     /** right after a full shotgun hit (or another big hit) with them close: out with the melee */
-    comboMelee: { p: 0.1, trend: 1 },
+    comboMelee: { p: 0.1, trend: 1, cat: "aggr" },
     /** added to each melee chance above while adrenaline is over half */
     adrenalineMelee: { p: 0.1, trend: 0 },
     /** going in with melee from a few steps further out (left open in the spec: tune it here) */
@@ -59,7 +64,7 @@ export const PROB_RULES = {
 
     // --- pushing, kiting, dodging ---
     /** the enemy started reloading: stop dodging and run straight at them */
-    pushOnReload: { p: 0.3, trend: 1 },
+    pushOnReload: { p: 0.3, trend: 1, cat: "aggr" },
     /** taking heavy melee damage: back off sideways, swinging back */
     kiteMelee: { p: 0.45, trend: 1 },
     /** going in with melee: swings at the air before they're in reach */
@@ -71,7 +76,7 @@ export const PROB_RULES = {
     /** a pan and under 30 health: run, holding the pan towards whoever is shooting */
     panRetreat: { p: 0.4, trend: 1 },
     /** low, a melee weapon and a building close: hide in it, heal, and wait for whoever follows */
-    buildingAmbush: { p: 0.2, trend: 1 },
+    buildingAmbush: { p: 0.2, trend: 1, cat: "hide" },
     /** under 5 health, a barrel close and a better armed enemy: blow ourselves up with the barrel */
     barrel: { p: 0.03, trend: -1 },
     /** punches a door open instead of opening it */
@@ -81,29 +86,45 @@ export const PROB_RULES = {
     /** no gun, only fists: stands next to an enemy acting friendly, and pushes or runs once hit */
     fakeFriend: { p: 0.05, trend: 0 },
     /** dodging bullets and using cover close by */
-    cover: { p: 0.5, trend: 1 },
+    cover: { p: 0.5, trend: 1, cat: "hide" },
     /** shot at, with an airdrop or a very good gun close: goes for it instead of fighting */
     greedy: { p: 0.4, trend: -1 },
     /** alone against a whole squad: still pushes them */
-    pushSquad: { p: 0.5, trend: -1 },
+    pushSquad: { p: 0.5, trend: -1, cat: "aggr" },
 
     // --- general ---
     /** low: back off (still shooting), heal, and come back, instead of fighting to the death */
-    retreatHeal: { p: 0.3, trend: 1 },
+    retreatHeal: { p: 0.3, trend: 1, cat: "retreat" },
     /** runs away from someone it sees, whatever happens */
-    panicRun: { p: 0.05, trend: -1 },
+    panicRun: { p: 0.05, trend: -1, cat: "retreat" },
     /** camps in a bush for an ambush (rolled every half minute with nothing going on) */
-    bushCamp: { p: 0.02, trend: 0 },
+    bushCamp: { p: 0.02, trend: 0, cat: "hide" },
     /** goes off on its own, far from the squad, all match */
     loner: { p: 0.1, trend: -1 },
-    /** plays for kills all match (the rest play to survive and win: see FOCUS_SHIFT). Better players go for kills */
-    killFocus: { p: 0.5, trend: 1 },
     /** shot from far off (a new spell of being shot at): stands there doing nothing, confused (see confusedTimeAt) */
     confused: { p: 0.4, trend: -1 },
 
+    // --- sizing up a fight (rolled once per enemy, or per spell of it) ---
+    /** worse gear than them (a pistol and level 1 armor against an AR and level 3): back off */
+    gearRetreat: { p: 0.8, trend: 1, cat: "retreat" },
+    /** two or more of them on us, more than we have with us: back off */
+    outnumberedRetreat: { p: 0.8, trend: 1, cat: "retreat" },
+    /** a tactical bot without the upper hand: pushes them anyway */
+    tacticalPush: { p: 0.2, trend: -1, cat: "aggr" },
+    /** neither of us has picked anything up yet: leave each other be, until one of us hits the other */
+    standoffIgnore: { p: 0.5, trend: 0 },
+    /** ...and when they hit us anyway: run (the rest of the time: fight back) */
+    standoffRun: { p: 0.5, trend: 0, cat: "retreat" },
+    /** backing off under 20 health and not shooting back: drops grenades behind it as it runs (once per retreat) */
+    denialNade: { p: 0.2, trend: 1, cat: "retreat" },
+
+    // --- looting like a person (never with an enemy about, and cut short by a hit) ---
+    /** stops on a gun, melee weapon or perk on the ground for about 2 seconds, as if reading it (not at levels 7-10) */
+    readLoot: { p: 0.4, trend: -1 },
+
     // --- every bot: the classic bots roll these too (see OfflineBot.chance) ---
     /** under 20 health after a fight: into cover first, and only then heal (rolled once each time it gets that low) */
-    lowCover: { p: 0.85, trend: 1 },
+    lowCover: { p: 0.85, trend: 1, cat: "hide" },
     /** backing off under 20 health (a classic bot: any time it backs off): shoots back on the way (once per retreat) */
     retreatShoot: { p: 0.5, trend: 0 },
     /** goes to look round a club, teahouse, mansion or bank nearby, looted or not (rolled every 20s or so) */
@@ -114,14 +135,14 @@ export const PROB_RULES = {
      * over half health, the enemy just ducked behind something: push them. The rest of the time it backs off (two
      * parts in three) or waits 3 seconds and decides again (see OfflineBot.pickHidden)
      */
-    hidPush: { p: 0.7, trend: 1 },
+    hidPush: { p: 0.7, trend: 1, cat: "aggr" },
     /** just killed someone: keeps shooting where they were for a moment */
     shootDead: { p: 0.9, trend: -1 },
     /** mood for the next half minute or so: plays aggressively (see OfflineBot.rollTemper) */
     moodAggressive: { p: 0.3, trend: 0 },
     /** ...or plays it safe: lets fights go, doesn't chase, backs off sooner. The rest of the time: its usual self */
     moodPassive: { p: 0.25, trend: 0 },
-} satisfies Record<string, { p: number; trend: Trend }>;
+} satisfies Record<string, { p: number; trend: Trend; cat?: Category }>;
 export type ProbRule = keyof typeof PROB_RULES;
 
 /** The level the chances in PROB_RULES are for. */
@@ -146,17 +167,88 @@ export function aimDelayAt(level: number): number {
     return l <= 5 ? math.lerp((l - 1) / 4, 0.3, 0.15) : math.lerp((l - 5) / 5, 0.15, 0.01);
 }
 
-/** What a bot plays for all match (rolled once, see killFocus). */
-export type Focus = "kills" | "survival";
+/** What a bot is like all match (rolled at spawn, see archetypeOddsAt). */
+export type Archetype = "aggressive" | "tactical" | "passive";
 
 /**
- * Added to some chances by what a bot plays for: a killer pushes and fights on low, a survivor hangs back, uses cover
- * and heals up. (How it picks what to do is shifted as well: see ProbBrain.weigh and passAdd.)
+ * Each archetype's multiplier on the chances in each category (see Category): an aggressive bot pushes 1.6 times as
+ * often and backs off and hides 0.4 times as often, a passive one the other way round. Tactical keeps the rules as
+ * they are, and backs off from worse gear or being outnumbered and pushes mainly with the upper hand (those are
+ * rules of their own: gearRetreat, outnumberedRetreat, tacticalPush). (How it picks what to do is shifted as well:
+ * see ProbBrain.weigh and passAdd.)
  */
-const FOCUS_SHIFT: Record<Focus, Partial<Record<ProbRule, number>>> = {
-    kills: { pushOnReload: 0.2, pushSquad: 0.2, retreatHeal: -0.15, comboMelee: 0.05, hidPush: 0.1 },
-    survival: { pushOnReload: -0.15, pushSquad: -0.3, retreatHeal: 0.3, cover: 0.15, bushCamp: 0.02, hidPush: -0.15 },
+export const ARCHETYPES: Record<Archetype, Record<Category, number>> = {
+    aggressive: { aggr: 1.6, retreat: 0.4, hide: 0.4 },
+    tactical: { aggr: 1, retreat: 1, hide: 1 },
+    passive: { aggr: 0.4, retreat: 2, hide: 1.5 },
 };
+
+/** How likely each archetype is at a level: aggressive, tactical, passive. */
+export function archetypeOddsAt(level: number): [aggressive: number, tactical: number, passive: number] {
+    const l = Math.round(level);
+    if (l >= 8) return [0.7, 0.3, 0];
+    if (l >= 5) return [0.3, 0.5, 0.2];
+    return [0.1, 0.4, 0.5];
+}
+
+/**
+ * A chance scaled by an archetype stays inside this range: never quite certain, never quite never. (A rule whose own
+ * chance is already outside it, like the 2% bush camp, keeps that.)
+ */
+const SCALED_MIN = 0.05;
+const SCALED_MAX = 0.95;
+/** Passive bots loot and keep out of fights until this far into the match (seconds)... */
+const PASSIVE_UNTIL = 180;
+/** ...unless an enemy comes this close or hits them: then they play the encounter tactical, for this long after. */
+const PROXIMITY = 18;
+const ENCOUNTER_TIME = 10;
+
+/** What a bot plays for right now, from its archetype (see ProbBrain.mode). */
+export type Focus = "kills" | "survival" | "balanced";
+
+/**
+ * How much better their gear has to be (OfflineBot.gearScore: armor levels, plus about 3 for a decent gun) for us
+ * to count as outgunned. A pistol and level 1 armor against an AR and level 2 is about 3.5.
+ */
+const GEAR_GAP = 3;
+/** After backing off from someone (outgunned or outnumbered): leave them be this long, unless they come close or hit us. */
+const DISENGAGE_TIME = 10;
+/** Closer than this, someone we backed off from gets fought again. */
+const DISENGAGE_NEAR = 15;
+
+/** Squads, from this far into the match: keeping with the squad (see cohesionAt). */
+const COHESION_FROM = 60;
+/** How likely a bot is to keep with its squad (rerolled every 20 seconds): lower levels stick together more. */
+export function cohesionAt(level: number): number {
+    const l = Math.round(level);
+    return l >= 8 ? 0.3 : l >= 5 ? 0.6 : 0.7;
+}
+/** Further than this from the middle of the squad: head back. Closer than REGROUP_DONE: back with them. */
+const REGROUP_FAR = 16;
+const REGROUP_DONE = 8;
+/** Where we head: this far out from the middle of the squad, on our side (loose, not stacked on each other). */
+const REGROUP_SPACING = 5;
+
+/**
+ * Breaking open a crate, chest, toilet...: how long a bot stands on what fell out before picking it up, and how
+ * often it does: none at all at levels 8-10, half a second mostly at 5-7, a full second always at 1-4.
+ */
+export function dropWaitAt(level: number): { chance: number; wait: number } {
+    const l = Math.round(level);
+    if (l >= 8) return { chance: 0.8, wait: 0 };
+    if (l >= 5) return { chance: 0.8, wait: 0.5 };
+    return { chance: 1, wait: 1 };
+}
+/** Levels this low stand a second at a closed door before opening it. */
+const DOOR_WAIT_LEVEL = 2;
+/** Levels above this never stop to read loot (see readLoot). */
+const READ_LOOT_LEVEL = 6;
+/** The same item isn't read again by the same bot within this long. */
+const READ_AGAIN = 60;
+/** What a bot does while it reads loot (or waits at a drop). */
+const READ_INTENTS = new Set(["loot", "crate", "wander", "landmark", "regroup", "plan", "duty"]);
+/** Dropped behind us when running low (see denialNade): smoke first, then frags. */
+const DENIAL_NADES = ["smoke", "frag", "mirv"];
 /** How long a confused bot stands there (see the confused rule): 2.6s at level 1, 2s at 4-5, 1.2s at 10. */
 export function confusedTimeAt(level: number): number {
     const l = math.clamp(level, 1, 10);
@@ -215,6 +307,22 @@ function hasFirearm(pl: Player): boolean {
     });
 }
 
+/**
+ * Nothing picked up yet: no gun, no armor. (A melee weapon doesn't count: most people start with one from their
+ * loadout.)
+ */
+function unlooted(pl: Player): boolean {
+    return !hasFirearm(pl) && !pl.helmet && !pl.chest;
+}
+
+/** The grenade to drop behind us while running (see denialNade), or undefined if we carry none. */
+function denialNade(pl: Player): string | undefined {
+    const inv = pl.invManager;
+    return DENIAL_NADES.find((t) => inv.isValid(t) && inv.get(t) > 0);
+}
+
+type LootItem = ReturnType<OfflineBot["claims"]["lootNear"]>[number];
+
 type Special =
     /** runs from someone, whatever happens */
     | { kind: "flee"; from: Player; until: number }
@@ -236,9 +344,11 @@ export class ProbBrain {
     readonly level: number;
     /** goes off on its own all match */
     readonly loner: boolean;
-    /** plays for kills, or to survive and win */
-    readonly focus: Focus;
+    /** what it's like all match (see ARCHETYPES) */
+    readonly archetype: Archetype;
     special?: Special;
+    /** a passive bot caught in an encounter early on (see PASSIVE_UNTIL): plays it tactical until then */
+    private encounterUntil = -Infinity;
     /** standing there confused (shot from far off) until then */
     confusedUntil = 0;
     /** when we were last hit by someone, to tell a new spell of being shot at from more of the same */
@@ -297,6 +407,41 @@ export class ProbBrain {
     greedyUntil = 0;
     private greedyLoot?: { pos: Vec2; loot?: ReturnType<OfflineBot["claims"]["lootNear"]>[number] };
     private greedyRolled = new Set<number>();
+
+    /** outgunned by an enemy: whether we back off from them, and until when (rolled once per enemy) */
+    private gearCalls = new WeakMap<Player, { run: boolean; until: number }>();
+    /** this spell of being outnumbered: whether we back off, and until when */
+    private swarm?: { run: boolean; until: number };
+    private swarmSeenAt = -Infinity;
+    /** why we're backing off right now (from retreats) */
+    private retreatWhy?: "heal" | "gear" | "swarm";
+    /** who we backed off from (outgunned or outnumbered), and those we leave be for a while now (see DISENGAGE_TIME) */
+    private retreatFrom?: Player;
+    private disengaged = new WeakMap<Player, number>();
+    /** tactical: pushing an enemy we have no upper hand on anyway, and until when (see tacticalPush) */
+    private pushCalls = new WeakMap<Player, { push: boolean; until: number }>();
+    /** tactical, without the upper hand and not pushing: hanging back from the target */
+    private hangBack = false;
+    /** neither of us has anything yet: whether we leave each other be (rolled once per enemy) */
+    private standoffs = new WeakMap<Player, boolean>();
+    /** the enemy we're leaving be right now */
+    ignoring?: Player;
+    /** keeping with the squad (rerolled every 20 seconds), heading back to them right now */
+    private cohesive = false;
+    private cohesionRollAt = 0;
+    private regrouping = false;
+    /** standing still a moment: reading loot on the ground, from when (a hit since then ends it), and what we look at */
+    private pause?: { until: number; from: number; look: Vec2 };
+    /** loot we've read (by id), and when; next look for loot to read */
+    private readAt = new Map<number, number>();
+    private readCheckAt = 0;
+    /** the container we're breaking open, and the drop it left (where and when): we wait on it before picking up */
+    private opening?: Obstacle;
+    private drop?: { pos: Vec2; at: number; waitUntil?: number };
+    /** low levels at a closed door: when the wait at each (by id) is over */
+    private doorWaits = new Map<number, number>();
+    /** this retreat's grenade drops: how many more, the next no sooner than, and one on its way out now */
+    private denial?: { left: number; next: number; throwing: boolean } | null;
     /** finishing a knocked enemy under fire: circling them, and when to stop or turn */
     private orbit = 1;
     private orbitTurnAt = 0;
@@ -307,13 +452,36 @@ export class ProbBrain {
         level: number,
     ) {
         this.level = level;
-        this.focus = Math.random() < probAt("killFocus", level) ? "kills" : "survival";
+        const [aggressive, tactical] = archetypeOddsAt(level);
+        const r = Math.random();
+        this.archetype = r < aggressive ? "aggressive" : r < aggressive + tactical ? "tactical" : "passive";
         this.loner = bot.game.isTeamMode && Math.random() < this.p("loner");
     }
 
+    /** A rule's chance for this bot: its level's (see probAt), scaled by the archetype it's playing right now. */
     p(rule: ProbRule): number {
-        const shift = FOCUS_SHIFT[this.focus]?.[rule] ?? 0;
-        return math.clamp(probAt(rule, this.level) + shift, 0, 1);
+        const base = probAt(rule, this.level);
+        const cat = (PROB_RULES[rule] as { cat?: Category }).cat;
+        if (!cat) return base;
+        const scaled = base * ARCHETYPES[this.mode()][cat];
+        return math.clamp(scaled, Math.min(base, SCALED_MIN), Math.max(base, SCALED_MAX));
+    }
+
+    /** The archetype whose rules apply right now: a passive bot caught in an encounter early on plays it tactical. */
+    mode(): Archetype {
+        if (this.archetype === "passive" && this.early() && this.now < this.encounterUntil) return "tactical";
+        return this.archetype;
+    }
+
+    /** Early in the match: passive bots stay out of fights (see PASSIVE_UNTIL). */
+    early(): boolean {
+        return this.bot.game.startedTime < PASSIVE_UNTIL;
+    }
+
+    /** What we play for right now: kills (aggressive), survival (passive) or a bit of both (tactical). */
+    get focus(): Focus {
+        const m = this.mode();
+        return m === "aggressive" ? "kills" : m === "passive" ? "survival" : "balanced";
     }
 
     /** Standing there doing nothing (shot from far off and confused for a moment). */
@@ -427,6 +595,149 @@ export class ProbBrain {
         } else if (!bot.retreating) {
             this.retreatSeen = false;
         }
+
+        // a passive bot early on: an enemy close by, or hitting us, is an encounter (played tactical, see mode)
+        if (this.archetype === "passive") {
+            const close = !!t && bot.targetVisible && v2.distance(t.pos, p.pos) < PROXIMITY;
+            if (close || now - bot.hurtAt < 1) this.encounterUntil = now + ENCOUNTER_TIME;
+        }
+
+        // backed off from someone (outgunned or outnumbered) and got away: leave them be for a while, so we don't
+        // go straight back in and have to back off all over again
+        if (bot.retreating && t && (this.retreatWhy === "gear" || this.retreatWhy === "swarm")) this.retreatFrom = t;
+        else if (!bot.retreating && this.retreatFrom) {
+            this.disengaged.set(this.retreatFrom, now + DISENGAGE_TIME);
+            this.retreatFrom = undefined;
+        }
+
+        // a container we're breaking open: once it's gone, what fell out is where we wait before picking up
+        const c = bot.crateTarget;
+        if (c && !c.dead) this.opening = c;
+        else if (this.opening?.dead) {
+            this.drop = { pos: v2.copy(this.opening.pos), at: now };
+            this.opening = undefined;
+        } else this.opening = undefined;
+
+        this.dropNades(t);
+
+        // now and then, stopping on a gun or a perk on the ground as if reading what it is
+        if (this.level <= READ_LOOT_LEVEL && !this.pause && now >= this.readCheckAt) {
+            this.readCheckAt = now + 0.25;
+            this.checkRead();
+        }
+    }
+
+    /**
+     * Running under 20 health without shooting back: maybe (once per retreat) drop grenades behind us as we go, one
+     * every 0.3-0.5 seconds, smoke first. Thrown at our own feet: we're already running out of the blast.
+     */
+    private dropNades(t: Player | undefined) {
+        const bot = this.bot;
+        const p = bot.player;
+        const now = this.now;
+        if (!bot.retreating || !t) {
+            this.denial = undefined;
+            return;
+        }
+        if (p.health >= 20 || bot.retreatShoots !== false || p.downed) return;
+        if (this.denial === undefined) {
+            this.denial = denialNade(p) && this.roll("denialNade") ? { left: 3, next: now, throwing: false } : null;
+        }
+        const dn = this.denial;
+        if (!dn) return;
+        if (dn.throwing && !bot.throwPlan) {
+            dn.throwing = false;
+            dn.next = now + util.random(0.3, 0.5);
+        }
+        const type = denialNade(p);
+        if (!type || dn.throwing || dn.left <= 0 || now < dn.next || bot.throwPlan) return;
+        if (p.actionType !== GameConfig.Action.None) return;
+        const at = v2.add(p.pos, v2.mul(v2.randomUnit(), util.random(0, 0.5)));
+        bot.throwPlan = { type, at, cook: 0, held: 0, until: now + 2 };
+        dn.left--;
+        dn.throwing = true;
+    }
+
+    /** An enemy about (in view, hitting us, or seen a moment ago), or the zone on us: no stopping for loot. */
+    danger(): boolean {
+        const bot = this.bot;
+        const now = this.now;
+        return (!!bot.target && bot.targetVisible) || now - bot.hurtAt < 3 || now - bot.lastThreatAt < 4
+            || bot.outsideZone;
+    }
+
+    /** Standing on a gun, melee weapon or perk: maybe stop and read it (once a minute per item, see readLoot). */
+    private checkRead() {
+        const bot = this.bot;
+        const p = bot.player;
+        const now = this.now;
+        if (p.downed || this.special || p.actionType !== GameConfig.Action.None || this.danger()) return;
+        if (!bot.intent || !READ_INTENTS.has(bot.intent) || v2.length(bot.moveDir) < 0.1) return;
+        for (const loot of bot.claims.lootNear(p.pos, 3)) {
+            if (loot.destroyed || !util.sameLayer(loot.layer, p.layer)) continue;
+            if (v2.distance(loot.pos, p.pos) > p.rad + loot.rad + 0.3) continue;
+            const kind = (GameObjectDefs.typeToDefSafe(loot.type) as { type?: string } | undefined)?.type;
+            if (kind !== "gun" && kind !== "melee" && kind !== "perk") continue;
+            const last = this.readAt.get(loot.__id);
+            if (last !== undefined && now - last < READ_AGAIN) continue;
+            this.readAt.set(loot.__id, now);
+            if (this.roll("readLoot")) {
+                this.pause = { until: now + util.random(1.6, 2.4), from: now, look: v2.copy(loot.pos) };
+                break;
+            }
+        }
+        if (this.readAt.size > 64) {
+            for (const [id, at] of this.readAt) if (now - at >= READ_AGAIN) this.readAt.delete(id);
+        }
+    }
+
+    /** Standing still for a pause (reading loot), or undefined once it's over (or an enemy turns up, or hits us). */
+    private pauseMove(): { move: Vec2; aim?: Vec2 } | undefined {
+        const ps = this.pause;
+        if (!ps) return undefined;
+        const bot = this.bot;
+        if (this.now >= ps.until || bot.hurtAt > ps.from || this.danger() || this.special) {
+            this.pause = undefined;
+            return undefined;
+        }
+        return { move: v2.create(0, 0), aim: v2.normalizeSafe(v2.sub(ps.look, bot.player.pos), bot.aimDir) };
+    }
+
+    /**
+     * Standing on what just fell out of a container we broke: wait a moment before picking it up (see dropWaitAt).
+     * Never with an enemy about, and a hit ends the wait.
+     */
+    holdsPickup(loot: LootItem): boolean {
+        const d = this.drop;
+        if (!d) return false;
+        const now = this.now;
+        if (now - d.at > 8 || this.bot.hurtAt > d.at || this.danger()) {
+            this.drop = undefined;
+            return false;
+        }
+        if (v2.distance(loot.pos, d.pos) > 5) return false;
+        if (d.waitUntil === undefined) {
+            const w = dropWaitAt(this.level);
+            d.waitUntil = now + (Math.random() < w.chance ? w.wait : 0);
+        }
+        if (now < d.waitUntil) return true;
+        this.drop = undefined;
+        return false;
+    }
+
+    /** Low levels at a closed door: stand there a second before opening it (once per door for a while). */
+    waitsAtDoor(door: Obstacle): boolean {
+        if (this.level > DOOR_WAIT_LEVEL || this.danger()) return false;
+        const now = this.now;
+        const until = this.doorWaits.get(door.__id);
+        if (until === undefined || now - until > 30) {
+            this.doorWaits.set(door.__id, now + 1);
+            if (this.doorWaits.size > 32) {
+                for (const [id, at] of this.doorWaits) if (now - at > 30) this.doorWaits.delete(id);
+            }
+            return true;
+        }
+        return now < until;
     }
 
     adrenaline(): number {
@@ -559,6 +870,33 @@ export class ProbBrain {
             this.brawl = undefined;
         }
 
+        // neither of us has picked anything up yet: maybe leave each other be (rolled once per enemy). If they hit us
+        // anyway, that's over: run, or fight back
+        this.ignoring = undefined;
+        if (t && !t.downed && bot.targetVisible && unlooted(p) && unlooted(t)) {
+            if (!this.standoffs.has(t)) this.standoffs.set(t, this.roll("standoffIgnore"));
+            if (this.standoffs.get(t)) {
+                if (p.lastDamagedBy === t && now - bot.hurtAt < 1.5) {
+                    this.standoffs.set(t, false);
+                    if (this.roll("standoffRun")) {
+                        this.special = { kind: "flee", from: t, until: now + util.random(3, 5) };
+                    } else {
+                        this.brawl = { target: t, fight: true, until: now + 8 };
+                        bot.skipsBrawl = false;
+                    }
+                } else {
+                    this.ignoring = t;
+                    bot.skipsBrawl = true;
+                }
+            }
+        }
+
+        // tactical: push only with the upper hand (or now and then anyway), otherwise hang back
+        this.hangBack = this.mode() === "tactical" && !!t && !t.downed && !this.pushes(t);
+
+        // squads, from a minute in: keeping with the squad (rerolled every 20 seconds), loosely
+        this.regroupCheck(t);
+
         // low: back off and heal (this spell's roll), or fight to the end
         const low = p.health < LOW_HEALTH;
         if (!low && p.health > 65) {
@@ -588,29 +926,129 @@ export class ProbBrain {
         this.checkGreedy(t);
     }
 
-    /** Low on health: whether we back off to heal (rolled once each time we get low), given the classic outnumbered call. */
-    retreats(canHeal: boolean, outnumbered: boolean): boolean {
-        const p = this.bot.player;
+    /**
+     * Whether we back off from the target: low on health (rolled once each time we get low, to heal), outnumbered
+     * (once per spell of it) or outgunned (once per enemy).
+     */
+    retreats(canHeal: boolean, target: Player): boolean {
+        const bot = this.bot;
+        const p = bot.player;
+        const now = this.now;
+        this.retreatWhy = undefined;
         if (p.health < LOW_HEALTH) {
             this.lowRoll ??= this.roll("retreatHeal");
-            if (this.lowRoll && canHeal) return true;
+            if (this.lowRoll && canHeal) {
+                this.retreatWhy = "heal";
+                return true;
+            }
         }
-        // (a bot that rolled to fight to the end this low spell doesn't back off from numbers either)
-        return outnumbered && this.lowRoll !== false;
+        // (a bot that rolled to fight to the end this low spell doesn't back off from anything)
+        if (this.lowRoll === false || target.downed) return false;
+        // two or more on us, more than we have with us (one alone that rolled to push a whole squad stays in it)
+        if (bot.pressure >= 1) {
+            this.swarmSeenAt = now;
+            this.swarm ??= {
+                run: this.squadPush.get(target.groupId) !== true && this.roll("outnumberedRetreat"),
+                until: now + 10,
+            };
+        } else if (this.swarm && now - this.swarmSeenAt > 4) {
+            this.swarm = undefined;
+        }
+        if (this.swarm?.run && now < this.swarm.until) {
+            this.retreatWhy = "swarm";
+            return true;
+        }
+        // outgunned: their gear well beyond ours (not when they're nearly dead)
+        if (target.health < 25) return false;
+        const gap = bot.gearScore(target) - bot.gearScore(p);
+        let call = this.gearCalls.get(target);
+        if (!call && gap >= GEAR_GAP && bot.targetVisible) {
+            call = { run: this.roll("gearRetreat"), until: now + 12 };
+            this.gearCalls.set(target, call);
+        }
+        if (call?.run && now < call.until && gap >= GEAR_GAP - 1) {
+            this.retreatWhy = "gear";
+            return true;
+        }
+        return false;
     }
 
-    /** Extra fighting distance (hanging back from a squad we don't push alone). */
+    /** Tactical: the upper hand on them (hurt, reloading, outnumbered or outgunned), or rolled to push them anyway. */
+    private pushes(t: Player): boolean {
+        const bot = this.bot;
+        const A = GameConfig.Action;
+        const reloading = t.actionType === A.Reload || t.actionType === A.ReloadAlt;
+        if (t.health < 40 || reloading || bot.pressure < 0) return true;
+        if (bot.powerOf(bot.player) > bot.powerOf(t) * 1.25) return true;
+        let call = this.pushCalls.get(t);
+        if (!call || this.now > call.until) {
+            call = { push: this.roll("tacticalPush"), until: this.now + 15 };
+            this.pushCalls.set(t, call);
+        }
+        return call.push;
+    }
+
+    /** Someone we backed off from a moment ago, still keeping their distance and not hitting us. */
+    private leavingBe(t: Player): boolean {
+        const bot = this.bot;
+        const p = bot.player;
+        const now = this.now;
+        if (now >= (this.disengaged.get(t) ?? 0)) return false;
+        const hitUs = p.lastDamagedBy === t && now - bot.hurtAt < 3;
+        return !hitUs && v2.distance(t.pos, p.pos) > DISENGAGE_NEAR;
+    }
+
+    /** Squads, from a minute in: whether to head back to the squad, and where (see regroup). */
+    private regroupCheck(t: Player | undefined) {
+        const bot = this.bot;
+        const p = bot.player;
+        const now = this.now;
+        bot.regroup = undefined;
+        if (!bot.game.isTeamMode || this.loner || bot.game.startedTime < COHESION_FROM) return;
+        if (now >= this.cohesionRollAt) {
+            this.cohesionRollAt = now + 20;
+            this.cohesive = Math.random() < cohesionAt(this.level);
+        }
+        if (!this.cohesive || t || p.downed) {
+            this.regrouping = false;
+            return;
+        }
+        let x = 0;
+        let y = 0;
+        let n = 0;
+        for (const m of bot.groupmates()) {
+            if (m.downed || !util.sameLayer(m.layer, p.layer) || v2.distance(m.pos, p.pos) > 150) continue;
+            x += m.pos.x;
+            y += m.pos.y;
+            n++;
+        }
+        if (!n) {
+            this.regrouping = false;
+            return;
+        }
+        const mid = v2.create(x / n, y / n);
+        const d = v2.distance(mid, p.pos);
+        this.regrouping = d > (this.regrouping ? REGROUP_DONE : REGROUP_FAR);
+        if (!this.regrouping) return;
+        // (a few steps out from the middle, on our side: a loose group, nobody standing on anyone)
+        const spot = v2.add(mid, v2.mul(v2.normalizeSafe(v2.sub(p.pos, mid), v2.create(1, 0)), REGROUP_SPACING));
+        if (!bot.zoneUnsafe(spot)) bot.regroup = spot;
+    }
+
+    /** Extra fighting distance (hanging back from a squad we don't push alone, or a fight we have no edge in). */
     rangeAdd(): number {
-        return this.holdBack ? 10 : 0;
+        return (this.holdBack ? 10 : 0) + (this.hangBack ? 4 : 0);
     }
 
     /**
-     * How much less a bot wants a fight it could leave (see fightToPass): one playing for kills takes them all, one
-     * playing to survive leaves them, less so late on when winning means getting through the last few.
+     * How much less a bot wants a fight it could leave (see fightToPass): an aggressive one takes them all, a passive
+     * one leaves them (all of them early on, less so late, when winning means getting through the last few).
      */
     passAdd(): number {
-        if (this.focus === "kills") return -15;
-        return this.focus === "survival" ? 35 * (1 - 0.6 * this.bot.lateness) : 0;
+        const mode = this.mode();
+        if (mode === "aggressive") return -15;
+        if (mode !== "passive") return 0;
+        return this.early() ? 60 : 35 * (1 - 0.6 * this.bot.lateness);
     }
 
     /** Adjusts the intent scores before the bot picks one (see chooseIntent). */
@@ -620,17 +1058,18 @@ export class ProbBrain {
         const add = (intent: string, n: number) => {
             if (scores.has(intent)) scores.set(intent, scores.get(intent)! + n);
         };
-        if (this.focus === "kills") {
+        const mode = this.mode();
+        const t = bot.target && !bot.target.dead ? bot.target : undefined;
+        if (mode === "aggressive") {
             // out looking for people: chases them down, goes after gunfire, and grabs airdrops (where the fights are)
             add("chase", 15);
             add("hunt", 20);
             add("airdrop", 5);
             add("loot", -5);
-        } else if (this.focus === "survival") {
+        } else if (mode === "passive") {
             // staying alive to the end: gears up, gets into the zone early, and lets people go unless they're nearly
             // dead (eases off late on, when the last few have to be dealt with to win)
             const ease = 1 - 0.6 * bot.lateness;
-            const t = bot.target;
             const weak = !!t && (t.downed || t.health < 30);
             if (!weak) add("chase", -20 * ease);
             add("hunt", -25 * ease);
@@ -638,6 +1077,34 @@ export class ProbBrain {
             add("loot", 8);
             add("crate", 5);
             if (!bot.game.gas.isInGas(bot.player.pos)) add("zone", 10);
+            if (this.early()) {
+                // the first few minutes: looting, and keeping away from anyone not right on us (see mode)
+                add("chase", -40);
+                add("hunt", -40);
+                add("airdrop", -15);
+                add("loot", 10);
+                add("crate", 6);
+                if (t && bot.targetVisible && v2.distance(t.pos, bot.player.pos) > PROXIMITY) add("fight", -30);
+            }
+        } else if (this.hangBack) {
+            // tactical, without the upper hand: no running after them
+            add("chase", -25);
+            add("hunt", -15);
+        }
+        // someone we just backed off from: leave them be unless they come for us
+        if (t && this.leavingBe(t)) {
+            add("chase", -45);
+            add("hunt", -30);
+            add("fight", -30);
+        }
+        // leaving each other be: no fight unless one of us starts it (see think)
+        if (t && this.ignoring === t) {
+            scores.delete("fight");
+            scores.delete("chase");
+        }
+        // keeping with the squad: back to them when we've drifted off (more urgent the further)
+        if (bot.regroup) {
+            scores.set("regroup", v2.distance(bot.regroup, bot.player.pos) > 30 ? 58 : 40);
         }
         if (this.holdBack) {
             if (scores.has("chase")) scores.set("chase", scores.get("chase")! - 40);
@@ -900,10 +1367,13 @@ export class ProbBrain {
 
     /** Movement and aim while doing a special, or undefined to carry on as normal. */
     act(dt: number): { move: Vec2; aim?: Vec2 } | undefined {
-        const s = this.special;
         const bot = this.bot;
         const p = bot.player;
-        if (!s || p.downed) return undefined;
+        if (p.downed) return undefined;
+        const pause = this.pauseMove();
+        if (pause) return pause;
+        const s = this.special;
+        if (!s) return undefined;
         const now = this.now;
         switch (s.kind) {
             case "flee":
@@ -1012,23 +1482,43 @@ export class ProbBrain {
         return this.swingEarly && dist < reach + 2.5;
     }
 
-    /** A quarter second the wrong way now and then (never into a wall, or while it matters most). */
+    /**
+     * A quarter second the wrong way now and then: off to one side, never straight back (never into a wall, or while
+     * it matters most, and never while dodging or running from a grenade: those go where they go).
+     */
     misstep(move: Vec2, dt: number): Vec2 {
         const bot = this.bot;
         const p = bot.player;
         const now = this.now;
         if (v2.length(move) < 0.1 || bot.outsideZone || p.downed || p.carryTargets.length) return move;
         if (p.actionType === GameConfig.Action.Revive) return move;
+        if (bot.dodgeTimer > 0 || bot.fleeTimer > 0) {
+            this.wrongUntil = 0;
+            return move;
+        }
         if (now < this.wrongUntil) {
             const wrong = v2.rotate(move, this.wrongTurn);
             return bot.isPathClear(p.pos, v2.add(p.pos, v2.mul(v2.normalizeSafe(wrong, move), 2))) ? wrong : move;
         }
         if (now < this.wrongNext) return move;
         if (Math.random() < this.p("wrongWay") * dt) {
-            this.wrongTurn = (Math.random() < 0.5 ? 1 : -1) * util.random(Math.PI * 0.55, Math.PI);
+            // (63-117 degrees: clearly the wrong way, but never a snap back the way we came)
+            this.wrongTurn = (Math.random() < 0.5 ? 1 : -1) * util.random(Math.PI * 0.35, Math.PI * 0.65);
             this.wrongUntil = now + 0.25;
             this.wrongNext = now + 1;
         }
         return move;
+    }
+
+    /**
+     * A bullet dodge that never goes against where we're heading: if the sidestep away from the bullet points back
+     * the way we're going, straight sideways to our way instead (on the bullet's far side where it can).
+     */
+    dodgeDir(dodge: Vec2, move: Vec2): Vec2 {
+        if (v2.length(move) < 0.1) return dodge;
+        const want = v2.normalize(move);
+        if (v2.dot(dodge, want) >= 0) return dodge;
+        const side = v2.perp(want);
+        return v2.dot(side, dodge) >= 0 ? side : v2.neg(side);
     }
 }

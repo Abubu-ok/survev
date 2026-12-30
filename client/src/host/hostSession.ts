@@ -39,6 +39,8 @@ export interface HostSettings {
     probability: boolean;
     /** everyone starts with level 3 armor and two random guns */
     gearedStart: boolean;
+    /** every bot is in from the start instead of arriving over the first minute */
+    spawnAll: boolean;
 }
 
 export interface LobbyPlayer {
@@ -93,6 +95,7 @@ export function cleanSettings(s: Partial<HostSettings> | undefined): HostSetting
         customBots: !!s?.customBots,
         probability: !!s?.probability,
         gearedStart: !!s?.gearedStart,
+        spawnAll: !!s?.spawnAll,
     };
 }
 
@@ -368,6 +371,7 @@ export class HostSession {
             customBots,
             probability: this.settings.probability,
             gearedStart: this.settings.gearedStart,
+            spawnAll: this.settings.spawnAll,
             joinToken: players[0].joinToken,
             hosted: { players, fillSquads: this.settings.fillSquads },
         });

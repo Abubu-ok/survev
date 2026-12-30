@@ -2582,6 +2582,7 @@ type Intent =
     | "cutFlag"
     | "hide"
     | "landmark"
+    | "regroup"
     | "wander";
 
 /** Length of a walk from `from` through `path`'s corners to `to` (straight if there's no path). */
@@ -2624,7 +2625,18 @@ const FEELINGS = {
 type Feeling = keyof typeof FEELINGS;
 
 /** what we do up on the surface: from a cellar we head out the stairs first */
-const SURFACE_INTENTS = new Set<Intent>(["zone", "gift", "support", "rally", "airdrop", "plan", "hunt", "duty", "landmark"]);
+const SURFACE_INTENTS = new Set<Intent>([
+    "zone",
+    "gift",
+    "support",
+    "rally",
+    "airdrop",
+    "plan",
+    "hunt",
+    "duty",
+    "landmark",
+    "regroup",
+]);
 
 export class OfflineBot {
     skill: BotSkill;
@@ -2794,6 +2806,8 @@ export class OfflineBot {
     afterKillOf?: Player;
     /** a club, teahouse, mansion or bank we're off to look round, the ones we've been in, and when to roll next */
     landmark?: { bld: Building; pos: Vec2; until: number };
+    /** probability bots: where to go to get back with the squad (see ProbBrain.regroupCheck) */
+    regroup?: Vec2;
     landmarksSeen = new Set<Building>();
     landmarkAt = 0;
     /** walking round the crate we're breaking open: which crate, whether we do, which way, when we last turned */
@@ -3030,6 +3044,24 @@ export class OfflineBot {
 
     get game(): Game {
         return this.player.game;
+    }
+
+    /**
+     * How well geared a player is, for sizing up a fight: their armor levels (0-6) plus their best loaded gun (about
+     * 3 for a decent AR, under 2 for a pistol, 0 for none).
+     */
+    gearScore(pl: Player): number {
+        let rating = 0;
+        for (const slot of GUN_SLOTS) {
+            const def = gunDef(pl.weapons[slot].type);
+            if (def && readyAmmo(pl, slot) > 0) rating = Math.max(rating, gunRating(def));
+        }
+        return gearTier(pl.helmet) + gearTier(pl.chest) + 3 * Math.min(rating / REF_RATING, 1.6);
+    }
+
+    /** A player's fighting strength, as well as we can read it (see playerPower). */
+    powerOf(pl: Player): number {
+        return playerPower(pl, this.skill.counterplay);
     }
 
     update(dt: number) {
@@ -3503,7 +3535,7 @@ export class OfflineBot {
             this.retreating = true;
         }
         // probability bots: low, they back off to heal only if this low spell's roll says so
-        if (this.prob && best && !p.downed) this.retreating = this.prob.retreats(canHeal, outnumbered);
+        if (this.prob && best && !p.downed) this.retreating = this.prob.retreats(canHeal, best);
         // still being shot at by someone out of view (on our own, see above): get out of the open first (cover from
         // where it came from, or out of their range), and only then decide what to do about them. Not mid-revive:
         // finish getting them up
@@ -6005,6 +6037,9 @@ export class OfflineBot {
         } else if (intent === "landmark" && this.landmark) {
             move = this.moveTo(this.landmark.pos, dt);
             if (this.deadEndTime > 3) this.landmark = undefined;
+        } else if (intent === "regroup" && this.regroup) {
+            move = this.moveTo(this.regroup, dt);
+            if (this.deadEndTime > 3) this.regroup = undefined;
         } else if (intent === "zone") {
             // the way into the zone runs through something breakable: smash it rather than walk into it
             const blocker = this.clearTarget && !this.clearTarget.dead ? this.smash(this.clearTarget) : undefined;
@@ -6272,7 +6307,9 @@ export class OfflineBot {
 
         // bullet dodge overrides the planned movement for a moment
         if (this.dodgeTimer > 0 && this.dodgeDir) {
-            const dodge = v2.add(v2.mul(this.dodgeDir, 1.5), v2.mul(move, 0.4));
+            // (probability bots never dodge back against where they're going: see ProbBrain.dodgeDir)
+            const side = this.prob ? this.prob.dodgeDir(this.dodgeDir, move) : this.dodgeDir;
+            const dodge = v2.add(v2.mul(side, 1.5), v2.mul(move, 0.4));
             if (inReach(dodge)) move = dodge;
         }
 
@@ -8410,6 +8447,8 @@ export class OfflineBot {
                 return !p.downed && !!this.hide;
             case "landmark":
                 return !p.downed && !!this.landmark;
+            case "regroup":
+                return !p.downed && !!this.regroup;
             case "wander":
                 return !p.downed;
         }
@@ -8838,6 +8877,8 @@ export class OfflineBot {
         if (dist < p.rad + loot.rad - 0.1) {
             // only press pickup when our item is the closest one, so we never grab something else by accident
             if (p.getClosestLoot() === loot) {
+                // probability bots: a moment standing on what fell out of a container before taking it
+                if (this.prob?.holdsPickup(loot)) return v2.create(0, 0);
                 // swapping guns: the pickup replaces the gun in our hands, so hold the one we're giving up
                 const full = GUN_SLOTS.every((s) => p.weapons[s].type);
                 const swap = full && gunDef(loot.type) ? this.swapFor(loot.type) : undefined;
@@ -9148,6 +9189,8 @@ export class OfflineBot {
                 this.doorTimer = this.comms.time + 3;
                 return;
             }
+            // (and low levels stand there a second first)
+            if (this.prob?.waitsAtDoor(o)) return;
             this.inputs.push(Input.Use);
             this.doorTimer = this.comms.time + 0.8;
             return;
@@ -9722,8 +9765,12 @@ export class OfflineBot {
         for (const sign of [this.steerSide, -this.steerSide]) {
             for (const step of [0.4, 0.8, 1.2, 1.6]) tries.push([step, sign]);
         }
-        for (const step of [2.0, 2.5]) {
-            tries.push([step, this.steerSide], [step, -this.steerSide]);
+        // (beyond sideways: turning back the way we came. Probability bots only do once they've stopped making
+        // headway; until then they slide along whatever's there)
+        if (!this.prob || this.stuckTimer > 0) {
+            for (const step of [2.0, 2.5]) {
+                tries.push([step, this.steerSide], [step, -this.steerSide]);
+            }
         }
         for (const [step, sign] of tries) {
             const a = baseAng + step * sign;
