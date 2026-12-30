@@ -65,12 +65,12 @@ test("Flag Man with the flag out: faster than anyone with no adrenaline, slower 
     expect(flagFull / plainFull).toBeLessThan(1.1);
 });
 
-test("Rally: a swing of the flag speeds up nearby allies' swings and gun fire by 1.25x for 5 seconds, every 10", () => {
+test("Rally: a swing of the flag speeds up nearby allies' swings and gun fire by 1.25x for 8 seconds, every 14", () => {
     const { game, flagMan, mate, farMate, enemy } = setup();
     const props = PerkProperties.rally;
     expect(props.attackSpeedMult).toBe(1.25);
-    expect(props.duration).toBe(5);
-    expect(props.cooldown).toBe(10);
+    expect(props.duration).toBe(8);
+    expect(props.cooldown).toBe(14);
 
     mate.boost = 10;
     swing(flagMan);
@@ -89,6 +89,23 @@ test("Rally: a swing of the flag speeds up nearby allies' swings and gun fire by
     expect(farMate.rallyTicker).toBe(0);
     expect(enemy.rallyTicker).toBe(0);
     expect(mate.attackSpeedMult()).toBeCloseTo(1.25);
+    // everyone sees it on them (flag particles) for as long as it lasts
+    expect(mate.rallied).toBe(true);
+    expect(enemy.rallied).toBe(false);
+    // the enemy in reach switches weapons 1.5x slower for a while; the Flag Man's side doesn't
+    expect(enemy.switchSlowTicker).toBe(props.enemySwitchDelayDuration);
+    expect(mate.switchSlowTicker).toBe(0);
+    const switchDelay = (p: Player) => {
+        p.weaponManager.setWeapon(WeaponSlot.Primary, "m870", 5);
+        p.weaponManager.setWeapon(WeaponSlot.Secondary, "mosin", 5);
+        p.weaponManager.setCurWeapIndex(WeaponSlot.Primary);
+        p.freeSwitchTimer = 1;
+        p.weaponManager.setCurWeapIndex(WeaponSlot.Secondary);
+        return p.weapons[WeaponSlot.Secondary].cooldown;
+    };
+    const mosin = GameObjectDefs.typeToDef("mosin", "gun");
+    expect(switchDelay(enemy)).toBeCloseTo(mosin.switchDelay * props.enemySwitchDelayMult);
+    expect(switchDelay(farMate)).toBeCloseTo(mosin.switchDelay);
 
     // a gun fires 1.25x as often, and so does a melee swing
     mate.weaponManager.setWeapon(WeaponSlot.Primary, "ak47", 30);
@@ -107,8 +124,10 @@ test("Rally: a swing of the flag speeds up nearby allies' swings and gun fire by
     expect(mate.rallyTicker).toBe(0);
 
     // wears off
-    for (let i = 0; i < 60; i++) flagMan.game.playerBarn.update(0.1);
+    for (let i = 0; i < 90; i++) flagMan.game.playerBarn.update(0.1);
     expect(flagMan.attackSpeedMult()).toBe(1);
+    expect(mate.rallied).toBe(false);
+    expect(enemy.switchSlowTicker).toBeLessThanOrEqual(0);
 });
 
 test("Hold the Line: the flag is planted where they die; allies inside its circle attack 1.25x as fast until an enemy's melee cuts it down", () => {

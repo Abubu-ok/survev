@@ -209,8 +209,11 @@ const LEVEL_TABLE = {
      * it is, and whether it's been winning or losing its fights
      */
     adapt: [0, 0, 0.016, 0.089, 0.19, 0.31, 0.392, 0.518, 0.65, 0.85],
-    /** how far the bot notices enemies */
-    sight: [11, 15, 20, 23, 27, 31, 34, 37, 41, 50],
+    /**
+     * how far the bot notices enemies, as a share of what its scope shows (1 = the edge of a player's screen with
+     * that scope; see viewRange). The same for every bot of a level (not one of QUIRK_STATS).
+     */
+    sight: [0.7, 0.8, 0.9, 1, 1, 1, 1, 1, 1, 1],
     /**
      * without a gun, how close an unarmed enemy has to be before the bot goes over and punches it out. Further off
      * it keeps looting (a gun from the next crate wins that fight outright) unless they come closer or hit it
@@ -599,7 +602,6 @@ const QUIRK_STATS = [
     "reaction",
     "aimError",
     "turnSpeed",
-    "sight",
     "strafe",
     "healAt",
     "retreatAt",
@@ -3127,10 +3129,13 @@ export class OfflineBot {
             && this.hasUsableGun();
         // a downed teammate is always on our mind, fight or no fight (chooseIntent weighs the danger)
         this.pickReviveTarget();
-        // kneeling over a teammate and it's getting dangerous: get up and deal with it (nearly done: finish)
+        // kneeling over a teammate and it's getting dangerous: get up and deal with it (nearly done: finish). A
+        // paramedic gets up to carry them out instead (see shouldCarry)
+        const down = p.playerBeingRevived;
         if (
-            p.actionType === GameConfig.Action.Revive && !p.carryTargets.length && p.role !== "paramedic"
-            && p.action.duration - p.action.time > 0.7 && this.reviveDanger(p.playerBeingRevived)
+            p.actionType === GameConfig.Action.Revive && !p.carryTargets.length
+            && p.action.duration - p.action.time > 0.7
+            && (p.role === "paramedic" ? !!down && this.shouldCarry(down) : this.reviveDanger(down))
         ) {
             this.inputs.push(Input.Cancel);
         }
@@ -8674,11 +8679,14 @@ export class OfflineBot {
     }
 
     /**
-     * How far away we notice and fight enemies: what our scope puts on screen, scaled by how alert this
-     * level is (a 1x shows about 28 units up/down and 50 sideways; an 8x more than twice that).
+     * How far away we notice and fight enemies: the same range our scope gives a player (its zoom radius, the
+     * distance from the middle of the screen to its side edge: 28 with a 1x, 68 with an 8x, less indoors), a
+     * little less at the lowest levels.
      */
     viewRange(): number {
-        return this.skill.sight * this.zoomMul();
+        const p = this.player;
+        const radius = p.zoom || p.scopeZoomRadius?.[p.scope] || 28;
+        return this.skill.sight * radius;
     }
 
     /**

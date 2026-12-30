@@ -248,6 +248,8 @@ export interface ConfigType {
         database: string;
         /** @default 5432 */
         port: number;
+        /** connect with TLS (hosted databases such as Neon or Supabase need it) */
+        ssl?: boolean;
     };
 
     /**

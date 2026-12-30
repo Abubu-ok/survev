@@ -10,6 +10,8 @@ export const zFindGameBody = z.object({
     autoFill: z.boolean(),
     gameModeIdx: z.number(),
     turnstileToken: z.string().optional(),
+    /** watch a match that's going on instead of playing (see the menu's Play / Spectate switch) */
+    spectate: z.boolean().optional(),
 });
 
 export type FindGameBody = z.infer<typeof zFindGameBody>;
@@ -17,6 +19,8 @@ export type FindGameBody = z.infer<typeof zFindGameBody>;
 export interface FindGameMatchData {
     urls: string[];
     joinToken: string;
+    /** the match's id: its replay can be fetched with it once it's over (see /api/replay) */
+    gameId?: string;
 }
 
 export const loadoutSchema = z.object({
@@ -46,6 +50,7 @@ export type FindGameError =
     | "join_game_failed"
     | "login_required"
     | "mode_disabled"
+    | "nothing_to_spectate"
     | "rate_limited";
 
 export type FindGamePrivateError =
@@ -53,7 +58,8 @@ export type FindGamePrivateError =
     | "find_game_failed"
     | "full"
     | "invalid_protocol"
-    | "invalid_region";
+    | "invalid_region"
+    | "nothing_to_spectate";
 
 export type GameWsDisconnectReason =
     | "behind_proxy"

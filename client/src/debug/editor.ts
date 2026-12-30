@@ -281,6 +281,10 @@ export class Editor {
             folder.addBinding(this.toolParams, "autoFillStrobe", {
                 label: "Auto-fill Strobes",
             });
+            // (every player's dot on the minimap and the big map, enemies too: how the teams move)
+            folder.addBinding(this.toolParams, "seeAllOnMap", {
+                label: "See Everyone on Map",
+            });
             // (counts as damage taken in full, that part is healed straight back, and nothing kills you while on)
             folder.addBinding(this.toolParams, "damageReduction", {
                 label: "Damage Reduction %",
@@ -317,7 +321,7 @@ export class Editor {
         ]);
         // (how long after a strobe lands the airstrike comes)
         addToggledSliders("Strike Delay", "strikeDelayEnabled", [
-            { key: "strikeDelay", label: "Seconds", min: 0, max: 20, step: 0.1 },
+            { key: "strikeDelay", label: "Seconds", min: 0.1, max: 20, step: 0.1 },
         ]);
         addToggledSliders("Tree Health", "treeHealthEnabled", [
             { key: "treeHealth", label: "Health", min: 100, max: 10000, step: 50 },
@@ -506,6 +510,7 @@ export class Editor {
         msg.treeHealth = math.clamp(Math.round(p.treeHealth), 100, 10000);
         msg.lakeCurrentEnabled = p.lakeCurrentEnabled;
         msg.lakeCurrent = p.lakeCurrent;
+        msg.seeAllOnMap = !!p.seeAllOnMap;
 
         return msg;
     }

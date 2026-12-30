@@ -64,6 +64,12 @@ class GameServer {
         const ban = this.manager.antiCheatMemory.banForAny(body.playerData);
         if (ban) return { error: "banned", ban };
 
+        if (body.spectate) {
+            const proc = this.manager.findGameToWatch(body);
+            if (!proc) return { error: "nothing_to_spectate" };
+            return { urls: this.getUrlsForGame(proc), gameId: proc.gameData.id };
+        }
+
         const game = await this.manager.findGame({
             region: body.region,
             version: body.version,
@@ -80,6 +86,7 @@ class GameServer {
 
         return {
             urls: this.getUrlsForGame(game),
+            gameId: game.gameData.id,
         };
     }
 

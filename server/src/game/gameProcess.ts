@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { platform } from "node:os";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { App, SSLApp, type WebSocket } from "uWebSockets.js";
 import type { GameWsDisconnectReason } from "../../../shared/types/api.ts";
 import { Logger } from "../../../shared/utils/logger.ts";
@@ -99,6 +100,27 @@ async function saveGame(gameId: string, values: SaveGameBody["matchData"]) {
     }
 }
 
+/** Hands the match's replay to the API server, which keeps it for the players to watch (see replayStore). */
+async function sendReplay(gameId: string, replay: Uint8Array) {
+    try {
+        const body = new Uint8Array(gzipSync(replay));
+        const res = await fetch(
+            `${Config.gameServer.apiServerUrl}/private/save_replay?gameId=${encodeURIComponent(gameId)}`,
+            {
+                method: "POST",
+                headers: {
+                    "survev-api-key": Config.secrets.SURVEV_API_KEY,
+                    "Content-Type": "application/octet-stream",
+                },
+                body,
+            },
+        );
+        if (!res.ok) procLogger.warn(`Replay of ${gameId} not saved: ${res.status}`);
+    } catch (err) {
+        procLogger.error(`Failed to send the replay of ${gameId}:`, err);
+    }
+}
+
 async function sendQuestProgress(userId: string, progress: Array<{ id: string; delta: number }>) {
     try {
         const req = await apiPrivateRouter.quest_progress.$post({
@@ -120,6 +142,12 @@ async function sendQuestProgress(userId: string, progress: Array<{ id: string; d
  * Implements methods only used when the game is actually running on a server
  */
 class ServerGame extends Game {
+    override keepReplay = true;
+
+    override saveReplay(replay: Uint8Array<ArrayBuffer>) {
+        sendReplay(this.id, replay);
+    }
+
     override updateData() {
         sendMsg({
             type: ProcessMsgType.UpdateData,

@@ -367,11 +367,13 @@ export type {
     Highlight,
     HighlightBuilding,
     HighlightBullet,
+    HighlightDoor,
     HighlightEntry,
     HighlightEvent,
     HighlightExplosion,
     HighlightObstacle,
     HighlightProp,
+    HighlightStructure,
     SummaryPlayer,
 } from "./matchSummaryMsg.ts";
 export { PerkModeRoleSelectMsg } from "./perkModeRoleSelectMsg.ts";

@@ -23,6 +23,7 @@ import { leaderboardCache } from "../../cache/leaderboard.ts";
 import { db } from "../../db/index.ts";
 import { itemsTable, type MatchDataTable, matchDataTable, userQuestTable, usersTable } from "../../db/schema.ts";
 import type { Context } from "../../index.ts";
+import { MAX_REPLAY_BYTES, replayStore } from "../../replayStore.ts";
 import { MOCK_USER_ID } from "../user/auth/mock.ts";
 import { isBanned, logPlayerIPs, ModerationRouter } from "./ModerationRouter.ts";
 import { incrementPassXp } from "./passXp.ts";
@@ -119,6 +120,22 @@ export const PrivateRouter = new Hono<Context>()
             return c.json({ state: enabled }, 200);
         },
     )
+    /** a whole match's replay (see Game.saveReplay), gzipped, for the players to fetch later */
+    .post("/save_replay", async (c) => {
+        const gameId = c.req.query("gameId") ?? "";
+        const body = new Uint8Array(await c.req.arrayBuffer());
+        if (!gameId || !body.length || body.length > MAX_REPLAY_BYTES) return c.json({ error: "Bad replay" }, 400);
+        try {
+            const info = await replayStore.save(gameId, body);
+            server.logger.info(
+                `Saved replay of ${gameId} (${Math.round(info.size / 1024)} KB, ${info.duration}s)`,
+            );
+            return c.json({}, 200);
+        } catch (err) {
+            server.logger.warn(`Rejected replay of ${gameId}:`, err);
+            return c.json({ error: "Bad replay" }, 400);
+        }
+    })
     .post("/save_game", databaseEnabledMiddleware, async (c) => {
         const data = (await c.req.json()) as SaveGameBody;
 

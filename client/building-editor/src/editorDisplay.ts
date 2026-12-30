@@ -230,6 +230,7 @@ export class EditorDisplay {
             isCarrying: false,
             carriedById: 0,
             carrySlot: 0,
+            rallied: false,
             pos: pos,
             dir: v2.create(0, -1),
         };

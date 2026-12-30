@@ -28,7 +28,8 @@ fs.writeFileSync("survev-config.hjson", JSON.stringify(cfg, null, 2));
 fi
 
 # Settings for the single-container deployment, applied on top of survev-config.hjson (see config.ts).
-# Set DATABASE_HOST/USER/PASSWORD/NAME/PORT to enable accounts & stats with PostgreSQL.
+# Set DATABASE_URL (postgresql://user:password@host:port/name, as Neon, Supabase or Render give it), or
+# DATABASE_HOST/USER/PASSWORD/NAME/PORT, to enable accounts, saved match stats & replays with PostgreSQL.
 SURVEV_CONFIG=$(node -e '
 const e = process.env;
 const num = (v) => (v ? Number(v) : undefined);
@@ -56,9 +57,23 @@ const cfg = {
             l10n: process.argv[2],
         },
     },
-    database: { enabled: !!e.DATABASE_HOST, host: e.DATABASE_HOST, user: e.DATABASE_USER, password: e.DATABASE_PASSWORD, database: e.DATABASE_NAME, port: Number(e.DATABASE_PORT || 5432) },
+    database: { enabled: !!e.DATABASE_HOST, host: e.DATABASE_HOST, user: e.DATABASE_USER, password: e.DATABASE_PASSWORD, database: e.DATABASE_NAME, port: Number(e.DATABASE_PORT || 5432), ssl: e.DATABASE_SSL === "true" },
 };
-if (!e.DATABASE_HOST) cfg.database = { enabled: false };
+if (e.DATABASE_URL) {
+    const u = new URL(e.DATABASE_URL);
+    const mode = u.searchParams.get("sslmode");
+    // (an internal host name, like Render's own "dpg-..." ones, has no dot and needs no TLS)
+    const ssl = mode ? mode !== "disable" : e.DATABASE_SSL ? e.DATABASE_SSL === "true" : u.hostname.includes(".");
+    cfg.database = {
+        enabled: true,
+        host: u.hostname,
+        user: decodeURIComponent(u.username),
+        password: decodeURIComponent(u.password),
+        database: decodeURIComponent(u.pathname.slice(1)) || "postgres",
+        port: Number(u.port || 5432),
+        ssl,
+    };
+} else if (!e.DATABASE_HOST) cfg.database = { enabled: false };
 console.log(JSON.stringify(cfg));
 ' "$REGION" "$REGION_L10N" "$PUBLIC_HOST" "$PUBLIC_HTTPS" "$MAX_GAMES")
 export SURVEV_CONFIG

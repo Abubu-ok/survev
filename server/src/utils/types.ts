@@ -49,6 +49,8 @@ export const zFindGamePrivateBody = z.object({
     autoFill: z.boolean(),
     mapName: z.string(),
     teamMode: z.number(),
+    /** watch a match in this mode that's going on, instead of joining one */
+    spectate: z.boolean().optional(),
     playerData: z.array(
         z.object({
             joinToken: z.string(),
@@ -65,6 +67,7 @@ export type FindGamePrivateBody = z.infer<typeof zFindGamePrivateBody>;
 export type FindGamePrivateRes =
     | {
         urls: string[];
+        gameId: string;
     }
     | {
         error: FindGamePrivateError;

@@ -9,9 +9,15 @@ import { server } from "../apiServer.ts";
 import { cookieDomain, deleteSessionTokenCookie } from "../routes/user/auth/authUtils.ts";
 import { validateSessionToken } from "./index.ts";
 
+/** the session token in a request's Authorization header ("Bearer <token>"): accounts made in the game */
+export function bearerToken(c: Context) {
+    const auth = c.req.header("Authorization");
+    return auth?.startsWith("Bearer ") ? auth.slice(7).trim() || null : null;
+}
+
 export const authMiddleware = async (c: Context, next: Next) => {
     try {
-        const sessionToken = getCookie(c, "session") ?? null;
+        const sessionToken = getCookie(c, "session") ?? bearerToken(c);
 
         if (!sessionToken) {
             c.set("user", null);

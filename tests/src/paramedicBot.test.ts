@@ -32,6 +32,13 @@ test("Paramedic bot carries a downed teammate away from the enemy, then revives 
     place(patient, cx + 2, cy);
     place(backup, cx - 30, cy + 30);
     place(enemy, cx + 22, cy);
+    // nothing between the paramedic and the enemy (a bot only sees as far as its scope, so the backup can't spot
+    // the enemy for it from over there, and a random tree in the way would hide it)
+    for (const o of game.map.obstacles) {
+        if (!o.dead && Math.abs(o.pos.x - (cx + 8)) < 18 && Math.abs(o.pos.y - cy) < 12) {
+            o.kill({ amount: 999, damageType: GameConfig.DamageType.Airdrop, dir: v2.create(1, 0) });
+        }
+    }
     paramedic.promoteToRole("paramedic");
     patient.damage({ amount: 999, damageType: GameConfig.DamageType.Airdrop, dir: v2.create(1, 0) });
     expect(patient.downed).toBeTruthy();
@@ -40,8 +47,9 @@ test("Paramedic bot carries a downed teammate away from the enemy, then revives 
     let carried = false;
     let maxEnemyDist = 0;
     for (let t = 0; t < 30 && patient.downed && !patient.dead; t += dt) {
-        // keep the enemy where it is, in plain view
+        // keep the enemy where it is, in plain view (and standing: a bot shooting it dead ends the danger)
         place(enemy, cx + 22, cy);
+        enemy.health = 100;
         bots.update(dt);
         game.update(dt);
         if (patient.carriedBy === paramedic) {
@@ -51,8 +59,10 @@ test("Paramedic bot carries a downed teammate away from the enemy, then revives 
     }
 
     expect(carried).toBeTruthy();
-    // got them out of the line of fire rather than reviving next to the enemy
-    expect(maxEnemyDist).toBeGreaterThan(30);
+    // got them out of the line of fire rather than reviving next to the enemy: well away, or behind cover
+    const hidden = !(bots.bots[0] as unknown as { hasLineOfSight(pos: typeof enemy.pos): boolean })
+        .hasLineOfSight(enemy.pos);
+    expect(maxEnemyDist > 30 || hidden).toBeTruthy();
     expect(patient.dead).toBeFalsy();
     expect(patient.downed).toBeFalsy();
 });

@@ -132,6 +132,8 @@ export interface HighlightBuilding {
     ori: number;
     layer: number;
     ceilingDead: boolean;
+    /** a whole-match replay: when the roof came down (seconds from the start), if it did */
+    ceilingDeadAt?: number;
 }
 
 /** A bunker or bridge around where the replay happens: where its stairs and lower level are. */
@@ -184,6 +186,8 @@ export interface Highlight {
     structures: HighlightStructure[];
     /** the safe zone every GAS_EVERY frames (at least one) */
     gas: Array<{ x: number; y: number; rad: number }>;
+    /** a whole match (see MatchReplay), not a clip of one moment */
+    whole?: boolean;
 }
 
 /** Positions are sent to a thirtieth of a unit or so, which needs this much room. */

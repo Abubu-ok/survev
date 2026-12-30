@@ -4,6 +4,7 @@
 
 import { type MapDefKey, MapDefs } from "../../../shared/defs/mapDefs.ts";
 import { Connection, ConnectionState } from "../../../shared/net/connection.ts";
+import type { MatchLoadouts } from "../../../shared/utils/matchLoadout.ts";
 import { BALANCED_BOT_LEVEL, MAX_MATCH_PLAYERS, resolveBotMode, shownBotPick } from "../offline/offlineModes.ts";
 import {
     createGameWorker,
@@ -12,6 +13,7 @@ import {
     type OfflineFromWorker,
     type OfflineToWorker,
 } from "../offline/workerConnection.ts";
+import { saveOfflineReplay } from "../replays/replayStorage.ts";
 import { type LinkMode, PeerLink, type SignalMsg, SignalSocket } from "./peerLink.ts";
 
 export const HOSTED_URL_PREFIX = "hosted://";
@@ -39,6 +41,8 @@ export interface HostSettings {
     probability: boolean;
     /** everyone starts with level 3 armor and two random guns */
     gearedStart: boolean;
+    /** the host's Loadouts (home page) are handed out 10 seconds in: theirs to the people, the bots' to the bots */
+    loadouts: boolean;
 }
 
 export interface LobbyPlayer {
@@ -93,6 +97,7 @@ export function cleanSettings(s: Partial<HostSettings> | undefined): HostSetting
         customBots: !!s?.customBots,
         probability: !!s?.probability,
         gearedStart: !!s?.gearedStart,
+        loadouts: !!s?.loadouts,
     };
 }
 
@@ -187,6 +192,8 @@ export class HostSession {
         private join: (joinToken: string) => void,
         /** the host's Custom Bots list (home page) */
         private ownBots: () => CustomBot[] = () => [],
+        /** the host's Loadouts (home page), if any are set */
+        private ownLoadouts: () => MatchLoadouts | undefined = () => undefined,
     ) {
         this.settings = cleanSettings(settings);
         const signal = (this.signal = new SignalSocket());
@@ -368,6 +375,7 @@ export class HostSession {
             customBots,
             probability: this.settings.probability,
             gearedStart: this.settings.gearedStart,
+            loadouts: this.settings.loadouts ? this.ownLoadouts() : undefined,
             joinToken: players[0].joinToken,
             hosted: { players, fillSquads: this.settings.fillSquads },
         });
@@ -411,6 +419,10 @@ export class HostSession {
                 this.broadcast();
                 break;
             }
+            case "replay":
+                // (the host keeps the match's replay, like any bot match's)
+                void saveOfflineReplay(new Uint8Array(msg.data), msg.playerId);
+                break;
             case "ended":
                 this.endMatch("");
                 break;

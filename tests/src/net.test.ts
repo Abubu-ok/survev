@@ -217,6 +217,14 @@ test("Update Msg", () => {
         return { pos: randomPos(), type: "explosion_frag", layer, quake };
     });
 
+    // every player's dot (the editor's See Everyone on Map)
+    inMsg.playerStatusDirty = true;
+    inMsg.playerStatusAll = true;
+    inMsg.playerStatus = [
+        { hasData: true, pos: v2.create(100, 200), visible: true, dead: false, downed: true, role: "" },
+        { hasData: false } as (typeof inMsg.playerStatus)[number],
+    ];
+
     // TODO: add more tests for UpdateMsg fields...
 
     stream.serializeMsg(net.MsgType.Update, inMsg);
@@ -258,6 +266,10 @@ test("Update Msg", () => {
     });
 
     expect(outMsg.delObjIds).toStrictEqual(inMsg.delObjIds);
+    expect(outMsg.playerStatusAll).toBe(true);
+    expect(outMsg.playerStatus).toHaveLength(2);
+    expect(outMsg.playerStatus[0]).toMatchObject({ visible: true, downed: true, dead: false });
+    expect(outMsg.playerStatus[1].hasData).toBe(false);
 
     expect(outMsg.explosions).toStrictEqual(inMsg.explosions.map((e) => {
         return { ...e, pos: { x: expect.closeTo(e.pos.x, 1), y: expect.closeTo(e.pos.y, 1) } };

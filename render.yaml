@@ -24,3 +24,7 @@ services:
         value: "15"
       - key: BOT_FILL_MAX_FACTION
         value: "12"
+      # Accounts, match stats and lasting replays need PostgreSQL: a connection string, such as a free Neon
+      # database's (postgresql://user:password@host/dbname?sslmode=require). Without it the server still runs.
+      - key: DATABASE_URL
+        sync: false

@@ -3,6 +3,7 @@
 
 import { Connection, ConnectionState } from "../../../shared/net/connection.ts";
 import { cleanLoadouts, type MatchLoadouts } from "../../../shared/utils/matchLoadout.ts";
+import { saveOfflineReplay } from "../replays/replayStorage.ts";
 import { BALANCED_BOT_LEVEL, defaultBotsFor, MAX_MATCH_PLAYERS, maxBotsFor } from "./offlineModes.ts";
 
 export type OfflineToWorker =
@@ -24,6 +25,8 @@ export type OfflineToWorker =
         gearedStart?: boolean;
         /** items for the player and for the bots, 10 seconds in */
         loadouts?: MatchLoadouts;
+        /** only watch the bots (the menu's Spectate): no player of our own */
+        spectate?: boolean;
     }
     // (`conn`: whose messages these are in a hosted game; 0 or left out is the person whose page this is)
     | { type: "data"; data: ArrayBuffer; conn?: number }
@@ -38,6 +41,8 @@ export type OfflineFromWorker =
     /** the player now controls this player (see takeover above) */
     | { type: "takeover"; playerId: number; conn?: number }
     | { type: "close"; reason: string; conn?: number }
+    /** the whole match's replay file, as the match stops (see Game.saveReplay); who the page's person was in it */
+    | { type: "replay"; data: ArrayBuffer; playerId: number }
     /** the match has finished and the worker can go */
     | { type: "ended" };
 
@@ -150,8 +155,10 @@ export function makeOfflineUrl(
     probability = false,
     gearedStart = false,
     loadouts?: MatchLoadouts,
+    spectate = false,
 ) {
     const params = new URLSearchParams({ teamMode: `${teamMode}`, map: mapName, level: `${botLevel}` });
+    if (spectate) params.set("watch", "1");
     if (probability) params.set("prob", "1");
     if (gearedStart) params.set("geared", "1");
     if (loadouts) params.set("loadouts", JSON.stringify(loadouts));
@@ -175,6 +182,8 @@ export class WorkerConnection extends Connection {
     private _state = ConnectionState.Connecting;
     /** called with the new player's id after a takeOver worked */
     onTakeOver?: (playerId: number) => void;
+    /** the worker is let go once it has sent the match's replay (or after this, if it doesn't) */
+    private endTimer?: ReturnType<typeof setTimeout>;
 
     get state(): ConnectionState {
         return this._state;
@@ -215,6 +224,16 @@ export class WorkerConnection extends Connection {
             const msg = e.data;
             // (only ever one person here; a hosted game's worker is looked after by its HostSession)
             if ("conn" in msg && msg.conn) return;
+            if (msg.type === "replay") {
+                void saveOfflineReplay(new Uint8Array(msg.data), msg.playerId);
+                return;
+            }
+            if (msg.type === "ended") {
+                this.letGo();
+                return;
+            }
+            // (we've left: only the replay is still wanted)
+            if (this._state === ConnectionState.Closed) return;
             switch (msg.type) {
                 case "open":
                     this._state = ConnectionState.Open;
@@ -235,6 +254,7 @@ export class WorkerConnection extends Connection {
             console.error("Offline game worker error:", e.message);
             this.onError();
             this.finish(1011, "server_crashed");
+            this.letGo();
         };
 
         const probability = params.get("prob") === "1";
@@ -257,6 +277,7 @@ export class WorkerConnection extends Connection {
             probability,
             gearedStart,
             loadouts,
+            spectate: params.get("watch") === "1",
         });
     }
 
@@ -267,8 +288,14 @@ export class WorkerConnection extends Connection {
     private finish(code: number, reason: string) {
         if (this._state === ConnectionState.Closed) return;
         this._state = ConnectionState.Closed;
-        this.worker.terminate();
+        // (it sends the match's replay as it stops, then says it's done: see letGo)
+        this.endTimer = setTimeout(() => this.letGo(), 15000);
         this.onClose(code, reason);
+    }
+
+    private letGo() {
+        clearTimeout(this.endTimer);
+        this.worker.terminate();
     }
 
     send(data: BufferSource): void {

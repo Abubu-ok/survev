@@ -266,6 +266,8 @@ export class Player implements AbstractObject {
     actionSoundInstance: SoundHandle | null = null;
     useItemEmitters: Emitter[] = [];
     hasteEmitter: Emitter | null = null;
+    /** flags around someone under a Flag Man's rally, for as long as it lasts */
+    rallyEmitter: Emitter | null = null;
     passiveHealEmitter: Emitter | null = null;
     adrenalineEmitter: Emitter | null = null;
     downed = false;
@@ -340,6 +342,7 @@ export class Player implements AbstractObject {
         m_isCarrying: boolean;
         m_carriedById: number;
         m_carrySlot: number;
+        m_rallied: boolean;
         m_perks: Array<{
             type: string;
             droppable: boolean;
@@ -504,6 +507,7 @@ export class Player implements AbstractObject {
             m_isCarrying: false,
             m_carriedById: 0,
             m_carrySlot: 0,
+            m_rallied: false,
             m_perks: [],
         };
 
@@ -531,6 +535,10 @@ export class Player implements AbstractObject {
         if (this.hasteEmitter) {
             this.hasteEmitter.stop();
             this.hasteEmitter = null;
+        }
+        if (this.rallyEmitter) {
+            this.rallyEmitter.stop();
+            this.rallyEmitter = null;
         }
         if (this.passiveHealEmitter) {
             this.passiveHealEmitter.stop();
@@ -595,6 +603,7 @@ export class Player implements AbstractObject {
             this.m_netData.m_isCarrying = data.isCarrying;
             this.m_netData.m_carriedById = data.carriedById;
             this.m_netData.m_carrySlot = data.carrySlot;
+            this.m_netData.m_rallied = data.rallied;
 
             if (!!isNew || !perksEqual(this.m_netData.m_perks, data.perks)) {
                 this.perksDirty = true;
@@ -1224,6 +1233,19 @@ export class Player implements AbstractObject {
         } else if (!this.m_netData.m_hasteType && this.hasteEmitter) {
             this.hasteEmitter.stop();
             this.hasteEmitter = null;
+        }
+        // Flag Man's rally: flags around everyone it's on until it wears off
+        const rallied = this.m_netData.m_rallied && !this.m_netData.m_dead;
+        if (rallied && !this.rallyEmitter) {
+            this.rallyEmitter = particleBarn.addEmitter("rally", { pos: this.m_pos, layer: this.layer });
+        } else if (!rallied && this.rallyEmitter) {
+            this.rallyEmitter.stop();
+            this.rallyEmitter = null;
+        }
+        if (this.rallyEmitter) {
+            this.rallyEmitter.pos = v2.add(this.m_pos, v2.create(0, 0.1));
+            this.rallyEmitter.layer = this.renderLayer;
+            this.rallyEmitter.zOrd = this.renderZOrd + 1;
         }
         if (this.hasteEmitter) {
             this.hasteEmitter.pos = v2.add(this.m_pos, v2.create(0, 0.1));
@@ -2800,6 +2822,8 @@ export class PlayerBarn {
     > = {};
 
     playerStatus: Record<number, ClientPlayerStatus> = {};
+    /** the statuses coming in are everyone's, enemies too (the editor's See Everyone on Map) */
+    statusAll = false;
     anonPlayerNames = false;
     /** colour-blind setting: team shapes on the collar patch in faction modes */
     colorblindShapes = false;
@@ -2932,7 +2956,7 @@ export class PlayerBarn {
             // @HACK: Fix issue in non-faction mode when spectating and swapping
             // between teams. We don't want the old player indicators to fade out
             // after moving to the new team
-            if (!map.factionMode && playerInfo.teamId != activeInfo.teamId) {
+            if (!map.factionMode && !this.statusAll && playerInfo.teamId != activeInfo.teamId) {
                 status.minimapAlpha = 0;
             }
             status.minimapVisible = status.minimapAlpha > 0.01;

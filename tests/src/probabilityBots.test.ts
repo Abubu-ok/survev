@@ -327,3 +327,8 @@ test("Shot from far off, about 40% of probability bots stand there confused for 
     bots.comms.time += confusedTimeAt(5);
     expect(bot.prob.confused()).toBe(false);
 });
+
+test("Hosting keeps the loadouts setting (off unless the host turns it on)", () => {
+    expect(cleanSettings({}).loadouts).toBe(false);
+    expect(cleanSettings({ loadouts: true }).loadouts).toBe(true);
+});

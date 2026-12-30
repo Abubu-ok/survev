@@ -46,6 +46,7 @@ export const debugToolsConfig = {
     treeHealth: 1000,
     lakeCurrentEnabled: false,
     lakeCurrent: GameConfig.lakeCurrent,
+    seeAllOnMap: false,
 };
 
 export const debugRendererConfig = {

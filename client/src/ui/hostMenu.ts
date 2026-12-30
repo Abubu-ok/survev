@@ -1,6 +1,7 @@
 // The "Host Game" / "Join with Code" window on the home page (see host/hostSession.ts for how it works).
 
 import $ from "jquery";
+import type { MatchLoadouts } from "../../../shared/utils/matchLoadout.ts";
 import type { ConfigManager } from "../config.ts";
 import {
     currentSession,
@@ -40,6 +41,12 @@ const LINK_TITLES: Record<string, string> = {
     closed: "Disconnected",
 };
 
+/** how many items a set of Loadouts hands out (the people's and the bots') */
+function loadoutItemCount(l: MatchLoadouts | undefined) {
+    if (!l) return 0;
+    return [...Object.values(l.player), ...Object.values(l.bots)].filter(Boolean).length;
+}
+
 function levelLabel(level: number) {
     return level >= BALANCED_BOT_LEVEL ? "Mixed levels" : `Level ${level}`;
 }
@@ -57,6 +64,8 @@ export class HostMenu {
         private joinGame: (joinToken: string) => void,
         /** the Custom Bots list from the home page */
         private customBots: () => CustomBot[] = () => [],
+        /** the Loadouts set on the home page (undefined: none) */
+        private matchLoadouts: () => MatchLoadouts | undefined = () => undefined,
     ) {
         this.modal.skipFade = true;
         this.initControls();
@@ -108,6 +117,7 @@ export class HostMenu {
                 this.joinGame(token);
             },
             this.customBots,
+            this.matchLoadouts,
         );
         s.onChange = () => this.onSessionChange();
         setSession(s);
@@ -189,6 +199,7 @@ export class HostMenu {
         $("#host-custom").on("change", () => host()?.setSettings({ customBots: $("#host-custom").prop("checked") }));
         $("#host-prob").on("change", () => host()?.setSettings({ probability: $("#host-prob").prop("checked") }));
         $("#host-geared").on("change", () => host()?.setSettings({ gearedStart: $("#host-geared").prop("checked") }));
+        $("#host-loadouts").on("change", () => host()?.setSettings({ loadouts: $("#host-loadouts").prop("checked") }));
         // typing mustn't set off menu hotkeys
         $("#modal-host-game input").on("keydown", (e) => e.stopPropagation());
         $("#host-join-code").on("keydown", (e) => {
@@ -281,6 +292,9 @@ export class HostMenu {
             $("#host-geared").prop("checked", set.gearedStart);
             const own = this.customBots().length;
             $("#host-custom-count").text(own ? `(${own})` : "(none yet)");
+            $("#host-loadouts").prop("checked", set.loadouts);
+            const items = loadoutItemCount(this.matchLoadouts());
+            $("#host-loadouts-count").text(items ? `(${items} item${items > 1 ? "s" : ""})` : "(none set yet)");
             // (only squads in duo/squad matches have empty seats of their own to fill)
             $("#host-fill-row").toggle(choices.length > 0 && !choices.some((c) => c.label === "Red"));
             $("#host-settings select, #host-settings input").prop("disabled", lobby.running);
@@ -292,7 +306,7 @@ export class HostMenu {
                             levelLabel(set.botLevel).toLowerCase()
                         })`
                         : "no bots"
-                }${set.gearedStart ? "  ·  geared start" : ""}`,
+                }${set.gearedStart ? "  ·  geared start" : ""}${set.loadouts ? "  ·  loadouts" : ""}`,
             );
         }
 

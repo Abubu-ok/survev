@@ -62,6 +62,8 @@ let customBots: CustomBot[] = [];
 let plan: BotPlan | undefined;
 let botLevel = 5;
 let playerJoined = false;
+/** the page's person is only watching (no player of their own) */
+let watching = false;
 const socket = new WorkerSocket();
 /** everyone playing: the page's own person (0) and, in a hosted game, each guest by their number */
 const sockets = new Map<number, WorkerSocket>([[0, socket]]);
@@ -258,13 +260,29 @@ self.onmessage = (e: MessageEvent<OfflineToWorker>) => {
             botLevel = msg.botLevel;
             // offline matches add their own bots; the multiplayer lobby filler stays off
             game.botFiller = undefined;
+            // the whole match is kept, for the page to save as a replay when it stops
+            game.keepReplay = true;
+            game.saveReplay = (replay) => {
+                const playerId = watching ? 0 : (socket.getUserData()?.player?.__id ?? 0);
+                post({ type: "replay", data: replay.buffer, playerId }, [replay.buffer]);
+            };
             balanced = msg.botLevel === BALANCED_BOT_LEVEL;
             bots = new OfflineBotManager(game, balanced ? 5 : msg.botLevel);
             bots.probability = !!msg.probability;
 
             hosted = msg.hosted;
+            watching = !!msg.spectate && !hosted;
             if (hosted) {
                 addHostedTokens(game, hosted);
+            } else if (watching) {
+                // only watching: the bots come in now, and whoever's alive when the page joins is watched first
+                game.joinTokens.set(msg.joinToken, {
+                    type: "spectate",
+                    expiresAt: Number.MAX_SAFE_INTEGER,
+                    data: { playerId: 0, specAnon: false, noSpecCooldown: true },
+                });
+                playerJoined = true;
+                addBots();
             } else {
                 game.joinTokens.set(msg.joinToken, {
                     type: "join",
@@ -293,6 +311,13 @@ self.onmessage = (e: MessageEvent<OfflineToWorker>) => {
                 sockets.set(conn, s);
             }
             if (s._closed) return;
+            if (watching && !s.getUserData()) {
+                const token = [...game.joinTokens.values()].find((t) => t.type === "spectate");
+                const alive = game.playerBarn.livingPlayers;
+                if (token?.type === "spectate" && alive.length) {
+                    token.data.playerId = alive[Math.floor(Math.random() * alive.length)].__id;
+                }
+            }
             const wasIn = !!s.getUserData();
             game.clientBarn.handleMsg(msg.data, s);
             const player = s.getUserData()?.player;

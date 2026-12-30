@@ -16,6 +16,8 @@ import type { MapIndicator } from "./mapIndicator.ts";
 import type { Structure } from "./structure.ts";
 
 const AMMO_OFFSET_X = 0.75;
+/** how hard a lake pulls loot back towards the middle of the water at the shore, next to its current */
+const LAKE_CENTERING = 1.5;
 const AMMO_OFFSET_Y = -0.075;
 
 type LootTierItem = MapDef["lootTable"][string][number];
@@ -391,6 +393,10 @@ export class Loot extends BaseGameObject {
 
         const onStairs = this.layer & 0x2;
 
+        // in a lake with its current on: kept on the ground layer and in the water (the bridges' loot-only stairs
+        // and railings would take it under the bridge, out of the current, or along the railing onto the shore)
+        const lake = this.game.lakeCurrent > 0 ? this.lakeAt() : undefined;
+
         let objs = this.game.grid.intersectGameObject(this);
         for (let i = 0; i < objs.length; i++) {
             const obj = objs[i];
@@ -400,6 +406,7 @@ export class Loot extends BaseGameObject {
                     if (!obj.collidable) continue;
                     if (!util.sameLayer(obj.layer, this.layer)) continue;
                     if (obj.dead) continue;
+                    if (lake && obj.parentBuilding?.type.includes("bridge")) continue;
 
                     const collision = collider.intersectCircle(
                         obj.collider,
@@ -459,12 +466,17 @@ export class Loot extends BaseGameObject {
                     break;
                 }
                 case ObjectType.Structure: {
+                    if (lake) continue;
                     finalStair = this.checkStructureStairs(obj, this.rad);
                     break;
                 }
             }
         }
 
+        if (lake && this.layer !== 0) {
+            this.layer = 0;
+            surface = { type: "", zIdx: 0 };
+        }
         if (this.layer === 0) {
             this.bellowBridge = false;
         }
@@ -498,25 +510,26 @@ export class Loot extends BaseGameObject {
                 finalRiver.spline.getClosestTtoPoint(this.pos),
             );
             this.pushLoot(tangent, 0.5 * dt);
-        } else if (this.layer === 0 && (!surface.type || onBridge) && this.game.lakeCurrent > 0) {
-            // lakes: round and round, counter-clockwise (straight through any bridge on the way)
-            const lakes = this.game.map.lakes;
-            for (let i = 0; i < lakes.length; i++) {
-                const lake = lakes[i];
-                if (
-                    !coldet.testPointAabb(this.pos, lake.aabb.min, lake.aabb.max)
-                    || !math.pointInsidePolygon(this.pos, lake.waterPoly)
-                ) {
-                    continue;
-                }
-                const fromCenter = v2.sub(this.pos, lake.center);
-                const dist = v2.length(fromCenter);
-                if (dist > 0.5) {
-                    // (the map's y axis points up, so this turns counter-clockwise on screen)
-                    const tangent = v2.create(-fromCenter.y / dist, fromCenter.x / dist);
-                    this.pushLoot(tangent, this.game.lakeCurrent * dt);
-                }
-                break;
+        } else if (lake && (!surface.type || onBridge)) {
+            // lakes: round and round, counter-clockwise (straight over any bridge on the way), along the middle of
+            // the water: the further off it towards either shore, the harder it's pulled back
+            const spline = lake.spline;
+            const t = spline.getClosestTtoPoint(this.pos);
+            let tangent = v2.normalizeSafe(spline.getTangent(t), v2.create(1, 0));
+            // (the map's y axis points up, so counter-clockwise on screen is this way round the center)
+            const fromCenter = v2.sub(this.pos, lake.center);
+            const dist = v2.length(fromCenter);
+            const round = dist > 0.5 ? v2.create(-fromCenter.y / dist, fromCenter.x / dist) : tangent;
+            if (v2.dot(tangent, round) < 0) tangent = v2.neg(tangent);
+            // (where the water's path closes its loop it kinks back on itself: there, plain round the center)
+            if (v2.dot(tangent, round) < 0.5) tangent = round;
+            this.pushLoot(tangent, this.game.lakeCurrent * dt);
+            const toMiddle = v2.sub(spline.getPos(t), this.pos);
+            const off = v2.length(toMiddle);
+            if (off > 0.5) {
+                // (waterWidth is the distance from the middle to the shore)
+                const pull = math.min(off / lake.waterWidth, 1.5);
+                this.pushLoot(v2.div(toMiddle, off), LAKE_CENTERING * pull * this.game.lakeCurrent * dt);
             }
         }
 
@@ -533,6 +546,21 @@ export class Loot extends BaseGameObject {
 
         this.game.map.clampToMapBounds(this.pos, this.rad);
         return true;
+    }
+
+    /** The lake whose water this is in, if any. */
+    lakeAt(): River | undefined {
+        const lakes = this.game.map.lakes;
+        for (let i = 0; i < lakes.length; i++) {
+            const lake = lakes[i];
+            if (
+                coldet.testPointAabb(this.pos, lake.aabb.min, lake.aabb.max)
+                && math.pointInsidePolygon(this.pos, lake.waterPoly)
+            ) {
+                return lake;
+            }
+        }
+        return undefined;
     }
 
     pushLoot(dir: Vec2, velocity: number): void {

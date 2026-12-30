@@ -61,6 +61,8 @@ type JoinToken = {
 };
 
 export class Game {
+    /** record the whole match, to hand over as a replay when it stops (see saveReplay) */
+    keepReplay = false;
     started = false;
     stopped = false;
     over = false;
@@ -483,6 +485,14 @@ export class Game {
         }
         this.logger.info("Game Ended");
         this._saveGameToDatabase();
+        if (this.keepReplay && this.started) {
+            try {
+                const replay = this.matchRecorder.buildReplay();
+                if (replay) this.saveReplay(replay);
+            } catch (err) {
+                this.logger.error("Failed to make the match's replay:", err);
+            }
+        }
         this.updateData();
     }
 
@@ -495,6 +505,8 @@ export class Game {
     sendQuestProgress(_userId: string, _progress: Array<{ id: string; delta: number }>) {}
     /** passes a high anti-cheat score on to the game server, for the player's next match (see AntiCheatMemory) */
     recordAntiCheat(_rec: AntiCheatRecord) {}
+    /** the whole match's replay file (see MatchRecorder.buildReplay), when keepReplay is on */
+    saveReplay(_replay: Uint8Array<ArrayBuffer>) {}
 
     /**
      * Steps the game X seconds in the future

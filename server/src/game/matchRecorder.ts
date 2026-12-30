@@ -1,4 +1,12 @@
 import { GameConfig } from "../../../shared/gameConfig.ts";
+import {
+    ByteWriter,
+    encodeReplay,
+    REPLAY_FRAME_DT,
+    type ReplayFrameEntry,
+    writeBullet,
+    writeFrame,
+} from "../../../shared/net/matchReplay.ts";
 import * as net from "../../../shared/net/net.ts";
 import { ObjectType } from "../../../shared/net/objectSerializeFns.ts";
 import { collider } from "../../../shared/utils/collider.ts";
@@ -13,32 +21,35 @@ import { NoOpSocket } from "./socket.ts";
 /** seconds between replay frames (played back smoothly in between) */
 const FRAME_DT = 0.05;
 /** how much of the match is kept, to cut a replay from */
-const KEEP = 16;
+const KEEP = 30;
 /** kills by one player this close together count as one moment */
 const STREAK = 12;
 /** a replay starts this long before the first kill of the moment... */
-const LEAD_IN = 3;
+const LEAD_IN = 5;
 /** ...and runs on this long after the last */
-const FOLLOW = 2;
+const FOLLOW = 3;
 /** how you died: this long before it, and a moment after */
-const DEATH_LEAD_IN = 6;
-const DEATH_FOLLOW = 1.2;
+const DEATH_LEAD_IN = 10;
+const DEATH_FOLLOW = 2;
 /** someone gets their board this long after their match ends, so the replay of their death is in it */
-const SEND_DELAY = 1.3;
+const SEND_DELAY = 2.2;
 /** how often those who have a board get it brought up to date, if anything on it changed */
 const LIVE_EVERY = 2;
 /** most players shown in a replay (the ones who come closest to the star) */
-const MAX_IN_REPLAY = 24;
+const MAX_IN_REPLAY = 40;
 /** how close someone has to come to the star to be in it */
-const NEAR = 40;
+const NEAR = 65;
 /** victims further off than that are still in it, up to this far */
 const FAR = 200;
 /** how far around the star's path the scene (map objects, bullets, explosions) reaches */
-const SCENE_PAD = 45;
+const SCENE_PAD = 80;
 /** most bullets / obstacles kept in a replay */
 const MAX_BULLETS = 4000;
 const MAX_OBSTACLES = 4000;
 const MAX_DOORS = 1000;
+/** a whole-match replay stops recording after this long (a match that never ends shouldn't fill the memory) */
+const FULL_MAX_FRAMES = Math.round((45 * 60) / REPLAY_FRAME_DT);
+const FULL_MAX_BULLETS = 400_000;
 
 interface Frame {
     t: number;
@@ -139,6 +150,49 @@ interface Tally {
     hits: number;
 }
 
+/**
+ * The whole match, kept small as it's recorded (see writeFrame), for the replay saved when it ends: everyone, all
+ * over the map, every tenth of a second.
+ */
+class FullRecording {
+    /** player id -> index in ids */
+    index = new Map<number, number>();
+    ids: number[] = [];
+    outfits: string[] = [];
+    strings: string[] = [];
+    str = stringTable(this.strings);
+    frames = new ByteWriter(1 << 20);
+    frameCount = 0;
+    bullets = new ByteWriter(1 << 18);
+    bulletCount = 0;
+    explosions: net.HighlightExplosion[] = [];
+    kills: KillRecord[] = [];
+    /** when the first frame was taken (recorder time) */
+    t0 = -1;
+    /** when it started (ms since 1970) */
+    startedAt = Date.now();
+    fired = new Set<number>();
+    swung = new Set<number>();
+    /** building id -> when its roof came down (recorder time) */
+    roofDeaths = new Map<number, number>();
+    roofTicker = 0;
+
+    idxOf(id: number) {
+        let i = this.index.get(id);
+        if (i === undefined) {
+            i = this.ids.length;
+            this.ids.push(id);
+            this.outfits.push("outfitBase");
+            this.index.set(id, i);
+        }
+        return i;
+    }
+
+    get full() {
+        return this.frameCount >= FULL_MAX_FRAMES;
+    }
+}
+
 /** Every name a replay refers to goes in one table: returns the index of `name` in it, adding it if it's new. */
 function stringTable(strings: string[]) {
     const index = new Map(strings.map((s, i) => [s, i]));
@@ -187,15 +241,30 @@ export class MatchRecorder {
     sentFinal = false;
     /** when to send everyone the final board (a moment after the match ends, so the last kill's replay has an end) */
     finalAt?: number;
+    /** the whole match, when a replay of it is wanted (see Game.keepReplay) */
+    whole?: FullRecording;
+    samples = 0;
 
     constructor(readonly game: Game) {}
 
     update(dt: number) {
+        if (this.game.keepReplay && !this.whole && this.time === 0) this.whole = new FullRecording();
         this.time += dt;
         this.ticker -= dt;
         if (this.ticker <= 0) {
             this.ticker += FRAME_DT;
             this.sample();
+        }
+        if (this.whole) {
+            this.whole.roofTicker -= dt;
+            if (this.whole.roofTicker <= 0) {
+                this.whole.roofTicker = 1;
+                for (const b of this.game.map.buildings) {
+                    if (b.ceilingDead && !this.whole.roofDeaths.has(b.__id)) {
+                        this.whole.roofDeaths.set(b.__id, this.time);
+                    }
+                }
+            }
         }
         this.cutDue(this.time);
         while (this.outbox.length && this.outbox[0].at <= this.time) {
@@ -310,6 +379,7 @@ export class MatchRecorder {
             f.health.push(p.health);
             this.outfits.set(p.__id, p.outfit);
         }
+        if (this.whole) this.sampleWhole(f);
         this.firedSince.clear();
         this.swungSince.clear();
         this.frames.push(f);
@@ -319,9 +389,62 @@ export class MatchRecorder {
         while (this.explosions.length && this.explosions[0].t < old) this.explosions.shift();
     }
 
+    /** Every other frame goes in the whole match's record too (a tenth of a second apart). */
+    sampleWhole(f: Frame) {
+        const w = this.whole!;
+        for (const id of this.firedSince) w.fired.add(id);
+        for (const id of this.swungSince) w.swung.add(id);
+        if (this.samples++ % Math.round(REPLAY_FRAME_DT / FRAME_DT) !== 0 || w.full) return;
+        if (w.t0 < 0) w.t0 = f.t;
+        const entries: ReplayFrameEntry[] = [];
+        for (let j = 0; j < f.ids.length; j++) {
+            const id = f.ids[j];
+            const idx = w.idxOf(id);
+            w.outfits[idx] = this.outfits.get(id) ?? "outfitBase";
+            let flags = f.flags[j] & ~6;
+            if (w.fired.has(id)) flags |= 2;
+            if (w.swung.has(id)) flags |= 4;
+            entries.push({
+                idx,
+                x: f.xs[j],
+                y: f.ys[j],
+                dir: f.dirs[j],
+                flags,
+                weapon: w.str(f.weapons[j]),
+                helmet: w.str(f.helmets[j]),
+                health: f.health[j],
+            });
+        }
+        w.fired.clear();
+        w.swung.clear();
+        const props = f.props.map((p) => ({
+            type: p.type ? w.str(p.type) : -1,
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            layer: p.layer,
+        }));
+        writeFrame(w.frames, entries, props, f.gas);
+        w.frameCount++;
+    }
+
     /** A bullet stopped (hit something or ran its course): its whole flight goes in the record. */
     onBulletEnd(b: Bullet) {
         const dur = b.speed > 0 ? b.distanceTraveled / b.speed : 0;
+        const w = this.whole;
+        if (w && w.t0 >= 0 && !w.full && w.bulletCount < FULL_MAX_BULLETS) {
+            writeBullet(w.bullets, {
+                t: Math.max(this.time - dur - w.t0, 0),
+                dur,
+                x0: b.startPos.x,
+                y0: b.startPos.y,
+                x1: b.pos.x,
+                y1: b.pos.y,
+                type: w.str(b.bulletType),
+                layer: b.layer,
+            });
+            w.bulletCount++;
+        }
         this.bullets.push({
             t0: this.time - dur,
             t1: this.time,
@@ -336,6 +459,10 @@ export class MatchRecorder {
 
     onExplosion(type: string, pos: { x: number; y: number }, layer: number) {
         this.explosions.push({ t: this.time, x: pos.x, y: pos.y, type, layer });
+        const w = this.whole;
+        if (w && w.t0 >= 0 && !w.full) {
+            w.explosions.push({ t: this.time - w.t0, x: pos.x, y: pos.y, type: w.str(type), layer });
+        }
     }
 
     onObstacleKill(o: Obstacle) {
@@ -392,6 +519,7 @@ export class MatchRecorder {
             weapon,
         });
         while (this.kills.length && this.kills[0].t < this.time - KEEP - STREAK) this.kills.shift();
+        if (this.whole && !this.whole.full) this.whole.kills.push(this.kills[this.kills.length - 1]);
 
         this.tally(victim.__id).killedWith = weapon;
         const dead = this.personOf(victim);
@@ -736,6 +864,123 @@ export class MatchRecorder {
         this.sentFinal = true;
         this.outbox.length = 0;
         for (const c of this.game.clientBarn.clients) if (!(c.socket instanceof NoOpSocket)) this.send(c, true);
+    }
+
+    /**
+     * The whole match as a replay file (see MatchReplay): everything recorded, the whole map as it was at the start
+     * (what broke, and when), and the final board. Undefined when nothing was recorded.
+     */
+    buildReplay(): Uint8Array<ArrayBuffer> | undefined {
+        const w = this.whole;
+        if (!w || w.t0 < 0 || !w.frameCount) return undefined;
+        const game = this.game;
+        const t0 = w.t0;
+        const end = t0 + w.frameCount * REPLAY_FRAME_DT;
+        const str = w.str;
+        const board = this.boardPlayers();
+        for (const b of board) w.idxOf(b.id);
+
+        // who it follows at first: the winner with the most kills (or whoever got the most)
+        const winners = board.filter((b) => game.winningTeamId && b.teamId === game.winningTeamId);
+        const pool = winners.length ? winners : board;
+        const star = pool.slice().sort((a, b) => b.kills - a.kills || b.timeAlive - a.timeAlive)[0];
+
+        const events: net.HighlightEvent[] = w.kills.map((k) => ({
+            frame: Math.min(Math.max(Math.round((k.t - t0) / REPLAY_FRAME_DT), 0), w.frameCount - 1),
+            killer: k.killerId ? w.idxOf(k.killerId) : -1,
+            victim: w.idxOf(k.victimId),
+            x: k.x,
+            y: k.y,
+            layer: k.layer,
+            weapon: str(k.weapon),
+        }));
+
+        // the whole map: how it was at the start, then what broke and when the doors moved
+        const obstacles: net.HighlightObstacle[] = [];
+        const doors: net.HighlightDoor[] = [];
+        const buildings: net.HighlightBuilding[] = [];
+        const structures: net.HighlightStructure[] = [];
+        const all = game.grid.intersectCollider(
+            collider.createAabb(v2.create(-50, -50), v2.create(game.map.width + 50, game.map.height + 50)),
+        );
+        for (const o of all) {
+            if (o.__type === ObjectType.Structure) {
+                structures.push({ type: str(o.type), x: o.pos.x, y: o.pos.y, ori: o.ori });
+            } else if (o.__type === ObjectType.Building) {
+                const at = w.roofDeaths.get(o.__id);
+                buildings.push({
+                    type: str(o.type),
+                    x: o.pos.x,
+                    y: o.pos.y,
+                    ori: o.ori,
+                    layer: o.layer,
+                    ceilingDead: false,
+                    ceilingDeadAt: o.ceilingDead ? Math.max((at ?? t0) - t0, 0) : undefined,
+                });
+            } else if (o.__type === ObjectType.Obstacle) {
+                let deadAt = Infinity;
+                let scale = o.scale;
+                if (o.dead) {
+                    deadAt = Math.max((this.obstacleDeaths.get(o.__id) ?? t0) - t0, 0);
+                    if (deadAt > 0) scale = o.maxScale;
+                }
+                let place: DoorState = { x: o.pos.x, y: o.pos.y, ori: o.ori };
+                const door = this.doors.get(o.__id);
+                if (door) {
+                    place = door.moves.findLast((d) => d.t <= t0) ?? door.first;
+                    for (const d of door.moves) {
+                        if (d.t <= t0 || d.t > end) continue;
+                        doors.push({
+                            obstacle: obstacles.length,
+                            t: d.t - t0,
+                            x: d.x,
+                            y: d.y,
+                            ori: d.ori,
+                            open: d.open,
+                        });
+                    }
+                }
+                obstacles.push({
+                    type: str(o.type),
+                    x: place.x,
+                    y: place.y,
+                    ori: place.ori,
+                    layer: o.layer,
+                    scale,
+                    deadAt,
+                });
+            }
+        }
+
+        const map = new net.MsgStream(new ArrayBuffer(1 << 16), true);
+        map.serializeMsg(net.MsgType.Map, game.map.msg);
+
+        return encodeReplay({
+            meta: {
+                gameId: game.id,
+                mapName: game.mapName,
+                teamMode: game.teamMode,
+                startedAt: w.startedAt,
+                duration: w.frameCount * REPLAY_FRAME_DT,
+                winningTeamId: game.winningTeamId || 0,
+                starId: star?.id ?? w.ids[0] ?? 0,
+            },
+            map: map.getBuffer(),
+            board,
+            ids: w.ids,
+            strings: w.strings,
+            outfits: w.outfits.map((o) => Math.max(str(o), 0)),
+            frameCount: w.frameCount,
+            frames: w.frames.finish(),
+            bulletCount: w.bulletCount,
+            bullets: w.bullets.finish(),
+            explosions: w.explosions,
+            events,
+            obstacles,
+            doors,
+            buildings,
+            structures,
+        });
     }
 
     serialize(msg: net.MatchSummaryMsg) {

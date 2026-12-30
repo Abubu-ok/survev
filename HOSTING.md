@@ -35,8 +35,19 @@ The Vercel site then finds real multiplayer games on the server. If the server c
 (e.g. Render's free tier is still waking up), the player is dropped into an offline match vs bots instead.
 
 Notes: free Render instances sleep after ~15 minutes idle and take up to a minute to wake.
-Accounts/stats need PostgreSQL. Set `DATABASE_HOST`, `DATABASE_USER`, `DATABASE_PASSWORD` and `DATABASE_NAME` on the
-Render service to enable them.
+Accounts, saved match stats and replays that survive a restart need PostgreSQL. Without it the server still runs
+and keeps replays in memory only.
+
+To add one:
+
+1. Make a free PostgreSQL database, for example on [Neon](https://neon.tech) (it doesn't expire). Copy its connection
+   string: `postgresql://user:password@host/dbname?sslmode=require`.
+2. On Render, open the survev4teams service, go to **Environment** and add `DATABASE_URL` set to that string.
+   Then save, which redeploys.
+3. The tables are created when the server starts. The log says `Database is up to date`.
+
+`DATABASE_HOST`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_NAME` (and `DATABASE_PORT`, `DATABASE_SSL=true`)
+work too, in place of `DATABASE_URL`.
 
 The rest of this guide covers a classic VPS setup.
 

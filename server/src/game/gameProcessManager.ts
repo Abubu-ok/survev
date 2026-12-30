@@ -361,6 +361,29 @@ export class GameProcessManager {
         return proc;
     }
 
+    /**
+     * Someone who wants to watch: the match in this mode with the most people still alive (and someone in it to
+     * watch first). The join token they were given lets them in as a spectator.
+     */
+    findGameToWatch(body: FindGamePrivateBody): GameProcess | undefined {
+        const proc = this.processes
+            .filter((p) =>
+                p.state === ProcState.Running
+                && !p.gameData.stopped
+                && p.gameData.teamMode === body.teamMode
+                && p.gameData.mapName === body.mapName
+                && p.gameData.livingPlayers.length > 0
+            )
+            .sort((a, b) => b.gameData.livingPlayers.length - a.gameData.livingPlayers.length)[0];
+        if (!proc) return undefined;
+        const alive = proc.gameData.livingPlayers.filter((p) => !p.disconnected);
+        const first = alive[Math.floor(Math.random() * alive.length)] ?? proc.gameData.livingPlayers[0];
+        for (const p of body.playerData) {
+            proc.addSpectateToken(p.joinToken, { playerId: first.id, specAnon: false, noSpecCooldown: false });
+        }
+        return proc;
+    }
+
     async findGamesWithPlayer(body: SpectateGamePrivateBody): Promise<{ joinToken: string; game: GameProcess }[]> {
         const filterFn = (p: GameData["livingPlayers"][0]) => {
             if (body.filter.type === "user_id") {

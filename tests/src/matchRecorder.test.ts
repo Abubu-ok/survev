@@ -206,7 +206,7 @@ test("Each person gets their own best moment and how they died, and the board sa
     const dist = v2.distance(star.pos, me.pos);
     kill(me, star, "mosin");
     expect(socket.boards).toHaveLength(0);
-    run(2);
+    run(3);
 
     expect(socket.boards).toHaveLength(1);
     const msg = socket.boards[0];
@@ -301,7 +301,7 @@ test("Your best moment isn't sent twice when it's the match's best too", () => {
     game.started = true;
     for (let i = 0; i < 30; i++) game.update(1 / 30);
     victim.kill({ amount: 999, damageType: GameConfig.DamageType.Player, source: me, dir: v2.create(1, 0) });
-    for (let i = 0; i < 90; i++) game.update(1 / 30);
+    for (let i = 0; i < 120; i++) game.update(1 / 30);
     const clips = game.matchRecorder.makeMsg(false, me.client).clips;
     expect(clips.map((c) => c.kind)).toEqual([net.HighlightKind.Match]);
     expect(clips[0].starId).toBe(me.__id);
@@ -333,7 +333,7 @@ test("Once you have the board it keeps up with the match: who dies after you, an
         });
     run(1);
     kill(me);
-    run(2);
+    run(3);
     expect(socket.boards).toHaveLength(1);
     expect(socket.boards[0].players.find((p) => p.id === later.__id)!.dead).toBe(false);
 

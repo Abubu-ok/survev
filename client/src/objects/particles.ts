@@ -3621,6 +3621,29 @@ export const ParticleDefs: Record<string, ParticleDef> = {
             return util.rgbToInt(util.hsvToRgb(0.13, 1, util.random(0.98, 1)));
         },
     },
+    // Flag Man's rally: white flags (the bugler's notes are yellow)
+    rallyStim: {
+        image: ["part-flag-01.img"],
+        life: new Range(1.6, 2),
+        drag: 0,
+        rotVel: new Range(-Math.PI * 0.2, Math.PI * 0.2),
+        scale: {
+            start: new Range(0.12, 0.14),
+            end: new Range(0.07, 0.09),
+            lerp: new Range(0, 1),
+        },
+        alpha: {
+            start: 1,
+            end: 0,
+            lerp: new Range(0.6, 1),
+        },
+        alphaIn: {
+            start: 0,
+            end: 1,
+            lerp: new Range(0, 0.1),
+        },
+        color: 0xffffff,
+    },
     xp_common: {
         image: ["part-boost-basic.img"],
         life: new Range(0.75, 1),
@@ -4051,6 +4074,15 @@ const EmitterDefs: Record<string, EmitterDef> = {
     },
     inspire: {
         particle: "inspireStim",
+        rate: new Range(0.3, 0.35),
+        radius: 1.5,
+        speed: new Range(1, 1.5),
+        angle: 0,
+        rot: 0,
+        maxCount: Number.MAX_VALUE,
+    },
+    rally: {
+        particle: "rallyStim",
         rate: new Range(0.3, 0.35),
         radius: 1.5,
         speed: new Range(1, 1.5),

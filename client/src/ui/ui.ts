@@ -1061,6 +1061,10 @@ export class UiManager {
             if (map.factionMode && customMapIcon) {
                 tint = playerBarn.getTeamColor(playerInfo.teamId);
             }
+            // (everyone shown, outside faction modes: the other squads all in one enemy color)
+            if (!map.factionMode && playerBarn.statusAll && playerInfo.teamId != activePlayerInfo.teamId) {
+                tint = 0xff4d4d;
+            }
             const dotScale = device.uiLayout == device.UiLayout.Sm ? 0.15 : 0.2;
             let scale = dotScale;
 

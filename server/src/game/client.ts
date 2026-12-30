@@ -83,8 +83,12 @@ export class ClientBarn {
     }
 
     addSpectatorClient(socket: ClientSocket<Client>, specData: SpectateTokenData) {
-        const player = this.game.objectRegister.getById(specData.playerId);
+        let player = this.game.objectRegister.getById(specData.playerId);
 
+        // (who they were to watch died while they were connecting: anyone still alive)
+        if (!player || player.__type !== ObjectType.Player || player.dead) {
+            player = this.game.playerBarn.livingPlayers[0];
+        }
         if (!player || player.__type !== ObjectType.Player || player.dead) {
             socket.close("player_not_found");
             return;
@@ -298,6 +302,8 @@ export class Client {
     findGameIp: string;
 
     lastPlayerId = 0;
+    /** the last player statuses sent were everyone's (see Player.debug.seeAllOnMap) */
+    sentSeeAll = false;
     player?: Player = undefined;
 
     /** true when player starts spectating new player, only stays true for that given tick */
@@ -567,13 +573,18 @@ export class Client {
 
         updateMsg.deletedPlayerIds = playerBarn.deletedPlayers;
 
+        // (the editor's See Everyone on Map: their own switch, whoever they're watching)
+        const seeAll = !!this.player?.debug.seeAllOnMap;
         if (
             playerBarn.playerStatusTicker > playerBarn.playerStatusRate
             || (player.group && updateMsg.activePlayerIdDirty)
+            || seeAll !== this.sentSeeAll
         ) {
-            let statuses = player.getPlayerStatus();
+            let statuses = player.getPlayerStatus(seeAll);
             updateMsg.playerStatus = statuses;
             updateMsg.playerStatusDirty = true;
+            updateMsg.playerStatusAll = seeAll;
+            this.sentSeeAll = seeAll;
         }
 
         if (player.group && (player.groupStatusDirty || updateMsg.activePlayerIdDirty)) {
@@ -846,7 +857,9 @@ export class Client {
      */
     canFreecam(): boolean {
         const p = this.player;
-        if (!p?.dead) return false;
+        // only watching (the menu's Spectate): free to look anywhere
+        if (!p) return true;
+        if (!p.dead) return false;
         const side = p.team ?? p.group;
         return !side?.livingPlayers.some(
             (m) => m !== p && !(m.client.socket instanceof NoOpSocket) && !m.client.socket.closed(),

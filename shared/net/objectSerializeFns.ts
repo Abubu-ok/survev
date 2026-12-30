@@ -113,6 +113,8 @@ export interface ObjectsFullData {
         carriedById: number;
         /** which arm a carried player is held in (0 or 1) */
         carrySlot: number;
+        /** under a Flag Man's rally (shown with flag particles) */
+        rallied: boolean;
     };
     [ObjectType.Obstacle]: {
         healthT: number;
@@ -276,6 +278,7 @@ export const ObjectSerializeFns: {
                 s.writeUint16(data.carriedById);
                 s.writeBits(data.carrySlot, 1);
             }
+            s.writeBoolean(data.rallied);
         },
         /* STRIP_FROM_PROD_CLIENT:END */
         deserializePart: (s, data) => {
@@ -349,6 +352,7 @@ export const ObjectSerializeFns: {
                 data.carriedById = s.readUint16();
                 data.carrySlot = s.readBits(1);
             }
+            data.rallied = s.readBoolean();
         },
     },
     [ObjectType.Obstacle]: {

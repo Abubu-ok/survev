@@ -1315,6 +1315,12 @@ export class Player extends BaseGameObject {
     rallyCooldown = 0;
     /** left on a Flag Man's rally (attacks PerkProperties.rally.attackSpeedMult times as fast) */
     rallyTicker = 0;
+    /** shown to everyone (flag particles) while a rally lasts */
+    get rallied(): boolean {
+        return this.rallyTicker > 0;
+    }
+    /** left on an enemy Flag Man's rally slowing our weapon switches (PerkProperties.rally.enemySwitchDelayMult) */
+    switchSlowTicker = 0;
     /** inside one of the team's planted flags' circles: its attack speed multiplier (1 outside) */
     flagZoneMult = 1;
 
@@ -1493,6 +1499,8 @@ export class Player extends BaseGameObject {
         autoFillStrobe: false,
         /** seconds from a thrown strobe to the airstrike (undefined: the strobe's own) */
         strikeDelay: undefined as number | undefined,
+        /** every player shows on this player's map, enemies too */
+        seeAllOnMap: false,
 
         /** drag and drop loot, obstacles, and buildings */
         moveObjMode: <MoveObjsMode> {
@@ -2135,7 +2143,11 @@ export class Player extends BaseGameObject {
         // Flag Man: rally cooldown, rally buff, and the team's planted flags
         //
         if (this.rallyCooldown > 0) this.rallyCooldown -= dt;
-        if (this.rallyTicker > 0) this.rallyTicker -= dt;
+        if (this.rallyTicker > 0) {
+            this.rallyTicker -= dt;
+            if (this.rallyTicker <= 0) this.setDirty();
+        }
+        if (this.switchSlowTicker > 0) this.switchSlowTicker -= dt;
         this.flagZoneMult = this.dead ? 1 : this.game.playerBarn.flagZoneMultAt(this);
 
         //
@@ -4162,10 +4174,14 @@ export class Player extends BaseGameObject {
         }
     }
 
-    getPlayerStatus() {
-        const players: Player[] = this.game.modeManager.getPlayerStatusPlayers(this)!;
+    /** where the players the map shows are (all: every player in the match, enemies too: see seeAllOnMap) */
+    getPlayerStatus(all = false) {
+        const players: Player[] = all
+            ? this.game.playerBarn.players
+            : this.game.modeManager.getPlayerStatusPlayers(this)!;
         return players.map((p) => {
-            const visible = p.teamId === this.teamId || p.timeUntilHidden > 0;
+            // (dead enemies still fade out, so the map doesn't fill up with skulls)
+            const visible = p.teamId === this.teamId || p.timeUntilHidden > 0 || (all && !p.dead);
             return {
                 hasData: visible || p.playerStatusDirty,
                 pos: p.pos,
@@ -5026,13 +5042,15 @@ export class Player extends BaseGameObject {
         if (msg.autoFillStrobe && !this.debug.autoFillStrobe) this.fillStrobes();
         this.debug.autoFillStrobe = msg.autoFillStrobe;
 
-        this.debug.strikeDelay = msg.strikeDelayEnabled ? math.clamp(msg.strikeDelay || 0, 0, 60) : undefined;
+        this.debug.strikeDelay = msg.strikeDelayEnabled ? math.clamp(msg.strikeDelay || 0, 0.1, 60) : undefined;
 
         this.game.setTreeHealth(msg.treeHealthEnabled ? math.clamp(Math.round(msg.treeHealth), 100, 10000) : 0);
 
         this.game.lakeCurrent = msg.lakeCurrentEnabled
             ? math.clamp(msg.lakeCurrent || 0, 0, 50)
             : GameConfig.lakeCurrent;
+
+        this.debug.seeAllOnMap = msg.seeAllOnMap;
     }
 
     doAction(
@@ -5164,9 +5182,16 @@ export class Player extends BaseGameObject {
         const color = FLAG_EMOTE_COLORS[this.teamId];
         for (const player of affected) {
             player.rallyTicker = props.duration;
+            player.setDirty();
             if (!player.downed) player.boost = math.clamp(player.boost + props.boost, player.minBoost, 100);
             // (the Flag Man gets one too: the only sign their rally went off)
             if (color) this.game.playerBarn.addEmote(`emote_flag_rally_${color}`, player.__id);
+        }
+        // and enemies within reach are slower to switch weapons for a while
+        for (const enemy of this.game.playerBarn.livingPlayers) {
+            if (enemy.teamId === this.teamId || !util.sameLayer(enemy.layer, this.layer)) continue;
+            if (v2.distance(enemy.pos, this.pos) > props.effectRange) continue;
+            enemy.switchSlowTicker = props.enemySwitchDelayDuration;
         }
     }
 

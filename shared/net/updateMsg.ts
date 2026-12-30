@@ -105,7 +105,9 @@ function deserializeActivePlayer(s: BitStream, data: LocalDataWithDirty) {
     s.readAlignToNextByte();
 }
 
-function serializePlayerStatus(s: BitStream, players: PlayerStatus[]) {
+function serializePlayerStatus(s: BitStream, players: PlayerStatus[], all: boolean) {
+    // (everyone in the match, not just those the mode shows: the editor's See Everyone on Map)
+    s.writeBoolean(all);
     s.writeArray(players, 16, (info) => {
         s.writeBoolean(info.hasData);
 
@@ -125,7 +127,8 @@ function serializePlayerStatus(s: BitStream, players: PlayerStatus[]) {
     s.writeAlignToNextByte();
 }
 
-function deserializePlayerStatus(s: BitStream): PlayerStatus[] {
+function deserializePlayerStatus(s: BitStream): { all: boolean; players: PlayerStatus[] } {
+    const all = s.readBoolean();
     const players = s.readArray(16, () => {
         const p = {
             hasData: s.readBoolean(),
@@ -146,7 +149,7 @@ function deserializePlayerStatus(s: BitStream): PlayerStatus[] {
 
     s.readAlignToNextByte();
 
-    return players;
+    return { all, players };
 }
 
 function serializeGroupStatus(s: BitStream, players: GroupStatus[]) {
@@ -281,6 +284,8 @@ export class UpdateMsg implements AbstractMsg {
 
     playerStatus: PlayerStatus[] = [];
     playerStatusDirty = false;
+    /** playerStatus is every player's, in the order the players came in (as in faction modes) */
+    playerStatusAll = false;
 
     groupStatus: GroupStatus[] = [];
     groupStatusDirty = false;
@@ -358,7 +363,7 @@ export class UpdateMsg implements AbstractMsg {
         }
 
         if (this.playerStatusDirty) {
-            serializePlayerStatus(s, this.playerStatus);
+            serializePlayerStatus(s, this.playerStatus, this.playerStatusAll);
             flags |= UpdateExtFlags.PlayerStatus;
         }
 
@@ -577,7 +582,9 @@ export class UpdateMsg implements AbstractMsg {
         }
 
         if ((flags & UpdateExtFlags.PlayerStatus) != 0) {
-            this.playerStatus = deserializePlayerStatus(s);
+            const status = deserializePlayerStatus(s);
+            this.playerStatus = status.players;
+            this.playerStatusAll = status.all;
             this.playerStatusDirty = true;
         }
 

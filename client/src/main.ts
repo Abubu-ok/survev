@@ -54,6 +54,9 @@ import {
 } from "./offline/workerConnection.ts";
 import { PingTest } from "./pingTest.ts";
 import { proxy } from "./proxy.ts";
+import { gameAccount } from "./replays/gameAccount.ts";
+import { ReplaysPage, watchMode } from "./replays/replaysPage.ts";
+import { pendingMatches, rememberMatch, setMatchPlayer, syncPlayed } from "./replays/replayStorage.ts";
 import { ResourceManager } from "./resources.ts";
 import { SDK } from "./sdk/sdk.ts";
 import { OFFLINE_MODES, SiteInfo } from "./siteInfo.ts";
@@ -100,6 +103,11 @@ export class Application {
     account!: Account;
     hostMenu?: HostMenu;
     loadoutMenu!: LoadoutMenu;
+    /** the Replays page, the account and the Play / Spectate switch */
+    replaysPage!: ReplaysPage;
+    /** the online match being played (its replay is fetched once it's over) */
+    matchId = "";
+    replaySyncTimer?: ReturnType<typeof setTimeout>;
     pass!: Pass;
     profileUi!: ProfileUi;
 
@@ -145,6 +153,10 @@ export class Application {
     constructor() {
         this.account = new Account(this.config);
         this.loadoutMenu = new LoadoutMenu(this.account, this.localization);
+        this.replaysPage = new ReplaysPage(this.audioManager);
+        this.replaysPage.addMenuButtons(() => this.refreshUi());
+        void gameAccount.check();
+        this.scheduleReplaySync(5000);
         this.pass = new Pass(this.account, this.loadoutMenu, this.localization);
         this.profileUi = new ProfileUi(
             this.account,
@@ -231,6 +243,7 @@ export class Application {
                 () => this.setConfigFromDOM(),
                 (joinToken) => this.joinGame({ urls: [`${HOSTED_URL_PREFIX}game`], joinToken }),
                 () => cleanCustomBots(this.config.get("customBots")),
+                () => cleanLoadouts(this.config.get("matchLoadouts")),
             );
             const buffedRoles = $<HTMLInputElement>("#buffed-roles-checkbox");
             buffedRoles.prop("checked", !!this.config.get("buffedRoles"));
@@ -447,6 +460,9 @@ export class Application {
                 this.hostMenu?.onGameComplete();
                 this.ambience.onGameComplete(this.audioManager);
                 this.ambience.setMap(this.siteInfo?.info?.clientTheme || "main", this.audioManager);
+                this.matchId = "";
+                // (the match may still be going: its replay is fetched once it's over)
+                this.scheduleReplaySync(10000);
                 this.setAppActive(true);
                 this.setPlayLockout(false);
 
@@ -475,6 +491,9 @@ export class Application {
                 onJoin,
                 onQuit,
             );
+            this.game.onJoinedMatch = (playerId) => {
+                if (this.matchId) setMatchPlayer(this.matchId, playerId);
+            };
             this.loadoutDisplay = new LoadoutDisplay(
                 this.pixi,
                 this.audioManager,
@@ -848,6 +867,7 @@ export class Application {
                 playerCount: 1,
                 autoFill: true,
                 gameModeIdx,
+                spectate: watchMode(),
             };
 
             // the server sleeps when nobody's played for a while (free hosting) and takes up to a minute to wake:
@@ -873,7 +893,16 @@ export class Application {
                         success: (data) => {
                             this.errorMessage = "";
                             this.refreshUi();
-                            this.joinGame(data);
+                            if (data.gameId) {
+                                this.matchId = data.gameId;
+                                rememberMatch({
+                                    gameId: data.gameId,
+                                    apiUrl: api.resolveUrl(""),
+                                    playerId: 0,
+                                    spectated: !!matchArgs.spectate,
+                                });
+                            }
+                            this.joinGame({ ...data, spectate: !!matchArgs.spectate });
                         },
                         ban: (ban) => {
                             this.showIpBanModal(ban);
@@ -918,9 +947,11 @@ export class Application {
                     !!this.config.get("probabilityBots"),
                     !!this.config.get("gearedStart"),
                     cleanLoadouts(this.config.get("matchLoadouts")),
+                    watchMode(),
                 ),
             ],
             joinToken: `offline-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+            spectate: watchMode(),
         });
     }
 
@@ -1331,6 +1362,8 @@ export class Application {
                 body: JSON.stringify(matchArgs),
                 headers: {
                     "Content-Type": "application/json; charset=utf-8",
+                    // (an account made in the game: the match is tied to it, for its replay)
+                    ...gameAccount.headers(),
                 },
                 credentials: proxy.anyLoginSupported() ? "include" : "omit",
                 signal: helpers.abortSignal(10 * 1000),
@@ -1356,13 +1389,26 @@ export class Application {
         );
     }
 
-    joinGame(matchData: FindGameMatchData) {
+    /** Fetches the replays of online matches that are over by now, then checks again later while any aren't. */
+    scheduleReplaySync(delay: number) {
+        clearTimeout(this.replaySyncTimer);
+        if (!pendingMatches().length) return;
+        this.replaySyncTimer = setTimeout(async () => {
+            // (not while playing)
+            if (this.game?.initialized) return;
+            await syncPlayed().catch(() => 0);
+            this.scheduleReplaySync(120 * 1000);
+        }, delay);
+    }
+
+    joinGame(matchData: FindGameMatchData & { spectate?: boolean }) {
         if (!this.game) {
             setTimeout(() => {
                 this.joinGame(matchData);
             }, 250);
             return;
         }
+        this.game.watchOnly = !!matchData.spectate;
         const urls = [...matchData.urls];
 
         const joinGameImpl = (urls: string[], matchData: FindGameMatchData) => {
@@ -1424,6 +1470,7 @@ export class Application {
             server_crashed: this.localization.translate("index-server-crashed"),
             server_restart: this.localization.translate("index-server-restart"),
             login_required: this.localization.translate("index-login-required"),
+            nothing_to_spectate: "No match in this mode to watch right now: try another mode, or play one.",
         };
         const key = errMap[err] ? err : fallback;
         // couldn't reach or stay in a game: a page refresh usually sorts it out

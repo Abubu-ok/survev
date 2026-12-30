@@ -46,6 +46,8 @@ export class EditMsg implements AbstractMsg {
     /** how fast loot drifts around lakes */
     lakeCurrentEnabled = false;
     lakeCurrent = 1;
+    /** every player shows on your minimap and map, enemies too (for watching how the teams move) */
+    seeAllOnMap = false;
 
     serialize(s: BitStream) {
         s.writeBoolean(this.zoomEnabled);
@@ -102,6 +104,7 @@ export class EditMsg implements AbstractMsg {
         if (this.lakeCurrentEnabled) {
             s.writeFloat32(this.lakeCurrent);
         }
+        s.writeBoolean(this.seeAllOnMap);
     }
 
     deserialize(s: BitStream) {
@@ -159,5 +162,6 @@ export class EditMsg implements AbstractMsg {
         if (this.lakeCurrentEnabled) {
             this.lakeCurrent = s.readFloat32();
         }
+        this.seeAllOnMap = s.readBoolean();
     }
 }

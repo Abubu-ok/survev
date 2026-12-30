@@ -5,7 +5,9 @@ import type { Player } from "../../server/src/game/objects/player.ts";
 import { GameObjectDefs, MapObjectDefs } from "../../shared/defs/register.ts";
 import { GameConfig, TeamMode } from "../../shared/gameConfig.ts";
 import { EditMsg } from "../../shared/net/editMsg.ts";
+import { UpdateMsg } from "../../shared/net/updateMsg.ts";
 import { emptyLoadout, LOADOUT_DELAY, type MatchLoadouts } from "../../shared/utils/matchLoadout.ts";
+import { math } from "../../shared/utils/math.ts";
 import { v2 } from "../../shared/utils/v2.ts";
 import { createGame } from "./gameTestHelpers.ts";
 import "./testHelpers.ts";
@@ -141,17 +143,18 @@ test("Lake current: loot in a lake drifts round it counter-clockwise; the editor
     for (let i = 0; i < 6 && !game?.map.lakes.length; i++) game = createGame(TeamMode.Solo, "woods");
     expect(game!.map.lakes.length).toBeGreaterThan(0);
     const lake = game!.map.lakes[0];
-    // halfway from the middle to the shore, east of the middle
-    const shoreDist = Math.min(lake.aabb.max.x - lake.center.x, lake.aabb.max.y - lake.center.y);
-    const start = v2.add(lake.center, v2.create(shoreDist * 0.35, 0));
+    // out in the water, a quarter of the way round
+    const start = lake.spline.getPos(0.25);
     game!.lootBarn.addLoot("bandage", start, 0, 1, { pushSpeed: 0 });
     const loot = game!.lootBarn.loots[game!.lootBarn.loots.length - 1];
     expect(v2.distance(loot.pos, start)).toBeLessThan(1);
     for (let i = 0; i < 300; i++) game!.lootBarn.update(1 / 30);
     const moved = v2.sub(loot.pos, start);
-    // counter-clockwise from the east side: mostly north (y up)
-    expect(moved.y).toBeGreaterThan(0.5);
-    const slow = moved.y;
+    // counter-clockwise round the middle (the map's y axis points up)
+    const fromCenter = v2.sub(start, lake.center);
+    expect(fromCenter.x * moved.y - fromCenter.y * moved.x).toBeGreaterThan(0);
+    const slow = v2.length(moved);
+    expect(slow).toBeGreaterThan(0.5);
 
     const p = game!.playerBarn.addTestPlayer({});
     edit(p, { lakeCurrentEnabled: true, lakeCurrent: GameConfig.lakeCurrent * 4 });
@@ -159,6 +162,56 @@ test("Lake current: loot in a lake drifts round it counter-clockwise; the editor
     const start2 = v2.copy(loot.pos);
     for (let i = 0; i < 300; i++) game!.lootBarn.update(1 / 30);
     expect(v2.distance(loot.pos, start2)).toBeGreaterThan(slow * 2);
+});
+
+test("Lake current: keeps loot in the water (pulled towards the middle), over the bridges, on the ground", () => {
+    const offMiddle = (lake: Game["map"]["lakes"][number], pos: { x: number; y: number }) =>
+        v2.distance(pos, lake.spline.getPos(lake.spline.getClosestTtoPoint(pos)));
+    // bridges well out in the water (not at a shore): random, so a few maps are tried
+    const bridgesOf = (g: Game) =>
+        g.map.buildings.filter((b) =>
+            b.type.includes("bridge") && offMiddle(g.map.lakes[0], b.pos) < g.map.lakes[0].waterWidth * 0.6
+        );
+    let game = createGame(TeamMode.Squad, "faction_multi");
+    for (let i = 0; i < 6 && !bridgesOf(game).length; i++) game = createGame(TeamMode.Squad, "faction_multi");
+    expect(game.map.lakes.length).toBe(1);
+    const lake = game.map.lakes[0];
+    const inWater = (pos: { x: number; y: number }) => math.pointInsidePolygon(pos, lake.waterPoly);
+    const bridges = bridgesOf(game);
+    expect(bridges.length).toBeGreaterThan(0);
+
+    // near the outer and inner shores all the way round, and on each bridge
+    const starts: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < 8; i++) {
+        const t = i / 8;
+        const mid = lake.spline.getPos(t);
+        const out = v2.normalize(v2.sub(mid, lake.center));
+        starts.push(v2.add(mid, v2.mul(out, lake.waterWidth * (i % 2 ? 0.8 : -0.8))));
+    }
+    // (not two on the same spot: they'd push each other about)
+    for (const b of bridges) if (starts.every((s) => v2.distance(s, b.pos) > 3)) starts.push(v2.copy(b.pos));
+    const loots = starts.filter(inWater).map((pos) => {
+        game.lootBarn.addLoot("bandage", pos, 0, 1, { pushSpeed: 0 });
+        return game.lootBarn.loots[game.lootBarn.loots.length - 1];
+    });
+    expect(loots.length).toBeGreaterThanOrEqual(6);
+    const before = loots.map((l) => offMiddle(lake, l.pos));
+
+    let travelled = 0;
+    const last = loots.map((l) => v2.copy(l.pos));
+    for (let i = 0; i < 30 * 90; i++) {
+        game.lootBarn.update(1 / 30);
+        if (i % 30) continue;
+        for (const [j, l] of loots.entries()) {
+            expect(inWater(l.pos)).toBe(true);
+            expect(l.layer).toBe(0);
+            if (j === 0) travelled += v2.distance(l.pos, last[j]);
+            v2.set(last[j], l.pos);
+        }
+    }
+    // still going round (not stuck on a shore or a bridge), and drawn in towards the middle
+    expect(travelled).toBeGreaterThan(15);
+    loots.forEach((l, j) => expect(offMiddle(lake, l.pos)).toBeLessThan(Math.max(before[j], 3)));
 });
 
 test("Experimental Pack: up to 8 perks", () => {
@@ -217,4 +270,74 @@ test("Bot match loadouts: kept on death (nothing of it drops), or dropped like a
         const dropped = game.lootBarn.loots.filter((l) => v2.distance(l.pos, p.pos) < 1).map((l) => l.type);
         for (const type of ["m870", "katana", "helmet03"]) expect(dropped.includes(type)).toBe(!keep);
     }
+});
+
+/** the player status lists sent to a player's client (in its update messages) from here on */
+function captureStatuses(p: Player) {
+    const sent: Array<{ all: boolean; statuses: Array<{ visible: boolean; hasData: boolean }> }> = [];
+    const proto = UpdateMsg.prototype;
+    const orig = proto.serialize;
+    proto.serialize = function(this: UpdateMsg, s) {
+        if (this.playerStatusDirty) sent.push({ all: this.playerStatusAll, statuses: [...this.playerStatus] });
+        return orig.call(this, s);
+    };
+    return {
+        sent,
+        flush() {
+            p.client.sendMsgs();
+        },
+        stop() {
+            proto.serialize = orig;
+        },
+    };
+}
+
+test("Editor: See Everyone on Map sends every player's dot, enemies too, to whoever turns it on", () => {
+    const game = createGame(TeamMode.Squad, "main");
+    const mid = v2.create(game.map.width / 2, game.map.height / 2);
+    const p = game.playerBarn.addTestPlayer({ pos: v2.copy(mid) });
+    const far = game.playerBarn.addTestPlayer({ pos: v2.add(mid, v2.create(200, 0)) });
+    const other = game.playerBarn.addTestPlayer({ pos: v2.add(mid, v2.create(-200, 50)) });
+    expect(p.groupId).not.toBe(far.groupId);
+    const cap = captureStatuses(p);
+    try {
+        p.client.sendMsgs();
+        // squads: normally just your own squad
+        expect(p.getPlayerStatus()).toHaveLength(1);
+
+        edit(p, { seeAllOnMap: true });
+        expect(p.debug.seeAllOnMap).toBe(true);
+        cap.flush();
+        let last = cap.sent.at(-1)!;
+        expect(last.all).toBe(true);
+        expect(last.statuses).toHaveLength(game.playerBarn.players.length);
+        expect(last.statuses.every((s) => s.visible && s.hasData)).toBe(true);
+
+        // a dead enemy fades from the map like before (no skulls left everywhere)
+        other.kill({ amount: 999, damageType: GameConfig.DamageType.Player, source: far, dir: v2.create(1, 0) });
+        expect(p.getPlayerStatus(true)[game.playerBarn.players.indexOf(other)].visible).toBe(false);
+        expect(p.getPlayerStatus(true)[game.playerBarn.players.indexOf(far)].visible).toBe(true);
+
+        // off again: straight back to your own squad only
+        edit(p, { seeAllOnMap: false });
+        cap.flush();
+        last = cap.sent.at(-1)!;
+        expect(last.all).toBe(false);
+        expect(last.statuses).toHaveLength(1);
+    } finally {
+        cap.stop();
+    }
+});
+
+test("Editor: See Everyone on Map shows the other factions' players, not only ones that were spotted", () => {
+    const game = createGame(TeamMode.Squad, "faction");
+    const mid = v2.create(game.map.width / 2, game.map.height / 2);
+    const p = game.playerBarn.addTestPlayer({ pos: v2.copy(mid) });
+    const enemy = game.playerBarn.players.find((x) => x.teamId !== p.teamId)
+        ?? game.playerBarn.addTestPlayer({ pos: v2.add(mid, v2.create(150, 0)) });
+    if (enemy.teamId === p.teamId) return;
+    const idx = game.playerBarn.players.indexOf(enemy);
+    expect(p.getPlayerStatus()[idx].visible).toBe(false);
+    edit(p, { seeAllOnMap: true });
+    expect(p.getPlayerStatus(p.debug.seeAllOnMap)[idx].visible).toBe(true);
 });

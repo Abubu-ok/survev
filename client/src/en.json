@@ -982,7 +982,7 @@
   "game-final_bugle": "Last Breath",
   "game-final_bugle-desc": "When you die, nearby allies are bloodlusted for a short period of time.",
   "game-rally": "Rally",
-  "game-rally-desc": "Swinging your flag makes nearby allies attack and fire 1.25x as fast for 5 seconds and gives them 20 adrenaline (every 10 seconds).",
+  "game-rally-desc": "Swinging your flag makes nearby allies attack and fire 1.25x as fast for 8 seconds and gives them 20 adrenaline (every 14 seconds). Nearby enemies switch weapons 1.5x slower for 5 seconds.",
   "game-planted_flag": "Hold the Line",
   "game-planted_flag-desc": "When you die your flag is planted. Allies in its circle attack and fire 1.25x as fast until an enemy cuts it down with a melee weapon.",
   "game-high_velocity": "High-Velocity Rounds",

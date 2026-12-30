@@ -28,7 +28,7 @@ const STYLE = `
  box-shadow:0 2px 6px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);user-select:none}
 #ms-btn:hover{background:#388e3c}
 #ms-overlay{position:fixed;inset:0;z-index:1001;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center}
-#ms-panel{background:#1d2127;color:#eee;border-radius:10px;width:min(1120px,96vw);max-height:94vh;display:flex;flex-direction:column;
+#ms-panel{background:#1d2127;color:#eee;border-radius:10px;width:min(1400px,97vw);max-height:94vh;display:flex;flex-direction:column;
  font:14px Roboto Condensed,Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.6);overflow:hidden;outline:none}
 #ms-head{display:flex;align-items:center;gap:6px;padding:10px 12px;background:#14171b}
 #ms-head .ms-tab{padding:6px 12px;border-radius:5px;cursor:pointer;background:#2a2f36;font-weight:bold}
@@ -90,7 +90,7 @@ const STYLE = `
 #ms-keys{font-size:11px;opacity:.55;text-align:center}
 `;
 
-function teamColor(p: SummaryPlayer, faction: boolean): string {
+export function teamColor(p: SummaryPlayer, faction: boolean): string {
     if (faction && FACTION_COLORS[p.teamId]) return FACTION_COLORS[p.teamId];
     // a steady colour per squad
     const hue = (p.groupId * 137.508) % 360;

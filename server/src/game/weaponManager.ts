@@ -167,6 +167,10 @@ export class WeaponManager {
                     nextWeaponDef.switchDelay,
                 );
             }
+            // an enemy Flag Man's rally: slower switches for a while
+            if (this.player.switchSlowTicker > 0) {
+                effectiveSwitchDelay *= PerkProperties.rally.enemySwitchDelayMult;
+            }
 
             nextWeapon.cooldown = effectiveSwitchDelay;
         }

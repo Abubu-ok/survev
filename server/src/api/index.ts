@@ -17,11 +17,13 @@ import { getFindGamePlayerData } from "./apiHelpers.ts";
 import { getHonoIp, verifyTurnsStile } from "./apiHelpers.ts";
 import { server } from "./apiServer.ts";
 import { deleteExpiredSessions, validateSessionToken } from "./auth/index.ts";
-import { rateLimitMiddleware, validateParams } from "./auth/middleware.ts";
+import { bearerToken, rateLimitMiddleware, validateParams } from "./auth/middleware.ts";
+import { migrateDatabase } from "./db/migrate.ts";
 import type { SessionTableSelect, UsersTableSelect } from "./db/schema.ts";
 import { cleanupOldLogs, isBanned } from "./routes/private/ModerationRouter.ts";
 import { PrivateRouter } from "./routes/private/private.ts";
 import { StatsRouter } from "./routes/stats/StatsRouter.ts";
+import { AccountRouter, ReplayRouter } from "./routes/user/AccountRouter.ts";
 import { AuthRouter } from "./routes/user/AuthRouter.ts";
 import { UserRouter } from "./routes/user/UserRouter.ts";
 
@@ -69,7 +71,7 @@ app.use(
         origin: "*",
         credentials: true,
         allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allowHeaders: ["Origin", "Content-Type", "Accept", "X-Requested-With"],
+        allowHeaders: ["Origin", "Content-Type", "Accept", "X-Requested-With", "Authorization"],
         maxAge: 3600,
     }),
 );
@@ -79,6 +81,8 @@ app.use(
 
 app.route("/api/user/", UserRouter);
 app.route("/api/auth/", AuthRouter);
+app.route("/api/account/", AccountRouter);
+app.route("/api/replay/", ReplayRouter);
 app.route("/api/", StatsRouter);
 app.route("/private/", PrivateRouter);
 
@@ -119,7 +123,7 @@ app.post("/api/find_game_v2", validateParams(zFindGameBody), async (c) => {
     const joinToken = randomUUID();
     let user: UsersTableSelect | null = null;
 
-    const sessionId = getCookie(c, "session") ?? null;
+    const sessionId = getCookie(c, "session") ?? bearerToken(c);
 
     if (sessionId) {
         try {
@@ -179,6 +183,7 @@ app.post("/api/find_game_v2", validateParams(zFindGameBody), async (c) => {
         mapName: mode.mapName,
         teamMode: mode.teamMode,
         autoFill: true,
+        spectate: !!body.spectate,
         playerData,
     });
 
@@ -195,6 +200,7 @@ app.post("/api/find_game_v2", validateParams(zFindGameBody), async (c) => {
         res: {
             joinToken,
             urls: data.urls,
+            gameId: data.gameId,
         },
     });
 });
@@ -232,6 +238,8 @@ setInterval(() => {
         }
     }
 }, 60000);
+
+await migrateDatabase();
 
 const honoServer = serve({
     fetch: app.fetch,

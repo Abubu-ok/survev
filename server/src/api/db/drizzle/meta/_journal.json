@@ -57,6 +57,13 @@
       "when": 1786243685208,
       "tag": "0007_loose_rachel_grey",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798658978709,
+      "tag": "0008_replays_and_passwords",
+      "breakpoints": true
     }
   ]
 }

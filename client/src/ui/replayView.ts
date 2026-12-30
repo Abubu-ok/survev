@@ -43,11 +43,11 @@ import soundDefs from "../soundDefs.ts";
 /** sprite pixels per world unit, as in the game */
 const PPU = 16;
 /** world units across the view, close (like the game at 1x) and wide */
-export const VIEW_CLOSE = 70;
+export const VIEW_CLOSE = 95;
 /** the size everything is laid out for (the picture itself is drawn with more pixels) */
 const WIDTH = 960;
 const HEIGHT = 540;
-export const VIEW_WIDE = 130;
+export const VIEW_WIDE = 170;
 
 const tex = (name?: string) =>
     name && name !== "none" && PIXI.utils.TextureCache[name] ? PIXI.Texture.from(name) : PIXI.Texture.EMPTY;
@@ -417,6 +417,18 @@ interface Ceiling {
     regions: AABB[];
     alpha: number;
     layer: number;
+    /** a whole-match replay: when it came down */
+    deadAt?: number;
+}
+
+/** A camera that goes where it's flown (whole-match replays): where it looks, how wide, and which level. */
+export interface FreeCam {
+    x: number;
+    y: number;
+    /** world units across the view */
+    width: number;
+    /** 0 above ground, 1 below */
+    layer: number;
 }
 
 /** how long a damage number stays, and a kill callout */
@@ -507,6 +519,15 @@ export class ReplayView {
     tracerTints: Record<string, { regular: number }>;
     bulletStart: Vec2[];
     bulletDir: Vec2[];
+    /** the longest any bullet flew (to skip to the ones in the air: they're in the order they were fired) */
+    bulletMaxDur = 0;
+    /** the size the picture is laid out for */
+    W = WIDTH;
+    H = HEIGHT;
+    /** fly the camera anywhere instead of following someone (whole-match replays) */
+    freeCam?: FreeCam;
+    /** everyone's name over their head, not just who's watched */
+    allNames = false;
 
     constructor(
         readonly canvas: HTMLCanvasElement,
@@ -516,11 +537,16 @@ export class ReplayView {
         readonly localId: number,
         readonly teamColor: (p: SummaryPlayer) => string,
         audioManager?: AudioManager,
+        size?: { width: number; height: number },
     ) {
+        if (size) {
+            this.W = size.width;
+            this.H = size.height;
+        }
         this.renderer = PIXI.autoDetectRenderer({
             view: canvas,
-            width: WIDTH,
-            height: HEIGHT,
+            width: this.W,
+            height: this.H,
             // drawn sharper than its layout size, for full screen and saved clips
             resolution: 4 / 3,
             antialias: true,
@@ -539,6 +565,8 @@ export class ReplayView {
         this.watching = this.starIdx;
         this.teams = h.ids.map((id) => byId.get(id)?.teamId ?? 0);
         this.tracerTints = util.mergeDeep({}, GameConfig.tracerColors, map?.getMapDef().biome.tracerColors ?? {});
+        h.bullets.sort((a, b) => a.t - b.t);
+        for (const b of h.bullets) this.bulletMaxDur = Math.max(this.bulletMaxDur, b.dur);
         this.bulletStart = h.bullets.map((b) => v2.create(b.x0, b.y0));
         this.bulletDir = h.bullets.map((b) => v2.normalizeSafe(v2.create(b.x1 - b.x0, b.y1 - b.y0), v2.create(1, 0)));
         this.buildScene();
@@ -558,6 +586,14 @@ export class ReplayView {
             this.dark.visible = level === 1;
             this.renderer.render(this.stage);
         }
+    }
+
+    /** Lays the picture out for a new size (the canvas is drawn at that many pixels, times the resolution). */
+    resize(width: number, height: number) {
+        this.W = Math.max(Math.round(width), 160);
+        this.H = Math.max(Math.round(height), 90);
+        this.renderer.resize(this.W, this.H);
+        this.layoutHud();
     }
 
     destroy() {
@@ -647,7 +683,7 @@ export class ReplayView {
                 this.scene.push({ sprite: add(img, zIdx * 1000), layer: b.layer, tall: false });
             }
             if (b.ceilingDead) continue;
-            const ceiling: Ceiling = { sprites: [], regions: [], alpha: 1, layer: b.layer };
+            const ceiling: Ceiling = { sprites: [], regions: [], alpha: 1, layer: b.layer, deadAt: b.ceilingDeadAt };
             for (const img of def.ceiling.imgs) {
                 const s = add(img, (750 - zIdx) * 1000 + 999);
                 ceiling.sprites.push(s);
@@ -888,7 +924,6 @@ export class ReplayView {
     }
 
     buildHud() {
-        const w = WIDTH;
         // "● REPLAY" in the corner, like a recording
         const label = new PIXI.Text("REPLAY", {
             fontFamily: "Arial",
@@ -905,7 +940,6 @@ export class ReplayView {
         this.hud.addChild(this.rec);
 
         this.feed.anchor.set(1, 0);
-        this.feed.position.set(w - 12, 12);
         (this.feed.style as PIXI.TextStyle).stroke = 0x000000;
         (this.feed.style as PIXI.TextStyle).strokeThickness = 3;
         this.hud.addChild(this.feed);
@@ -921,9 +955,14 @@ export class ReplayView {
         this.calloutSmall.anchor.set(0.5, 0);
         this.calloutSmall.position.set(0, 20);
         this.callout.addChild(this.calloutBig, this.calloutSmall);
-        this.callout.position.set(w / 2, 74);
         this.callout.visible = false;
         this.hud.addChild(this.callout);
+        this.layoutHud();
+    }
+
+    layoutHud() {
+        this.feed.position.set(this.W - 12, 12);
+        this.callout.position.set(this.W / 2, 74);
     }
 
     nameOf(idx: number) {
@@ -951,7 +990,7 @@ export class ReplayView {
             const root = this.players[i].root;
             if (!root.visible) continue;
             const p = this.world.toGlobal(root.position);
-            const d = Math.hypot(p.x - fx * WIDTH, p.y - fy * HEIGHT) / this.world.scale.x;
+            const d = Math.hypot(p.x - fx * this.W, p.y - fy * this.H) / this.world.scale.x;
             if (d < dist) {
                 dist = d;
                 best = i;
@@ -982,19 +1021,22 @@ export class ReplayView {
     /** Draws the replay as it was `t` seconds in. */
     render(t: number) {
         const h = this.h;
-        const W = WIDTH;
-        const H = HEIGHT;
+        const W = this.W;
+        const H = this.H;
         const jumped = Math.abs(t - this.lastT) > 0.5 || t < this.lastT;
         const realDt = jumped ? 1 : Math.max(t - this.lastT, 0);
         this.lastT = t;
         const { i: fi } = this.frameAt(t);
+        const free = this.freeCam;
 
-        // who we're watching, and so which level (the whole fight is seen from the star's)
-        const watched = this.entryAt(t, this.followed);
-        const starPos = watched?.pos;
-        if (watched) this.setViewLayer(watched.e.layer);
+        // who we're watching, and so which level (the whole fight is seen from the star's; a free camera: its own)
+        const watched = free ? undefined : this.entryAt(t, this.followed);
+        const starPos = free ? v2.create(free.x, free.y) : watched?.pos;
+        if (free) this.setViewLayer(free.layer);
+        else if (watched) this.setViewLayer(watched.e.layer);
         else if (jumped) this.setViewLayer(h.layer);
-        this.drawLevels(realDt, jumped || this.cut, starPos);
+        // (a free camera above ground: never in a bunker's dark)
+        this.drawLevels(realDt, jumped || this.cut, free && !free.layer ? v2.create(-1e4, -1e4) : starPos);
 
         // players
         for (let idx = 0; idx < this.players.length; idx++) {
@@ -1042,12 +1084,16 @@ export class ReplayView {
             rp.root.zIndex = 18 * 1000 + (e.downed ? 100 : 500) + idx;
         }
 
-        // camera: follows the star (or takes in everything), smoothly
-        const target = this.follow ? starPos ?? this.cam ?? this.overviewCenter() : this.overviewCenter();
-        if (!this.cam || jumped || this.cut) this.cam = v2.copy(target);
+        // camera: follows the star (or takes in everything), smoothly; a free camera is wherever it was flown
+        const target = free
+            ? v2.create(free.x, free.y)
+            : this.follow
+            ? starPos ?? this.cam ?? this.overviewCenter()
+            : this.overviewCenter();
+        if (!this.cam || jumped || this.cut || free) this.cam = v2.copy(target);
         else this.cam = v2.lerp(Math.min(1, realDt * 5), this.cam, target);
         this.cut = false;
-        const viewWidth = this.follow ? this.viewWidth : this.overviewWidth();
+        const viewWidth = free ? free.width : this.follow ? this.viewWidth : this.overviewWidth();
         const k = W / viewWidth;
         this.world.scale.set(k, k);
         this.world.position.set(W / 2 - this.cam.x * k, H / 2 + this.cam.y * k);
@@ -1076,6 +1122,11 @@ export class ReplayView {
         }
         // roofs: see-through over the star, like the game does for you
         for (const c of this.ceilings) {
+            if (c.deadAt !== undefined) {
+                const down = t >= c.deadAt;
+                for (const s of c.sprites) s.visible = !down;
+                if (down) continue;
+            }
             const inside = !!starPos
                 && this.sees(c.layer)
                 && c.regions.some((r) => coldet.testCircleAabb(starPos!, 1, r.min, r.max));
@@ -1097,7 +1148,8 @@ export class ReplayView {
             const rp = this.players[idx];
             const name = this.names[idx];
             const show = rp.root.visible
-                && (idx === this.followed || h.ids[idx] === this.localId || h.ids.length <= 10 || this.follow);
+                && (this.allNames || idx === this.followed || h.ids[idx] === this.localId || h.ids.length <= 10
+                    || (this.follow && !h.whole));
             name.visible = show;
             if (!show) continue;
             const p = this.world.toGlobal(rp.root.position);
@@ -1206,11 +1258,15 @@ export class ReplayView {
     drawCallout(t: number) {
         const h = this.h;
         const death = h.kind === HighlightKind.Death;
+        // (a whole match: the kills of whoever's followed, and none for a free camera)
+        const who = h.whole ? (this.freeCam || !this.follow ? -2 : this.watching) : this.starIdx;
         let count = 0;
         let current: (typeof h.events)[number] | undefined;
         for (const ev of h.events) {
-            if ((death ? ev.victim : ev.killer) !== this.starIdx) continue;
+            if ((death ? ev.victim : ev.killer) !== who) continue;
             if (ev.frame * h.frameDt > t) break;
+            // (a whole match: a streak is kills close together, not all of them)
+            if (h.whole && current && (ev.frame - current.frame) * h.frameDt > 12) count = 0;
             count++;
             current = ev;
         }
@@ -1392,7 +1448,7 @@ export class ReplayView {
 
     overviewWidth(): number {
         const b = this.bounds();
-        const aspect = WIDTH / HEIGHT;
+        const aspect = this.W / this.H;
         return Math.max(b.max.x - b.min.x, (b.max.y - b.min.y) * aspect, VIEW_CLOSE) + 20;
     }
 
@@ -1427,8 +1483,18 @@ export class ReplayView {
     drawBullets(t: number) {
         const h = this.h;
         let used = 0;
-        for (let i = 0; i < h.bullets.length; i++) {
+        // (the first that could still be in the air: they're in the order they were fired)
+        const from = t - this.bulletMaxDur - 0.1;
+        let lo = 0;
+        let hi = h.bullets.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (h.bullets[mid].t < from) lo = mid + 1;
+            else hi = mid;
+        }
+        for (let i = lo; i < h.bullets.length; i++) {
             const b = h.bullets[i];
+            if (b.t > t) break;
             const since = t - b.t;
             // a moment after it lands the trail has caught up and it's gone
             if (since < 0 || since > b.dur + 0.06 || !this.sees(b.layer)) continue;
@@ -1489,8 +1555,8 @@ export class ReplayView {
 
     drawHud(t: number, fi: number) {
         const h = this.h;
-        const W = WIDTH;
-        const H = HEIGHT;
+        const W = this.W;
+        const H = this.H;
         // recording light: blinks
         this.recDot.alpha = Math.floor(performance.now() / 600) % 2 ? 0.35 : 1;
 
@@ -1506,7 +1572,7 @@ export class ReplayView {
         this.feed.text = lines.slice(-5).join("\n");
 
         // the health and weapon of who we're watching, bottom centre like the game's
-        const star = this.entryAt(t, this.followed)?.e;
+        const star = this.freeCam ? undefined : this.entryAt(t, this.followed)?.e;
         this.starHud.visible = !!star;
         if (!star) return;
         const barW = Math.min(300, W * 0.4);

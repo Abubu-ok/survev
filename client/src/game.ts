@@ -121,14 +121,22 @@ export class Game {
     private editorLoading = false;
     /** this match runs in the browser against bots */
     offline = false;
-    /** auto-fire (its key toggles it): fire stays held down for you while a gun is out */
+    /** auto-fire (its key toggles it): fires for you, as fast as the gun or melee weapon out allows */
     autoFire = false;
     /** auto quickswitch (bot matches only, its key toggles it): a shot from a slow gun brings out the other gun */
     autoQuickSwitch = false;
     /** the gun slot and magazine last frame, to see shots */
     private lastShotCheck = { slot: -1, type: "", ammo: 0 };
+    /** when auto-fire last clicked (see updateAutoFire) */
+    private autoClickAt = 0;
+    /** when the weapon out last changed (the server makes switches slow again for a second after one) */
+    private lastSwitchAt = 0;
     /** the dead can fly a free camera around (bot matches and hosted games: the server checks, see Client.canFreecam) */
     freecamAllowed = false;
+    /** joining only to watch (the menu's Spectate): a free camera is allowed */
+    watchOnly = false;
+    /** told who we are in the match, once the server says (0: only watching) */
+    onJoinedMatch?: (playerId: number) => void;
     /** the free camera: where it is, how far it sees, and what we last told the server */
     freecam?: { pos: Vec2; zoom: number; sentPos?: Vec2; sentZoom: number; sentAt: number };
     debugHUD!: DebugHUD;
@@ -187,7 +195,7 @@ export class Game {
         this.connecting = true;
         this.connected = false;
         this.offline = isOfflineUrl(url);
-        this.freecamAllowed = isOfflineUrl(url) || isHostedUrl(url);
+        this.freecamAllowed = isOfflineUrl(url) || isHostedUrl(url) || this.watchOnly;
         this.freecam = undefined;
         // the editor stays shut in matches where it isn't allowed
         if (!this.editorAllowed && this.editor?.enabled) this.editor.setEnabled(false);
@@ -523,30 +531,43 @@ export class Game {
         const def = weap ? GameObjectDefs.typeToDefSafe(weap.type) : undefined;
         const gun = def?.type === "gun" ? def : undefined;
 
-        // just holds the trigger down: automatic guns keep firing, single-shot ones still need a click each.
-        // (guns only: a held grenade would never be thrown)
-        if (this.autoFire && gun) inputMsg.shootHold = true;
+        // holds the trigger down (automatic and burst guns, auto-swinging melee) and clicks about once a server tick
+        // (semi-auto guns and other melee: the server fires as soon as the weapon is ready, and keeps a click made
+        // just before). Not throwables: a grenade held down would never be thrown
+        if (this.autoFire && (gun || def?.type === "melee")) {
+            inputMsg.shootHold = true;
+            const now = performance.now();
+            if (now - this.autoClickAt >= 1000 / 30) {
+                inputMsg.shootStart = true;
+                this.autoClickAt = now;
+            }
+        }
 
         // a shot: the magazine of the same gun went down
         const last = this.lastShotCheck;
+        const now = performance.now() / 1000;
+        if (last.slot !== slot || last.type !== (weap?.type ?? "")) this.lastSwitchAt = now;
         const shot = !!gun && last.slot === slot && last.type === weap.type && weap.ammo < last.ammo;
         last.slot = slot;
         last.type = weap?.type ?? "";
         last.ammo = weap?.ammo ?? 0;
         if (
-            !shot || !gun || !this.autoQuickSwitch || !this.offline || gun.fireDelay < 0.5
+            !shot || !gun || !this.autoQuickSwitch || !this.offline
             || (slot !== WeaponSlot.Primary && slot !== WeaponSlot.Secondary)
         ) {
             return;
         }
-        // onto the other gun, if it's loaded, and not one the game makes slow to switch to (the same deploy group)
+        // onto the other gun, if it's loaded and getting it out is quicker than waiting for this one's next shot.
+        // The switch takes what WeaponManager.setCurWeapIndex gives it: the quick one if we haven't switched for a
+        // second, else the gun's own switch delay (always that between guns of the same deploy group)
         const other = slot === WeaponSlot.Primary ? WeaponSlot.Secondary : WeaponSlot.Primary;
         const otherWeap = local.m_weapons[other];
         const otherDef = otherWeap ? GameObjectDefs.typeToDefSafe(otherWeap.type) : undefined;
-        if (
-            otherDef?.type === "gun" && otherWeap.ammo > 0
-            && (otherDef.deployGroup === undefined || otherDef.deployGroup !== gun.deployGroup)
-        ) {
+        if (otherDef?.type !== "gun" || otherWeap.ammo <= 0) return;
+        const free = now - this.lastSwitchAt > GameConfig.player.freeSwitchCooldown;
+        const sameGroup = otherDef.deployGroup !== undefined && otherDef.deployGroup === gun.deployGroup;
+        const switchTime = free && !sameGroup ? GameConfig.player.baseSwitchDelay : otherDef.switchDelay;
+        if (gun.fireDelay > switchTime + 0.05) {
             inputMsg.addInput(other === WeaponSlot.Primary ? Input.EquipPrimary : Input.EquipSecondary);
         }
     }
@@ -1315,10 +1336,11 @@ export class Game {
         // Update player status
         if (msg.playerStatusDirty) {
             const teamId = this.m_playerBarn.getPlayerInfo(this.m_activeId).teamId;
+            this.m_playerBarn.statusAll = msg.playerStatusAll;
             this.m_playerBarn.updatePlayerStatus(
                 teamId,
                 msg.playerStatus,
-                this.m_map.factionMode,
+                this.m_map.factionMode || msg.playerStatusAll,
             );
         }
 
@@ -1461,6 +1483,7 @@ export class Game {
                 this.onJoin();
                 this.teamMode = msg.teamMode;
                 this.m_localId = msg.playerId;
+                this.onJoinedMatch?.(msg.playerId);
                 this.m_validateAlpha = true;
                 this.m_emoteBarn.updateEmoteWheel(msg.emotes);
                 if (!msg.started) {

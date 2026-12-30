@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Flag Man rally particle: a small waving flag. White, so the particle's color tints it. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect x="22" y="10" width="10" height="108" rx="5" fill="#d9d9d9"/>
+  <path d="M32 16 C52 6 70 26 90 18 C100 14 108 12 116 14 L116 64 C108 62 100 64 90 68 C70 76 52 56 32 66 Z" fill="#ffffff"/>
+  <path d="M32 50 C52 40 70 60 90 52 C100 48 108 46 116 48 L116 64 C108 62 100 64 90 68 C70 76 52 56 32 66 Z" fill="#e6e6e6"/>
+</svg>

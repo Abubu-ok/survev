@@ -1,6 +1,7 @@
 import {
     bigint,
     boolean,
+    customType,
     index,
     integer,
     json,
@@ -13,6 +14,7 @@ import {
     uuid,
 } from "drizzle-orm/pg-core";
 import { TeamMode } from "../../../../shared/gameConfig.ts";
+import type { SummaryPlayer } from "../../../../shared/net/matchSummaryMsg.ts";
 import { ItemStatus, type Loadout, loadout } from "../../../../shared/utils/loadout.ts";
 
 export const sessionTable = pgTable("session", {
@@ -42,6 +44,8 @@ export const usersTable = pgTable("users", {
     linked: boolean("linked").notNull().default(false),
     linkedGoogle: boolean("linked_google").notNull().default(false),
     linkedDiscord: boolean("linked_discord").notNull().default(false),
+    /** accounts made in the game with a name and password (see AccountRouter): scrypt, "salt:hash" in hex */
+    passwordHash: text("password_hash"),
     loadout: json("loadout")
         .notNull()
         .default(loadout.validate({} as Loadout))
@@ -164,6 +168,39 @@ export const matchDataTable = pgTable(
 );
 
 export type MatchDataTable = typeof matchDataTable.$inferInsert;
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+    dataType() {
+        return "bytea";
+    },
+});
+
+/** Whole-match replays (see MatchReplay), gzipped: the newest are kept (see replayStore). */
+/** One line of a match's stats board, as kept with it (see replayStore). */
+export type MatchStatsRow = SummaryPlayer;
+
+/**
+ * Every match a game server sent in: its stats board, kept for good, and its replay file, kept for the newest few
+ * (older ones have data set to null).
+ */
+export const replaysTable = pgTable(
+    "replays",
+    {
+        gameId: text("game_id").notNull().primaryKey(),
+        createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+        mapName: text("map_name").notNull(),
+        teamMode: integer("team_mode").notNull(),
+        /** seconds */
+        duration: integer("duration").notNull(),
+        winningTeamId: integer("winning_team_id").notNull().default(0),
+        /** everyone in it, with their stats */
+        players: json("players").notNull().$type<MatchStatsRow[]>(),
+        /** the replay file's size (gzipped): 0 once it's dropped */
+        size: integer("size").notNull(),
+        data: bytea("data"),
+    },
+    (table) => [index("idx_replays_created_at").on(table.createdAt)],
+);
 
 //
 // LOGS
