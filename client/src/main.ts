@@ -46,11 +46,15 @@ import {
 import {
     cleanCustomBots,
     cleanLevelCounts,
+    cleanLineups,
     CUSTOM_SQUADS,
     CUSTOM_TEAM,
     type CustomBot,
+    LINEUP_NAME_LEN,
     makeOfflineUrl,
     MAX_LEVEL_BOX_BOTS,
+    MAX_LINEUPS,
+    sameLineup,
 } from "./offline/workerConnection.ts";
 import { PingTest } from "./pingTest.ts";
 import { proxy } from "./proxy.ts";
@@ -102,6 +106,9 @@ export class Application {
 
     account!: Account;
     hostMenu?: HostMenu;
+    /** redraw the "bots per level" boxes and the Custom Bots list from the settings (after loading a lineup) */
+    private refreshLevelBoxes = () => {};
+    private refreshCustomBots = () => {};
     loadoutMenu!: LoadoutMenu;
     /** the Replays page, the account and the Play / Spectate switch */
     replaysPage!: ReplaysPage;
@@ -236,6 +243,7 @@ export class Application {
             });
             this.initBotMatchMenu();
             this.initCustomBotsMenu();
+            this.initBotLineups();
             this.initMatchLoadoutsMenu();
             // games people host in their browser for friends (see host/hostSession.ts)
             this.hostMenu = new HostMenu(
@@ -259,6 +267,11 @@ export class Application {
             geared.prop("checked", !!this.config.get("gearedStart"));
             geared.on("change", () => {
                 this.config.set("gearedStart", geared.prop("checked"));
+            });
+            const spawnAll = $<HTMLInputElement>("#spawn-all-checkbox");
+            spawnAll.prop("checked", !!this.config.get("spawnAllBots"));
+            spawnAll.on("change", () => {
+                this.config.set("spawnAllBots", spawnAll.prop("checked"));
             });
             const paramedicRole = $<HTMLInputElement>("#paramedic-role-checkbox");
             paramedicRole.prop("checked", !!this.config.get("paramedicRole"));
@@ -948,6 +961,7 @@ export class Application {
                     !!this.config.get("gearedStart"),
                     cleanLoadouts(this.config.get("matchLoadouts")),
                     watchMode(),
+                    !!this.config.get("spawnAllBots"),
                 ),
             ],
             joinToken: `offline-${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -1123,7 +1137,123 @@ export class Application {
             error.text("");
             modal.show();
         });
+        this.refreshCustomBots = () => {
+            onToggle.prop("checked", !!this.config.get("customBotsOn"));
+            render();
+        };
         render();
+    }
+
+    /**
+     * Saved bot lineups: the named bots and the level boxes, saved under a name to switch back to later. Saved, loaded
+     * and deleted at the top of the Custom Bots window; the home page has a menu to switch between them.
+     */
+    initBotLineups() {
+        const quick = $<HTMLSelectElement>("#bot-lineup-select");
+        const inModal = $<HTMLSelectElement>("#custom-bots-lineup");
+        const error = $("#custom-bots-error");
+        const lineups = () => cleanLineups(this.config.get("botLineups"));
+        const current = () => ({ bots: cleanCustomBots(this.config.get("customBots")), levels: this.levelCounts() });
+        /** the lineup last loaded or saved (the current bots may have been changed since) */
+        const active = () => lineups().find((l) => l.name === this.config.get("activeLineup"));
+        const hasBots = (l: { bots: CustomBot[]; levels: number[] }) => l.bots.length > 0 || l.levels.some((n) => n);
+
+        const fill = () => {
+            const list = lineups();
+            const act = active();
+            const edited = !!act && !sameLineup(act, current());
+            for (const select of [quick, inModal]) {
+                select.empty();
+                if (!act) {
+                    select.append($("<option>").val("").text(select === quick ? "Switch lineup..." : "(not saved)"));
+                }
+                for (const l of list) {
+                    const label = `${l.name}${l.name === act?.name && edited ? " (changed)" : ""}`;
+                    select.append($("<option>").val(l.name).text(label));
+                }
+                select.val(act?.name ?? "");
+            }
+            quick.prop("hidden", !list.length);
+            $("#btn-lineup-delete").toggleClass("disabled", !act);
+            $("#btn-lineup-save").text(act ? "Save" : "Save as...");
+            $("#btn-lineup-save-as").toggle(!!act);
+        };
+
+        const load = (name: string) => {
+            const l = lineups().find((x) => x.name === name);
+            if (!l || (l.name === active()?.name && sameLineup(l, current()))) return fill();
+            const cur = current();
+            const kept = lineups().some((x) => sameLineup(x, cur));
+            if (
+                hasBots(cur) && !kept
+                && !window.confirm(`Your current bots aren't saved as a lineup. Switch to "${l.name}" anyway?`)
+            ) {
+                return fill();
+            }
+            this.config.set("customBots", l.bots);
+            this.config.set("botLevelCounts", l.levels);
+            if (l.bots.length) this.config.set("customBotsOn", true);
+            this.config.set("activeLineup", l.name);
+            error.text("");
+            this.refreshCustomBots();
+            this.refreshLevelBoxes();
+        };
+
+        const save = (asNew: boolean) => {
+            const list = lineups();
+            const act = active();
+            let name = act?.name ?? "";
+            if (asNew || !act) {
+                const typed = window.prompt("Name for this lineup:", "");
+                if (typed === null) return;
+                name = typed.trim().slice(0, LINEUP_NAME_LEN);
+                if (!name) {
+                    error.text("A lineup needs a name.");
+                    return;
+                }
+                const clash = list.find((l) => l.name.toLowerCase() === name.toLowerCase());
+                if (clash && !window.confirm(`Replace the saved lineup "${clash.name}"?`)) return;
+            }
+            const idx = list.findIndex((l) => l.name.toLowerCase() === name.toLowerCase());
+            const entry = { name: idx >= 0 && !asNew && act ? list[idx].name : name, ...current() };
+            if (idx >= 0) {
+                list[idx] = entry;
+            } else if (list.length >= MAX_LINEUPS) {
+                error.text(`You can save up to ${MAX_LINEUPS} lineups. Delete one first.`);
+                return;
+            } else {
+                list.push(entry);
+            }
+            error.text("");
+            this.config.set("botLineups", list);
+            this.config.set("activeLineup", entry.name);
+        };
+
+        const remove = () => {
+            const act = active();
+            if (
+                !act
+                || !window.confirm(`Delete the saved lineup "${act.name}"? The bots you have now stay as they are.`)
+            ) {
+                return;
+            }
+            this.config.set("botLineups", lineups().filter((l) => l.name !== act.name));
+            this.config.set("activeLineup", "");
+        };
+
+        for (const select of [quick, inModal]) {
+            select.on("change", () => load(String(select.val() ?? "")));
+            select.on("keydown", (e) => e.stopPropagation());
+        }
+        $("#btn-lineup-save").on("click", () => save(false));
+        $("#btn-lineup-save-as").on("click", () => save(true));
+        $("#btn-lineup-delete").on("click", remove);
+        this.config.addModifiedListener((key) => {
+            if (key === "customBots" || key === "botLevelCounts" || key === "botLineups" || key === "activeLineup") {
+                fill();
+            }
+        });
+        fill();
     }
 
     /** The "Loadouts" window: items for the player and for the bots, handed out 10 seconds into a bot match. */
@@ -1287,6 +1417,7 @@ export class Application {
         };
 
         grid.empty();
+        const boxInputs: Array<JQuery<HTMLInputElement>> = [];
         const start = this.levelCounts();
         for (let lvl = 1; lvl <= 10; lvl++) {
             const box = $("<label>").addClass("bot-level-box").attr("data-level", `${lvl}`);
@@ -1320,8 +1451,14 @@ export class Application {
             });
             box.append($("<span>").text(`Lv ${lvl}`), input);
             grid.append(box);
+            boxInputs.push(input);
         }
         refreshTotal();
+        this.refreshLevelBoxes = () => {
+            const counts = this.levelCounts();
+            boxInputs.forEach((input, i) => input.val(counts[i] ? `${counts[i]}` : ""));
+            refreshTotal();
+        };
 
         modeSelect.on("change", () => {
             this.config.set("botModeIdx", Number(modeSelect.val()));

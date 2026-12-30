@@ -200,6 +200,10 @@ export class HostMenu {
         $("#host-prob").on("change", () => host()?.setSettings({ probability: $("#host-prob").prop("checked") }));
         $("#host-geared").on("change", () => host()?.setSettings({ gearedStart: $("#host-geared").prop("checked") }));
         $("#host-loadouts").on("change", () => host()?.setSettings({ loadouts: $("#host-loadouts").prop("checked") }));
+        $("#host-spawn-all").on(
+            "change",
+            () => host()?.setSettings({ spawnAll: $("#host-spawn-all").prop("checked") }),
+        );
         // typing mustn't set off menu hotkeys
         $("#modal-host-game input").on("keydown", (e) => e.stopPropagation());
         $("#host-join-code").on("keydown", (e) => {
@@ -290,6 +294,7 @@ export class HostMenu {
             $("#host-custom").prop("checked", set.customBots);
             $("#host-prob").prop("checked", set.probability);
             $("#host-geared").prop("checked", set.gearedStart);
+            $("#host-spawn-all").prop("checked", set.spawnAll);
             const own = this.customBots().length;
             $("#host-custom-count").text(own ? `(${own})` : "(none yet)");
             $("#host-loadouts").prop("checked", set.loadouts);
@@ -306,7 +311,9 @@ export class HostMenu {
                             levelLabel(set.botLevel).toLowerCase()
                         })`
                         : "no bots"
-                }${set.gearedStart ? "  ·  geared start" : ""}${set.loadouts ? "  ·  loadouts" : ""}`,
+                }${set.gearedStart ? "  ·  geared start" : ""}${set.loadouts ? "  ·  loadouts" : ""}${
+                    set.spawnAll && set.bots ? "  ·  all at once" : ""
+                }`,
             );
         }
 

@@ -167,6 +167,14 @@ const defaultConfig = {
     /** bots with names (and levels) the player picked; level 0 = one of the levels from the boxes */
     customBots: [] as Array<{ name: string; level: number; team?: number }>,
     customBotsOn: true,
+    /** saved sets of named bots and level boxes to switch between (see BotLineup in offline/workerConnection.ts) */
+    botLineups: [] as Array<
+        { name: string; bots: Array<{ name: string; level: number; team?: number }>; levels: number[] }
+    >,
+    /** the saved lineup last loaded or saved ("" = none) */
+    activeLineup: "",
+    /** bot matches: every bot is in from the start instead of arriving over the first minute */
+    spawnAllBots: false,
     /** offline bot matches use the probability bots (see client/src/offline/probabilityBots.ts) */
     probabilityBots: false,
     /** offline bot matches: everyone starts with level 3 armor and two random guns */
@@ -175,7 +183,13 @@ const defaultConfig = {
     matchLoadouts: { player: emptyLoadout(), bots: emptyLoadout(), keepOnDeath: true } as MatchLoadouts,
 
     /** the last settings used to host a game (see host/hostSession.ts) */
-    hostSettings: {} as { modeIdx?: number; bots?: number; botLevel?: number; fillSquads?: boolean },
+    hostSettings: {} as {
+        modeIdx?: number;
+        bots?: number;
+        botLevel?: number;
+        fillSquads?: boolean;
+        spawnAll?: boolean;
+    },
 
     /** stronger promoted roles (for the bots too in offline matches) */
     buffedRoles: false,

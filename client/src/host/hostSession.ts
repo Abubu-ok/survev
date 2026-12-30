@@ -43,6 +43,8 @@ export interface HostSettings {
     gearedStart: boolean;
     /** the host's Loadouts (home page) are handed out 10 seconds in: theirs to the people, the bots' to the bots */
     loadouts: boolean;
+    /** every bot is in from the start instead of arriving over the first minute */
+    spawnAll: boolean;
 }
 
 export interface LobbyPlayer {
@@ -98,6 +100,7 @@ export function cleanSettings(s: Partial<HostSettings> | undefined): HostSetting
         probability: !!s?.probability,
         gearedStart: !!s?.gearedStart,
         loadouts: !!s?.loadouts,
+        spawnAll: !!s?.spawnAll,
     };
 }
 
@@ -376,6 +379,7 @@ export class HostSession {
             probability: this.settings.probability,
             gearedStart: this.settings.gearedStart,
             loadouts: this.settings.loadouts ? this.ownLoadouts() : undefined,
+            spawnAll: this.settings.spawnAll,
             joinToken: players[0].joinToken,
             hosted: { players, fillSquads: this.settings.fillSquads },
         });

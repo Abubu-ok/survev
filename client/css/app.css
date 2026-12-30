@@ -7677,7 +7677,7 @@ input [type="image"]:focus {
     margin: 6px 0;
 }
 
-#buffed-roles-option, #paramedic-role-option, #prob-bots-option, #geared-start-option {
+#buffed-roles-option, #paramedic-role-option, #prob-bots-option, #geared-start-option, #spawn-all-option {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -7693,10 +7693,14 @@ input [type="image"]:focus {
 }
 
 #geared-start-option {
+    margin: 0 0 2px;
+}
+
+#spawn-all-option {
     margin: 0 0 6px;
 }
 
-#buffed-roles-checkbox, #paramedic-role-checkbox, #prob-bots-checkbox, #geared-start-checkbox {
+#buffed-roles-checkbox, #paramedic-role-checkbox, #prob-bots-checkbox, #geared-start-checkbox, #spawn-all-checkbox {
     width: 16px;
     height: 16px;
     margin: 0;
@@ -7872,6 +7876,68 @@ input [type="image"]:focus {
 
 #custom-bots-count {
     opacity: 0.85;
+}
+
+/* saved bot lineups: the quick switch on the home page */
+#bot-lineup-select {
+    display: block;
+    width: 100%;
+    height: 28px;
+    margin: 0 0 2px;
+    padding: 0 8px;
+    border: 1px solid #34485f;
+    border-radius: 5px;
+    background: #2e3f52;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+#bot-lineup-select[hidden] {
+    display: none;
+}
+
+/* ...and the bar at the top of the Custom Bots window */
+.custom-bots-lineups {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #444444;
+    font-size: 14px;
+}
+
+#modal-custom-bots select#custom-bots-lineup {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+}
+
+.custom-bots-lineups a {
+    height: 30px;
+    flex-shrink: 0;
+    padding: 0 10px;
+    line-height: 30px;
+    font-size: 13px;
+    text-align: center;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.custom-bots-lineups a.btn-darken:not(.btn-green) {
+    background: #4f6b8a;
+    border-bottom: 2px solid #34485f;
+}
+
+.custom-bots-lineups a.disabled {
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+#btn-lineup-delete {
+    background: #6b2c2c !important;
+    border-bottom-color: #4a1f1f !important;
 }
 
 /* Custom Bots window */

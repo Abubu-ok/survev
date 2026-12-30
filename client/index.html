@@ -1326,6 +1326,18 @@
                                         <input type="checkbox" id="geared-start-checkbox" />
                                         <span>Geared Start</span>
                                     </label>
+                                    <label
+                                        id="spawn-all-option"
+                                        title="Every bot is in the match from the start, instead of about 20 at first and the rest arriving over the first minute like real players"
+                                    >
+                                        <input type="checkbox" id="spawn-all-checkbox" />
+                                        <span>Spawn All at Once</span>
+                                    </label>
+                                    <select
+                                        id="bot-lineup-select"
+                                        class="bot-lineup-select"
+                                        title="Your saved bot lineups (named bots and the level boxes): pick one to switch to it. Save them in Custom Bots."
+                                    ></select>
                                     <a
                                         class="btn-darken menu-option"
                                         id="btn-custom-bots"
@@ -2355,6 +2367,16 @@
                         <h2>Custom Bots</h2>
                     </div>
                     <div class="modal-body">
+                        <div
+                            class="custom-bots-lineups"
+                            title="Save these bots and the level boxes as a lineup, then switch between lineups here or on the home page"
+                        >
+                            <span>Lineup</span>
+                            <select id="custom-bots-lineup" class="bot-lineup-select"></select>
+                            <a class="btn-green btn-darken" id="btn-lineup-save">Save</a>
+                            <a class="btn-darken" id="btn-lineup-save-as">Save as new</a>
+                            <a class="btn-darken" id="btn-lineup-delete" title="Delete this saved lineup">Delete</a>
+                        </div>
                         <div class="custom-bots-help">
                             Name your own bots and pick a level and team for each one. They join every bot match first
                             and random bots fill the rest. Bots with the same squad number spawn together. Teams only
@@ -2494,6 +2516,13 @@
                             >
                                 <input type="checkbox" id="host-loadouts" />
                                 <span>Loadouts <span id="host-loadouts-count"></span></span>
+                            </label>
+                            <label
+                                class="custom-bots-toggle"
+                                title="Every bot is in the match from the start, instead of most of them arriving over the first minute"
+                            >
+                                <input type="checkbox" id="host-spawn-all" />
+                                <span>Spawn all bots at once</span>
                             </label>
                             <label
                                 class="custom-bots-toggle"
