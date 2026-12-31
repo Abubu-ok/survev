@@ -86,6 +86,7 @@ const mapDef: PartialMapDef = {
                 channel: "ambient",
             },
             { name: "pumpkin_break_01", channel: "sfx" },
+            { name: "ping_unlock_01", channel: "ui" },
         ],
         atlases: ["loadout", "shared", "multifaction", "potato"],
     },

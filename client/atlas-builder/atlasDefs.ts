@@ -64,6 +64,7 @@ export const scaledSprites: Record<string, number> = {
     "map/map-building-warehouse-ceiling-01.svg": 0.5,
     "map/map-building-warehouse-ceiling-02.svg": 0.5,
     "map/map-building-warehouse-ceiling-03.svg": 0.5,
+    "map/map-building-hanger-ceiling-01.svg": 0.5,
     "map/map-bunker-conch-chamber-ceiling-01.svg": 0.5,
     "map/map-bunker-conch-chamber-ceiling-02.svg": 0.5,
     "map/map-bunker-conch-compartment-ceiling-01.svg": 0.5,
@@ -75,4 +76,13 @@ export const scaledSprites: Record<string, number> = {
     "map/map-bunker-hydra-chamber-ceiling-03.svg": 0.5,
     "map/map-bunker-hydra-compartment-ceiling-02.svg": 0.5,
     "map/map-bunker-hydra-compartment-ceiling-03.svg": 0.5,
+
+    "map/map-bunker-harpsichord-chamber-ceiling-01.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-01a.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-02.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-03.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-04.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-05.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-06.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-07.svg": 0.5,
 };

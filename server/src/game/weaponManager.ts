@@ -810,6 +810,10 @@ export class WeaponManager {
         const hasExplosive = this.player.hasPerk("explosive");
         const hasSplinter = this.player.hasPerk("splinter");
         const hasApRounds = this.player.hasPerk("ap_rounds");
+        const hasHematicRoundsThreshold1 = (this.player.hasPerk("hematic_rounds") && (this.player.health <= PerkProperties.hematic_rounds.thres1high && this.player.health > PerkProperties.hematic_rounds.thres1low));
+        const hasHematicRoundsThreshold2 = (this.player.hasPerk("hematic_rounds") && (this.player.health <= PerkProperties.hematic_rounds.thres2high && this.player.health > PerkProperties.hematic_rounds.thres2low));
+        const hasHematicRoundsThreshold3 = (this.player.hasPerk("hematic_rounds") && (this.player.health <= PerkProperties.hematic_rounds.thres3high && this.player.health > PerkProperties.hematic_rounds.thres3low));
+        const hasHematicRoundsThreshold4 = (this.player.hasPerk("hematic_rounds") && (this.player.health <= PerkProperties.hematic_rounds.thres4high && this.player.health > PerkProperties.hematic_rounds.thres4low));
         const hasHighVelocity = this.player.hasPerk("high_velocity");
         const hasCombatStims = this.player.combatStimsActive;
         const shouldApplyChambered = this.player.hasPerk("chambered")
@@ -945,6 +949,10 @@ export class WeaponManager {
                 reflectCount: 0,
                 splinter: hasSplinter,
                 apRounds: hasApRounds,
+                hematicRoundsThreshold1: hasHematicRoundsThreshold1,
+                hematicRoundsThreshold2: hasHematicRoundsThreshold2,
+                hematicRoundsThreshold3: hasHematicRoundsThreshold3,
+                hematicRoundsThreshold4: hasHematicRoundsThreshold4,
                 highVelocity: hasHighVelocity,
                 combatStims: hasCombatStims,
                 lastShot: weapon.ammo <= 0,
@@ -1340,7 +1348,7 @@ export class WeaponManager {
             oldThrowableType,
         );
 
-        if (oldThrowableType == "strobe" && throwableDef.strikeDelay) {
+        if ((oldThrowableType == "strobe" || oldThrowableType == "scatter_strobe") && throwableDef.strikeDelay) {
             const duration = 3;
             const airstrikeOffset = 5;
             let airstrikesLeft = 3;
@@ -1357,6 +1365,16 @@ export class WeaponManager {
             }
 
             projectile.strobe = {
+                timeToPing: strikeDelay,
+                airstrikesTotal: airstrikesLeft,
+                airstrikesLeft: airstrikesLeft,
+                airstrikeTicker: 0,
+                airstrikeDelay: duration / airstrikesLeft,
+                airstrikeOffset: airstrikeOffset,
+                rotAngle: rotAngle,
+            };
+
+            projectile.scatter_strobe = {
                 timeToPing: strikeDelay,
                 airstrikesTotal: airstrikesLeft,
                 airstrikesLeft: airstrikesLeft,

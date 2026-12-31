@@ -373,6 +373,23 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         hitParticle: "blackChip",
         map: { display: true, color: 0x6b3500, scale: 0.85 },
     }),
+    case_13: createCase({
+        health: 140,
+        img: {
+            sprite: "map-case-harpsichord-01.img",
+            residue: "map-case-hatchet-res-01.img",
+        },
+        loot: [
+            tierLoot("tier_harpsichord", 1, 1),
+            tierLoot("tier_harpsichord_02", 1, 1),
+            tierLoot("tier_harpsichord_skin", 1, 1),
+            tierLoot("tier_medical", 1, 2),
+            tierLoot("tier_airdrop_armor", 1, 1),
+            autoLoot("machete_drowned", 1,)
+        ],
+        explodeParticle: "woodPlankBlack",
+        hitParticle: "blackChip",
+    }),
     chest_01: createChest({
         loot: [
             tierLoot("tier_chest", 3, 4),
@@ -610,6 +627,22 @@ export const CrateDefs: Record<string, ObstacleDef> = {
             autoLoot("mp220", 1),
             autoLoot("bar", 1),
             autoLoot("bar", 1),
+            tierLoot("tier_khaki_outfit", 1, 1),
+            tierLoot("tier_khaki_outfit", 1, 1),
+            tierLoot("tier_khaki_outfit", 1, 1),
+            tierLoot("tier_khaki_outfit", 1, 1),
+        ],
+        img: { sprite: "map-crate-07.img" },
+        sound: { explode: "crate_break_01" },
+    }),
+    crate_07ju: createCrate({
+        health: 140,
+        loot: [
+            tierLoot("tier_armor", 4, 5),
+            autoLoot("mp220", 1),
+            autoLoot("mp220", 1),
+            autoLoot("mac10", 1),
+            autoLoot("mac10", 1),
             tierLoot("tier_khaki_outfit", 1, 1),
             tierLoot("tier_khaki_outfit", 1, 1),
             tierLoot("tier_khaki_outfit", 1, 1),
@@ -868,7 +901,7 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         ],
         map: { display: false },
         img: {
-            sprite: "map-crate-27.img",
+            sprite: "map-crate-12mf.img",
             residue: "map-crate-res-03.img",
         },
         sound: { explode: "crate_break_01" },
@@ -899,7 +932,7 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         ],
         map: { display: false },
         img: {
-            sprite: "map-crate-27.img",
+            sprite: "map-crate-12mf.img",
             residue: "map-crate-res-03.img",
         },
         sound: { explode: "crate_break_01" },
@@ -1013,7 +1046,7 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         ],
         map: { display: false },
         img: {
-            sprite: "map-crate-28.img",
+            sprite: "map-crate-13mf.img",
             residue: "map-crate-res-03.img",
         },
         sound: { explode: "crate_break_01" },
@@ -1054,7 +1087,7 @@ export const CrateDefs: Record<string, ObstacleDef> = {
         ],
         map: { display: false },
         img: {
-            sprite: "map-crate-28.img",
+            sprite: "map-crate-13mf.img",
             residue: "map-crate-res-03.img",
         },
         sound: { explode: "crate_break_01" },
@@ -1424,6 +1457,17 @@ export const CrateDefs: Record<string, ObstacleDef> = {
             beach: false,
         },
         img: { sprite: "map-crate-26x.img" },
+        sound: { explode: "crate_break_01" },
+    }),
+    crate_27: createCrate({
+        health: 140,
+        loot: [tierLoot("tier_guns", 1, 3), tierLoot("tier_surviv", 2, 3)],
+        map: { display: true, color: 0x21500d },
+        terrain: {
+            grass: true,
+            beach: false,
+        },
+        img: { sprite: "map-crate-27.img" },
         sound: { explode: "crate_break_01" },
     }),
     airdrop_crate_01: createAirdrop({

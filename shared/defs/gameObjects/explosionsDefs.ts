@@ -176,6 +176,17 @@ export const ExplosionDefs: Record<string, ExplosionDef> = {
         frozenSprites: ["player-snow-01.img", "player-snow-02.img", "player-snow-03.img"],
         dropRandomLoot: 1,
     },
+    explosion_t148e1_projectile: {
+        type: "explosion",
+        damage: 180,
+        obstacleDamage: 4,
+        teamDamage: false,
+        rad: { min: 4, max: 7 },
+        shrapnelCount: 16,
+        shrapnelType: "",
+        explosionEffectType: "t148e1_projectile",
+        decalType: "decal_frag_explosion",
+    },
     explosion_potato: {
         type: "explosion",
         damage: 8,

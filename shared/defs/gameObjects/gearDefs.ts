@@ -585,6 +585,21 @@ const AmmoDefs: Record<string, AmmoDef> = {
             pickup: "ammo_pickup_01",
         },
     },
+    "40mm": {
+        name: "40mm",
+        type: "ammo",
+        special: true,
+        minStackSize: 5,
+        lootImg: {
+            sprite: "loot-ammo-box.img",
+            scale: 0.2,
+            tint: 0x00ff26,
+            tintDark: 0x00D01F,
+        },
+        sound: {
+            pickup: "ammo_pickup_01",
+        },
+    },
     potato_ammo: {
         name: "Potato Ammo",
         type: "ammo",
@@ -713,6 +728,7 @@ const ScopeDefs: Record<string, ScopeDef> = {
 const SkinDefs = {
     helmet03_leader: defineSkin("helmet03", {
         name: "Leader Helmet",
+        perk: "leadership",
         skinImg: {
             baseTint: 0xffffff,
             baseTintRed: 0xffffff,
@@ -720,6 +736,13 @@ const SkinDefs = {
             baseTintGreen: 0xffffff,
             baseTintOrange: 0xffffff,
             baseSprite: "player-helmet-leader.img",
+            spriteScale: 0.3,
+        },
+        lootImg: {
+            sprite: "player-helmet-leader.img",
+            border: "loot-circle-outer-01.img",
+            scale: 0.3,
+            rot: 0.5 * Math.PI,
         },
     }),
     helmet03_forest: defineSkin("helmet03", {

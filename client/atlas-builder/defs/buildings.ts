@@ -417,6 +417,20 @@ export const BuildingSprites = {
         "map/map-door-06.svg",
     ],
 
+    bunker_harpsichord: [
+        "map/map-bunker-harpsichord-floor-01.svg",
+        "map/map-bunker-harpsichord-floor-02.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-01.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-01a.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-02.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-03.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-04.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-05.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-06.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-07.svg",
+        "map/map-building-harpsichord-bathroom-ceiling.svg",
+    ],
+
     faction_base: [
         "map/map-building-faction-base-floor.svg"
     ],
@@ -436,5 +450,12 @@ export const BuildingSprites = {
     barracks: [
         "map/map-building-barracks-ceiling-01.svg",
         "map/map-building-barracks-floor-01.svg",
+        "map/map-building-barracks-ceiling-02.svg",
+        "map/map-building-barracks-floor-02.svg",
+    ],
+
+    hanger: [
+        "map/map-building-hanger-floor-01.svg",
+        "map/map-building-hanger-ceiling-01.svg",
     ],
 };

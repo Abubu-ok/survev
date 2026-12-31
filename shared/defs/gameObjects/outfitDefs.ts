@@ -717,6 +717,23 @@ const SkinDefs: Record<string, OutfitDef> = {
         },
         teamId: FactionTeam.Blue,
     }),
+    outfitDeepBlue: defineOutfitSkin("outfitBase", {
+        name: "Deep Blue",
+        skinImg: {
+            baseTint: 0xffffff,
+            baseSprite: "player-base-outfitDeepBlue.img",
+            handTint: 0x1ab6ff,
+            handSprite: "player-hands-02.img",
+            footTint: 0x001299,
+            footSprite: "player-feet-02.img",
+            backpackTint: 0x001299,
+            backpackSprite: "player-circle-base-02.img",
+        },
+        lootImg: {
+            sprite: "loot-shirt-02.img",
+            tint: 0x0042db,
+        },
+    }),
     outfitGalaxy: defineOutfitSkin("outfitBase", {
         name: "Galaxy Collapse",
         skinImg: {

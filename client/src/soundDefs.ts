@@ -512,6 +512,23 @@ const Sounds: Record<string, Record<string, SoundDef>> = {
             path: "audio/guns/mac10_switch_01.mp3",
             volume: 1,
         },
+        uzi_01: {
+            path: "audio/guns/uzi_01.mp3",
+            volume: 1,
+            maxInstances: 5,
+        },
+        uzi_reload_01: {
+            path: "audio/guns/uzi_reload_01.mp3",
+            volume: 1,
+        },
+        uzi_reload_02: {
+            path: "audio/guns/uzi_reload_02.mp3",
+            volume: 1,
+        },
+        uzi_switch_01: {
+            path: "audio/guns/uzi_switch_01.mp3",
+            volume: 1,
+        },
         ump9_01: {
             path: "audio/guns/ump9_01.mp3",
             volume: 1,

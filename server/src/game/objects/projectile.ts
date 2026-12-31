@@ -132,6 +132,15 @@ export class Projectile extends BaseGameObject {
         airstrikeOffset: number;
         rotAngle: number;
     };
+    scatter_strobe?: {
+        timeToPing: number;
+        airstrikesTotal: number;
+        airstrikesLeft: number;
+        airstrikeTicker: number;
+        airstrikeDelay: number;
+        airstrikeOffset: number;
+        rotAngle: number;
+    };
 
     constructor(
         game: Game,

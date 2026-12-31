@@ -87,6 +87,11 @@ export const PerkProperties = {
         scale: 0.2,
         healthRegen: 1, // per second
     },
+    overgrowth: {
+        damageMult: 1.25,
+        healthRegen: 1, // per second
+        waterSpeedBoost: 2,
+    },
     takedown: {
         hpReward: 25,
         boostReward: 25,
@@ -129,6 +134,21 @@ export const PerkProperties = {
         tier: "tier_pirate",
         rareChance: 0.12,
         rareTier: "tier_pirate_rare",
+    },
+    hematic_rounds: {
+        damageMultThreshold1: 1.10,
+        damageMultThreshold2: 1.30,
+        damageMultThreshold3: 1.50,
+        damageMultThreshold4: 1.75,
+        fallbackMult: 1.00,
+        thres1high: 80,
+        thres1low: 60,
+        thres2high: 60,
+        thres2low: 30,
+        thres3high: 30,
+        thres3low: 10,
+        thres4high: 10,
+        thres4low: 1,
     },
     bonus_9mm: {
         spreadMul: 1.1,
@@ -241,11 +261,39 @@ export const PerkDefs: Record<string, PerkDef> = {
             pickup: "perk_pickup_01",
         },
     },
+    hematic_rounds: {
+        name: "Hematic Rounds",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-hotw.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
     gotw: {
         name: "Gift of the Wild",
         type: "perk",
         lootImg: {
             sprite: "loot-perk-gotw.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
+    overgrowth: {
+        name: "Overgrowth",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-overgrowth.img",
             tint: 0xffffff,
             border: "loot-circle-outer-03.img",
             borderTint: 0xffffff,

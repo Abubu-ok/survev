@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="2000"
+   height="1800"
+   viewBox="0 0 529.16667 476.25112"
+   version="1.1"
+   id="svg8"
+   sodipodi:docname="map-building-hanger-floor-01.svg"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview8"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:zoom="0.50988204"
+     inkscape:cx="971.79341"
+     inkscape:cy="1077.7003"
+     inkscape:window-width="1920"
+     inkscape:window-height="991"
+     inkscape:window-x="-9"
+     inkscape:window-y="-9"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg8" />
+  <defs
+     id="defs2">
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath8">
+      <path
+         d="M 503.75125,156.26427 12.003,156.175 12.0105,619.64317 h 7.937 L 19.94,164.113 l 483.81125,0.0893 0.007,455.5292 h 7.93799 l -0.007,-463.4672 z"
+         fill="#ffffff"
+         stroke="#191919"
+         stroke-width="2.508"
+         id="path9"
+         sodipodi:nodetypes="cccccccccc" />
+    </clipPath>
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath9">
+      <path
+         d="M 503.78188,156.23813 12.003,156.175 12.03363,619.64775 h 7.937 L 19.94,164.113 l 483.84188,0.0631 0.0306,455.53375 h 7.938 l -0.0306,-463.47175 z"
+         clip-path="url(#clipPath8)"
+         fill="#686868"
+         stroke-width="3.836"
+         id="path10"
+         sodipodi:nodetypes="cccccccccc" />
+    </clipPath>
+  </defs>
+  <path
+     transform="matrix(1.05882,0,0,1.02754,-12.709,-160.477)"
+     clip-path="url(#clipPath9)"
+     d="M 503.78188,156.26969 12.003,156.175 12.02466,619.64488 h 7.937 L 19.94,164.113 l 483.84188,0.0947 0.0217,455.53088 h 7.938 l -0.0217,-463.46888 z"
+     fill="#686868"
+     stroke="#050505"
+     stroke-width="3.836"
+     id="path8"
+     sodipodi:nodetypes="cccccccccc" />
+</svg>

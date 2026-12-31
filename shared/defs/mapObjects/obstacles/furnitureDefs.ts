@@ -1541,6 +1541,37 @@ export const FurnitureDefs: Record<string, ObstacleDef> = {
             enter: "none",
         },
     },
+    vat_06: {
+        type: "obstacle",
+        scale: { createMin: 1, createMax: 1, destroy: 0.9 },
+        collision: collider.createCircle(v2.create(0, 0), 2),
+        height: 0.5,
+        collidable: true,
+        destructible: true,
+        health: 250,
+        reflectBullets: false,
+        hitParticle: "glassChip",
+        explodeParticle: "windowBreak",
+        loot: [
+            tierLoot("tier_harpsichord_vat", 1, 1),
+        ],
+        map: { display: true, color: 0xb3b3b3, scale: 1 },
+        terrain: { grass: false, beach: false },
+        img: {
+            sprite: "map-vat-06.img",
+            residue: "map-vat-res-03.img",
+            scale: 0.5,
+            alpha: 1,
+            tint: 0xffffff,
+            zIdx: 10,
+        },
+        sound: {
+            bullet: "glass_bullet",
+            punch: "glass_bullet",
+            explode: "window_break_01",
+            enter: "none",
+        },
+    },
     vending_01: createVendingMachine({}),
     wheel_01: createWheel({
         button: {
