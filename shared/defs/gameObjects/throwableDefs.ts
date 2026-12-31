@@ -472,6 +472,7 @@ export const ThrowableDefs: Record<string, ThrowableDef> = {
         quality: 1,
         explosionType: "explosion_strobe",
         inventoryOrder: 3,
+        noPotatoSwap: true,
         cookable: false,
         explodeOnImpact: false,
         playerCollision: false,
