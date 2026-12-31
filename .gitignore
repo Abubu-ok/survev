@@ -68,3 +68,5 @@ Temporary Items
 *.vsix
 
 todo.md
+.neon
+.env.local
