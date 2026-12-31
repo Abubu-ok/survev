@@ -1123,6 +1123,34 @@ export const StructureDefs: Record<string, StructureDef> = {
             collider.createAabbExtents(v2.create(21, -3), v2.create(20, 16)),
         ],
     },
+    pillbox_structure_02ju: {
+        type: "structure",
+        terrain: { grass: true, beach: false },
+        layers: [
+            {
+                type: "pillbox_02ju",
+                pos: v2.create(0, 0),
+                ori: 0,
+            },
+            {
+                type: "pillbox_bunker_01ju",
+                pos: v2.create(-3.90, -40.5),
+                ori: 0,
+            },
+        ],
+        stairs: [
+            {
+                collision: collider.createAabbExtents(
+                    v2.create(-23.70, -32.75),
+                    v2.create(2, 3),
+                ),
+                downDir: v2.create(0, -1),
+            },
+        ],
+        mask: [
+            collider.createAabbExtents(v2.create(21, -3), v2.create(20, 16)),
+        ],
+    },
     // Bunkers
     bunker_structure_01: {
         type: "structure",
@@ -1196,6 +1224,35 @@ export const StructureDefs: Record<string, StructureDef> = {
             },
             {
                 type: "bunker_egg_sublevel_01sv",
+                pos: v2.create(0, 0),
+                ori: 0,
+            },
+        ],
+        stairs: [
+            {
+                collision: collider.createAabbExtents(
+                    v2.create(0, 8.4),
+                    v2.create(2, 2.6),
+                ),
+                downDir: v2.create(0, -1),
+            },
+        ],
+        mask: [collider.createAabbExtents(v2.create(0, -3.7), v2.create(10, 9.5))],
+    },
+    bunker_structure_01ju: {
+        type: "structure",
+        terrain: { grass: true, beach: false },
+        mapObstacleBounds: [
+            collider.createAabbExtents(v2.create(0, 5), v2.create(7.5, 12.5)),
+        ],
+        layers: [
+            {
+                type: "bunker_egg_01",
+                pos: v2.create(0, 0),
+                ori: 0,
+            },
+            {
+                type: "bunker_egg_sublevel_01ju",
                 pos: v2.create(0, 0),
                 ori: 0,
             },
@@ -1711,6 +1768,35 @@ export const StructureDefs: Record<string, StructureDef> = {
                     v2.create(2.0, 2.0),
                 ),
                 downDir: v2.create(0, -1),
+            },
+        ],
+        mask: [collider.createAabbExtents(v2.create(0, -3.7), v2.create(10, 9.5))],
+    },
+    bunker_structure_13: {
+        type: "structure",
+        terrain: { grass: true, beach: false },
+        mapObstacleBounds: [
+            collider.createAabbExtents(v2.create(0, 5), v2.create(7.5, 12.5)),
+        ],
+        layers: [
+            {
+                type: "bunker_harpsichord_01",
+                pos: v2.create(0, 0),
+                ori: 1,
+            },
+            {
+                type: "bunker_harpsichord_sublevel_01",
+                pos: v2.create(0, 0),
+                ori: 0,
+            },
+        ],
+        stairs: [
+            {
+                collision: collider.createAabbExtents(
+                    v2.create(0, 0),
+                    v2.create(2, 2.6),
+                ),
+                downDir: v2.create(-1, 0),
             },
         ],
         mask: [collider.createAabbExtents(v2.create(0, -3.7), v2.create(10, 9.5))],

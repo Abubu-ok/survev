@@ -3541,6 +3541,32 @@ a:active {
         -webkit-box-shadow: 0 0 9px #908d2d;
     }
 }
+
+.btn-mode-jungle {
+    animation-name: jungle-pulse;
+    border-bottom: 4px solid #009e10 !important;
+    box-shadow: inset 0 -2px #009e10 !important;
+}
+
+@media (max-width: 850px), (max-width: 900px) and (min-resolution: 3dppx) {
+    .btn-mode-jungle {
+        border-bottom: 2px solid #009e10 !important;
+    }
+}
+@keyframes jungle-pulse {
+    from {
+        background-color: #009e10;
+        -webkit-box-shadow: 0 0 9px #009e10;
+    }
+    50% {
+        background-color: #097000;
+        -webkit-box-shadow: 0 0 18px #097000;
+    }
+    to {
+        background-color: #009e10;
+        -webkit-box-shadow: 0 0 9px #009e10;
+    }
+}
 .btn-mode-faction {
     animation-name: faction-pulse;
     animation-duration: 4s;

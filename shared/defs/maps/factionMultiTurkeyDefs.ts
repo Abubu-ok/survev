@@ -92,6 +92,7 @@ const mapDef: PartialMapDef = {
             { name: "xp_drop_01", channel: "sfx" },
             { name: "xp_drop_02", channel: "sfx" },
             { name: "pumpkin_break_01", channel: "sfx" },
+            { name: "ping_unlock_01", channel: "ui" },
         ],
         atlases: ["loadout", "shared", "multifaction", "turkey_no_multifaction"],
     },

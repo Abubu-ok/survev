@@ -84,6 +84,7 @@ const mapDef: PartialMapDef = {
             { name: "snowball_01", channel: "sfx" },
             { name: "snowball_02", channel: "sfx" },
             { name: "snowball_pickup_01", channel: "ui" },
+            { name: "ping_unlock_01", channel: "ui" },
         ],
         atlases: ["loadout", "shared", "multifaction", "snow_no_multifaction"],
     },

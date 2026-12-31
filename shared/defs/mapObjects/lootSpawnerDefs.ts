@@ -39,6 +39,10 @@ export const LootSpawnerDefs: Record<string, LootSpawnerDef> = {
         type: "loot_spawner",
         loot: [tierLoot("tier_mansion_floor", 1, 1)],
     },
+    loot_tier_harpsichord_floor: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_harpsichord_floor", 1, 1)],
+    },
     loot_tier_sv98: {
         type: "loot_spawner",
         loot: [tierLoot("tier_sv98", 1, 1)],
@@ -62,6 +66,10 @@ export const LootSpawnerDefs: Record<string, LootSpawnerDef> = {
     loot_tier_iceaxe: {
         type: "loot_spawner",
         loot: [tierLoot("tier_iceaxe", 1, 1)],
+    },
+    loot_tier_katanas: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_katanas", 1, 1)],
     },
     loot_tier_tachis: {
         type: "loot_spawner",
@@ -243,5 +251,9 @@ export const LootSpawnerDefs: Record<string, LootSpawnerDef> = {
     loot_tier_flare_gun_pillbox: {
         type: "loot_spawner",
         loot: [tierLoot("tier_flare_gun_pillbox", 1, 1)]
-    }
+    },
+    loot_tier_machete_green: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_machete_green", 1, 1)],
+    },
 };

@@ -98,6 +98,7 @@ export function createDefaultItems(e: DeepPartial<DefaultItems>): DefaultItems {
             "45acp": 0,
             "227fury": 0,
             "22": 0,
+            "40mm": 0,
             frag: 0,
             smoke: 0,
             strobe: 0,

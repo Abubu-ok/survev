@@ -131,7 +131,7 @@ class Projectile implements AbstractObject {
             let isVisible = true;
 
             // Airstrike-projectile related hacks
-            if (this.type == "bomb_iron") {
+            if (this.type == "bomb_iron" || this.type == "bomb_iron_red") {
                 this.alwaysRenderOntop = true;
 
                 const col = collider.createCircle(this.pos, 0.5);
@@ -153,7 +153,7 @@ class Projectile implements AbstractObject {
             this.container.visible = isVisible;
 
             // Strobe variables
-            if (data.type == "strobe") {
+            if (data.type == "strobe" ||  data.type == "scatter_strobe") {
                 if (!this.strobeSprite) {
                     this.strobeSprite = new PIXI.Sprite();
                     this.strobeSprite.texture = PIXI.Texture.from("part-strobe-01.img");
@@ -314,7 +314,7 @@ export class ProjectileBarn {
                 }
 
                 // Strobe effects
-                if (p.type == "strobe" && p.strobeSprite) {
+                if ((p.type == "strobe" || p.type == "scatter_strobe") && p.strobeSprite) {
                     p.strobeTicker = math.clamp(
                         p.strobeTicker + dt * p.strobeDir * p.strobeSpeed,
                         0,

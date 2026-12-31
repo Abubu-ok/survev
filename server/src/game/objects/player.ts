@@ -1917,6 +1917,8 @@ export class Player extends BaseGameObject {
 
         if (this.hasPerk("gotw")) {
             this.health += PerkProperties.gotw.healthRegen * dt;
+        } else if (this.hasPerk("overgrowth")) {
+            this.health += PerkProperties.overgrowth.healthRegen * dt;
         }
 
         //
@@ -2326,11 +2328,12 @@ export class Player extends BaseGameObject {
         }
 
         const hasTreeClimbing = this.hasPerk("tree_climbing");
+        const hasOvergrowth = this.hasPerk("overgrowth");
 
         let steps: number;
 
         if (!v2.eq(movement, v2.create(0, 0))) {
-            this.recalculateSpeed(hasTreeClimbing);
+            this.recalculateSpeed(hasTreeClimbing, hasOvergrowth);
             steps = Math.round(math.max(this.speed * dt + 5, 5));
 
             this.movingTicker += dt;
@@ -2362,7 +2365,7 @@ export class Player extends BaseGameObject {
                 if (!obj.collidable) continue;
                 if (obj.dead) continue;
                 if (!util.sameLayer(obj.layer, this.layer)) continue;
-                if (obj.isTree && hasTreeClimbing) continue;
+                if (obj.isTree && (hasTreeClimbing || hasOvergrowth)) continue;
 
                 const collision = collider.intersectCircle(
                     obj.collider,
@@ -5386,7 +5389,7 @@ export class Player extends BaseGameObject {
         return this.game.map.mapDef.gameConfig.playerSpeedMult ?? 1;
     }
 
-    recalculateSpeed(hasTreeClimbing: boolean): void {
+    recalculateSpeed(hasTreeClimbing: boolean, hasOvergrowth: boolean): void {
         if (this.debug.speedEnabled) {
             this.speed = this.debug.speed;
         } else if (this.actionType == GameConfig.Action.Revive) {
@@ -5425,9 +5428,17 @@ export class Player extends BaseGameObject {
         // if player is on water decrease speed
         const isOnWater = this.game.map.isOnWater(this.pos, this.layer);
         if (isOnWater) {
-            this.speed -= hasTreeClimbing
-                ? -PerkProperties.tree_climbing.waterSpeedBoost
+            const boost = Math.max(
+                hasTreeClimbing ? PerkProperties.tree_climbing.waterSpeedBoost : 0,
+                hasOvergrowth ? PerkProperties.overgrowth.waterSpeedBoost : 0
+            );
+
+            this.speed -= boost > 0
+                ? -boost
                 : GameConfig.player.waterSpeedPenalty;
+            // this.speed -= hasTreeClimbing
+            //     ? -PerkProperties.tree_climbing.waterSpeedBoost
+            //     : GameConfig.player.waterSpeedPenalty;
         }
 
         // increase speed when adrenaline is above 50%

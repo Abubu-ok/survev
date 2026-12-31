@@ -89,6 +89,7 @@ const mapDef: PartialMapDef = {
             { name: "potato_02", channel: "sfx" },
             { name: "tomato_01", channel: "sfx" },
             { name: "potato_pickup_01", channel: "ui" },
+            { name: "ping_unlock_01", channel: "ui" },
         ],
         atlases: ["loadout", "shared", "multifaction", "potato"],
     },

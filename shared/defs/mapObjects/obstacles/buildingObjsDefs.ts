@@ -379,6 +379,30 @@ export const BuildingObjectDefs: Record<string, ObstacleDef> = {
         hinge: v2.create(0, 2),
         extents: v2.create(0.3, 2),
     }),
+    lab_door_pillbox: createLabDoor({
+        img: { tint: 0x520000 },
+        door: {
+            sound: {
+                unlock: "button_press_01",
+            },
+        },
+    }),
+    lab_door_harpsichord_01: createLabDoor({
+        img: { tint: 0x520000 },
+        door: {
+            sound: {
+                unlock: "button_press_01",
+            },
+        },
+    }),
+    lab_door_harpsichord_02: createLabDoor({
+        img: { tint: 0x520000 },
+        door: {
+            sound: {
+                unlock: "button_press_01",
+            },
+        },
+    }),
     vault_door_main: createDoor({
         material: "metal",
         img: { sprite: "map-door-02.img" },
@@ -1916,6 +1940,12 @@ export const BuildingObjectDefs: Record<string, ObstacleDef> = {
         extents: v2.create(0.5, 2.5),
         hitParticle: "tanChip",
         img: wallImg("map-wall-05-rounded.img", 0xa18168),
+    }),
+    house_wall_int_7: createWall({
+        material: "wood",
+        extents: v2.create(0.5, 3.5),
+        hitParticle: "tanChip",
+        img: wallImg("map-wall-07-rounded.img", 0xa18168),
     }),
     house_wall_int_8: createWall({
         material: "wood",

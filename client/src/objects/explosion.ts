@@ -503,6 +503,20 @@ export const ExplosionEffectDefs: Record<string, ExplotionDef> = {
         shakeDur: 0.2,
         lifetime: 1.25,
     },
+    t148e1_projectile: {
+        burst: {
+            particle: "explosionBurst",
+            scale: 1,
+            sound: {
+                grass: "explosion_01",
+                water: "explosion_02",
+            },
+        },
+        rippleCount: 10,
+        shakeStr: 0.2,
+        shakeDur: 0.35,
+        lifetime: 1.25,
+    },
     snowball: {
         burst: {
             particle: "",

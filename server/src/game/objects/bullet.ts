@@ -43,6 +43,10 @@ export interface BulletParams {
     splinter?: boolean;
     apRounds?: boolean;
     hyperpowered?: boolean;
+    hematicRoundsThreshold1?: boolean;
+    hematicRoundsThreshold2?: boolean;
+    hematicRoundsThreshold3?: boolean;
+    hematicRoundsThreshold4?: boolean;
     highVelocity?: boolean;
     combatStims?: boolean;
     shotAlt?: boolean;
@@ -131,6 +135,16 @@ export class BulletBarn {
     }
 }
 
+/** Supernova's Hematic Rounds: the less health the shooter has, the harder bullets hit (same bands as the tracer tint) */
+function hematicRoundsMult(health: number): number {
+    const h = PerkProperties.hematic_rounds;
+    if (health <= h.thres1high && health > h.thres1low) return h.damageMultThreshold1;
+    if (health <= h.thres2high && health > h.thres2low) return h.damageMultThreshold2;
+    if (health <= h.thres3high && health > h.thres3low) return h.damageMultThreshold3;
+    if (health <= h.thres4high && health > h.thres4low) return h.damageMultThreshold4;
+    return h.fallbackMult;
+}
+
 export class Bullet {
     alive = false;
     active = false;
@@ -163,6 +177,10 @@ export class Bullet {
     splinter!: boolean;
     apRounds!: boolean;
     hyperpowered!: boolean;
+    hematicRoundsThreshold1!: boolean;
+    hematicRoundsThreshold2!: boolean;
+    hematicRoundsThreshold3!: boolean;
+    hematicRoundsThreshold4!: boolean;
     highVelocity!: boolean;
     combatStims!: boolean;
     trailSaturated!: boolean;
@@ -265,6 +283,10 @@ export class Bullet {
         this.splinter = params.splinter ?? false;
         this.apRounds = params.apRounds ?? false;
         this.hyperpowered = params.hyperpowered ?? false;
+        this.hematicRoundsThreshold1 = params.hematicRoundsThreshold1 ?? false;
+        this.hematicRoundsThreshold2 = params.hematicRoundsThreshold2 ?? false;
+        this.hematicRoundsThreshold3 = params.hematicRoundsThreshold3 ?? false;
+        this.hematicRoundsThreshold4 = params.hematicRoundsThreshold4 ?? false;
         this.highVelocity = params.highVelocity ?? false;
         this.combatStims = params.combatStims ?? false;
         this.trailSaturated = params.trailSaturated ?? false;
@@ -292,6 +314,10 @@ export class Bullet {
             || this.splinter
             || this.apRounds
             || this.hyperpowered
+            || this.hematicRoundsThreshold1
+            || this.hematicRoundsThreshold2
+            || this.hematicRoundsThreshold3
+            || this.hematicRoundsThreshold4
             || this.highVelocity
             || this.combatStims
             || this.trailSaturated
@@ -680,9 +706,10 @@ export class Bullet {
                     }
                     // Supernova's Hematic Rounds
                     if (this.player?.hasPerk("hematic_rounds")) {
-                        const health = this.player.health;
-                        const step = PerkProperties.hematic_rounds.steps.find((s) => health <= s.health);
-                        if (step) multiplier *= step.damageMult;
+                        multiplier *= hematicRoundsMult(this.player.health);
+                    }
+                    if (this.player?.hasPerk("overgrowth")) {
+                        multiplier *= PerkProperties.overgrowth.damageMult;
                     }
 
                     // (for the end-of-match board's accuracy; shrapnel isn't aimed)
@@ -750,6 +777,10 @@ export class Bullet {
             splinter: this.splinter,
             apRounds: this.apRounds,
             hyperpowered: this.hyperpowered,
+            hematicRoundsThreshold1: this.hematicRoundsThreshold1,
+            hematicRoundsThreshold2: this.hematicRoundsThreshold2,
+            hematicRoundsThreshold3: this.hematicRoundsThreshold3,
+            hematicRoundsThreshold4: this.hematicRoundsThreshold4,
             highVelocity: this.highVelocity,
             combatStims: this.combatStims,
             trailSaturated: this.trailSaturated,
@@ -791,6 +822,10 @@ export class Bullet {
             splinter: this.splinter,
             apRounds: this.apRounds,
             hyperpowered: this.hyperpowered,
+            hematicRoundsThreshold1: this.hematicRoundsThreshold1,
+            hematicRoundsThreshold2: this.hematicRoundsThreshold2,
+            hematicRoundsThreshold3: this.hematicRoundsThreshold3,
+            hematicRoundsThreshold4: this.hematicRoundsThreshold4,
             highVelocity: this.highVelocity,
             combatStims: this.combatStims,
             trailSaturated: this.trailSaturated,

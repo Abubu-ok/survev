@@ -687,6 +687,38 @@ export const MapObstacleDefs: Record<string, ObstacleDef> = {
         },
         map: { color: 0x4f7624 },
     }),
+    brush_01ju: createBush({
+        scale: {
+            createMin: 1.5,
+            createMax: 1.75,
+            destroy: 0.75,
+        },
+        health: 150,
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(1.75, 1.75)),
+        hitParticle: "leaf",
+        explodeParticle: "leaf",
+        img: {
+            sprite: "map-brush-01ju.img",
+            residue: "map-brush-res-02sv.img",
+        },
+        map: { color: 0x2E7011 },
+    }),
+    brush_02ju: createBush({
+        scale: {
+            createMin: 1.5,
+            createMax: 1.75,
+            destroy: 0.75,
+        },
+        health: 150,
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(1.75, 1.75)),
+        hitParticle: "leaf",
+        explodeParticle: "leaf",
+        img: {
+            sprite: "map-brush-02ju.img",
+            residue: "map-brush-res-02sv.img",
+        },
+        map: { color: 0x2E7011 },
+    }),
     bush_01x: createBush({
         map: { color: 0x455d30 },
         img: { sprite: "map-bush-01x.img" },
@@ -1347,6 +1379,19 @@ export const MapObstacleDefs: Record<string, ObstacleDef> = {
             residue: "map-stone-res-01b.img",
         },
     }),
+    stone_05ju: createStone({
+        stonePlated: true,
+        hitParticle: "rockEyeChip",
+        explodeParticle: "rockEyeBreak",
+        loot: [tierLoot("tier_eye_stone", 1, 1)],
+        terrain: { grass: true, beach: false, riverShore: false },
+        map: { display: true, color: 0x171412, scale: 1 },
+        collision: collider.createCircle(v2.create(0, 0), 1.7),
+        img: {
+            sprite: "map-stone-05.img",
+            residue: "map-stone-res-01bju.img",
+        },
+    }),
     stone_06: createStone({
         stonePlated: true,
         scale: { createMin: 1, createMax: 1, destroy: 0.8 },
@@ -1586,6 +1631,14 @@ export const MapObstacleDefs: Record<string, ObstacleDef> = {
         img: { sprite: "map-tree-13.img", scale: 0.35, tint: 0xb1b1b1 },
         loot: [tierLoot("tier_surviv", 2, 3), autoLoot("scout_elite", 1)],
     }),
+    // jungle cache
+    tree_03ju: createTree({
+        scale: { createMin: 1.2, createMax: 1.25, destroy: 0.5 },
+        collision: collider.createCircle(v2.create(0, 0), 1.1),
+        map: { display: false },
+        img: { sprite: "map-tree-08ju.img", scale: 0.35, tint: 0xb1b1b1 },
+        loot: [tierLoot("tier_surviv", 2, 3), autoLoot("mosin", 1)],
+    }),
     tree_05: createTree({
         collision: collider.createCircle(v2.create(0, 0), 2.3),
         aabb: collider.createAabbExtents(v2.create(0, 0), v2.create(12, 12)),
@@ -1791,6 +1844,51 @@ export const MapObstacleDefs: Record<string, ObstacleDef> = {
         map: { color: 0x21500d, scale: 2.5 },
         img: {
             sprite: "map-tree-08su.img",
+            residue: "map-tree-res-01.img",
+            scale: 0.35,
+            zIdx: 801,
+        },
+    }),
+    tree_08ju_large: createTree({
+        scale: { createMin: 1.75, createMax: 2 },
+        collision: collider.createCircle(v2.create(0, 0), 2.25),
+        health: 400,
+        map: { color: 0x21500d, scale: 2.5 },
+        img: {
+            sprite: "map-tree-08su.img",
+            residue: "map-tree-res-01.img",
+            scale: 0.5,
+            zIdx: 801,
+        },
+    }),
+    tree_08jub: createTree({
+        scale: { createMin: 1.2, createMax: 1.4 },
+        health: 225,
+        map: { color: 0x009e10, scale: 2.5 },
+        img: {
+            sprite: "map-tree-08jub.img",
+            residue: "map-tree-res-01.img",
+            scale: 0.35,
+            zIdx: 801,
+        },
+    }),
+    tree_08juc: createTree({
+        scale: { createMin: 1.2, createMax: 1.4 },
+        health: 225,
+        map: { color: 0x44ae08, scale: 2.5 },
+        img: {
+            sprite: "map-tree-08juc.img",
+            residue: "map-tree-res-01.img",
+            scale: 0.35,
+            zIdx: 801,
+        },
+    }),
+    tree_08jud: createTree({
+        scale: { createMin: 1.2, createMax: 1.4 },
+        health: 225,
+        map: { color: 0x68bd00, scale: 2.5 },
+        img: {
+            sprite: "map-tree-08jud.img",
             residue: "map-tree-res-01.img",
             scale: 0.35,
             zIdx: 801,

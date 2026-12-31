@@ -1542,6 +1542,8 @@ export class GameMap {
                 dist -= this.shoreInset - 6.5;
             } else if (type === "bunker_structure_04") {
                 dist -= 24;
+            } else if (type === "landing_site_01") {
+                dist -= this.shoreInset - 1;
             }
 
             const min = v2.create(this.shoreInset + dist, this.shoreInset + height);

@@ -81,6 +81,7 @@ const mapDef: PartialMapDef = {
             { name: "club_music_01", channel: "ambient" },
             { name: "club_music_02", channel: "ambient" },
             { name: "ambient_steam_01", channel: "ambient" },
+            { name: "ping_unlock_01", channel: "ui" },
         ],
         atlases: ["loadout", "shared", "multifaction"],
     },

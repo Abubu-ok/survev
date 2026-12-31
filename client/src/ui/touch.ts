@@ -548,6 +548,7 @@ export class Touch {
             $("#ui-loot-45acp").insertBefore("#ui-loot-556mm");
             $("#ui-loot-308sub").insertAfter("#ui-loot-556mm");
             $("#ui-loot-227fury").insertAfter("#ui-loot-308sub");
+            $("#ui-loot-40mm").insertBefore("#ui-loot-308sub");
         } else {
             $("#ui-loot-9mm").insertBefore("#ui-loot-45acp");
             $("#ui-loot-12gauge").insertBefore("#ui-loot-45acp");
@@ -558,6 +559,7 @@ export class Touch {
             $("#ui-loot-308sub").insertBefore("#ui-loot-45acp");
             $("#ui-loot-flare").insertBefore("#ui-loot-45acp");
             $("#ui-loot-227fury").insertBefore("#ui-loot-45acp");
+            $("#ui-loot-40mm").insertBefore("#ui-loot-308sub");
         }
     }
 

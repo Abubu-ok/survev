@@ -51,7 +51,7 @@ test("Flag Man with the flag out: faster than anyone with no adrenaline, slower 
     const speedOf = (p: Player, boost: number) => {
         p.weaponManager.setCurWeapIndex(WeaponSlot.Melee);
         p.boost = boost;
-        p.recalculateSpeed(false);
+        p.recalculateSpeed(false, false);
         return p.speed;
     };
     const plain = speedOf(mate, 0);

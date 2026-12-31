@@ -1843,6 +1843,7 @@ export function loadStaticDomImages() {
         "ui-loot-flare": "img/loot/loot-ammo-box.svg",
         "ui-loot-45acp": "img/loot/loot-ammo-box.svg",
         "ui-loot-227fury": "img/loot/loot-ammo-box.svg",
+        "ui-loot-40mm": "img/loot/loot-ammo-box.svg",
         "ui-loot-22": "img/loot/loot-ammo-box.svg",
     };
 

@@ -979,6 +979,7 @@ export class EmoteBarn {
                                     "45acp": "emote_ammo45acp",
                                     "227fury": "emote_ammo227fury",
                                     "22": "emote_ammo22",
+                                    "40mm": "emote_ammo40mm",
                                 } as Record<string, string>;
 
                                 const oldEmote = s.emote;

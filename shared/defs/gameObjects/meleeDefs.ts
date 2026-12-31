@@ -1473,6 +1473,22 @@ const SkinDefs: Record<string, MeleeDef> = {
             sprite: "loot-melee-machete-orchid.img",
         },
     }),
+    machete_green: defineMeleeSkin("machete", {
+        name: "Machete Forest",
+        noPotatoSwap: false,
+        lootImg: { sprite: "loot-melee-machete-green.img" },
+        worldImg: {
+            sprite: "loot-melee-machete-green.img",
+        },
+    }),
+    machete_drowned: defineMeleeSkin("machete", {
+        name: "Machete Drowned",
+        noPotatoSwap: false,
+        lootImg: { sprite: "loot-melee-machete-drowned.img" },
+        worldImg: {
+            sprite: "loot-melee-machete-drowned.img",
+        },
+    }),
     kukri_trad: defineMeleeSkin("machete", {
         name: "Tallow's Kukri",
         noPotatoSwap: false,
