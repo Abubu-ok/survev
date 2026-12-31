@@ -74,6 +74,9 @@ interface Emote {
 type FabricateThrowable = keyof typeof PerkProperties["fabricate"]["weights"];
 
 /** faction team → the colour in its flag's names (flag_red, flag_planted_red, emote_flag_rally_red) */
+/** last-one-standing roles: a kill leader on Savannah keeps these and is The Hunted on top of them */
+const LAST_STAND_ROLES = new Set(["last_man", "last_man_hyperpowered", "lone_nukr"]);
+
 const FLAG_EMOTE_COLORS: Record<number, string> = {
     [GameConfig.FactionTeam.Red]: "red",
     [GameConfig.FactionTeam.Blue]: "blue",
@@ -973,6 +976,8 @@ export class Player extends BaseGameObject {
     chattyTicker = 0;
 
     mapIndicator?: MapIndicator;
+    /** The Hunted (Savannah's kill leader) on top of a last-stand role: its marker and perk, not its role */
+    huntedExtra = false;
 
     // spud gun variables
 
@@ -1030,6 +1035,8 @@ export class Player extends BaseGameObject {
         }
 
         if (this.role === role) return;
+        const wasHunted = this.role === "the_hunted" || this.huntedExtra;
+        if (this.huntedExtra && !LAST_STAND_ROLES.has(role)) this.stopBeingHunted();
 
         // switching from one role to another
         // need to delete any non-droppables so they can be overwritten
@@ -1237,6 +1244,46 @@ export class Player extends BaseGameObject {
         }
 
         this.questManager.trackEvent("promote", { role });
+        // The Hunted becoming the Lone Survivr (or Nukr) stays hunted
+        if (wasHunted && LAST_STAND_ROLES.has(role)) {
+            this.huntedExtra = false;
+            this.becomeHunted();
+        }
+    }
+
+    /** Savannah's kill leader: The Hunted, or for a Lone Survivr (or Nukr) The Hunted's marker and perk on top */
+    becomeHunted() {
+        if (!LAST_STAND_ROLES.has(this.role)) {
+            this.promoteToRole("the_hunted");
+            return;
+        }
+        if (this.huntedExtra) return;
+        this.huntedExtra = true;
+        if (!this.hasPerk("hunted")) this.addPerk("hunted");
+        this.mapIndicator?.kill();
+        this.mapIndicator = this.game.mapIndicatorBarn.allocIndicator("the_hunted", true);
+        this.inventoryDirty = true;
+        this.setDirty();
+        const msg = new net.RoleAnnouncementMsg();
+        msg.role = "the_hunted";
+        msg.assigned = true;
+        msg.playerId = this.__id;
+        this.game.clientBarn.broadcastMsg(net.MsgType.RoleAnnouncement, msg);
+    }
+
+    /** no longer the kill leader on Savannah */
+    stopBeingHunted() {
+        if (this.role === "the_hunted") {
+            this.removeRole();
+            return;
+        }
+        if (!this.huntedExtra) return;
+        this.huntedExtra = false;
+        this.removePerk("hunted");
+        this.mapIndicator?.kill();
+        this.mapIndicator = undefined;
+        this.inventoryDirty = true;
+        this.setDirty();
     }
 
     roleSelect(role: string): void {
@@ -1290,8 +1337,8 @@ export class Player extends BaseGameObject {
         this.game.playerBarn.killLeaderDirty = true;
 
         if (this.game.map.sniperMode) {
-            // promote to the role on savannah
-            this.promoteToRole("the_hunted");
+            // promote to the role on savannah (a Lone Survivr keeps theirs)
+            this.becomeHunted();
         } else {
             // else just send a RoleAnnouncementMsg
             const msg = new net.RoleAnnouncementMsg();
@@ -3245,7 +3292,7 @@ export class Player extends BaseGameObject {
 
         if (this.isKillLeader && this.role !== "the_hunted") {
             const roleMsg = new net.RoleAnnouncementMsg();
-            roleMsg.role = "kill_leader";
+            roleMsg.role = this.huntedExtra ? "the_hunted" : "kill_leader";
             roleMsg.assigned = false;
             roleMsg.killed = true;
             roleMsg.playerId = this.__id;
@@ -3269,8 +3316,8 @@ export class Player extends BaseGameObject {
                 && newKillLeader === killCreditSource
                 && newKillLeader.kills > killLeaderKills
             ) {
-                if (killLeader && killLeader.role === "the_hunted") {
-                    killLeader.removeRole();
+                if (killLeader && (killLeader.role === "the_hunted" || killLeader.huntedExtra)) {
+                    killLeader.stopBeingHunted();
                 }
 
                 killCreditSource.promoteToKillLeader();
@@ -3283,8 +3330,8 @@ export class Player extends BaseGameObject {
             this.isKillLeader = false;
 
             // remove the role on savannah
-            if (this.role === "the_hunted") {
-                this.removeRole();
+            if (this.role === "the_hunted" || this.huntedExtra) {
+                this.stopBeingHunted();
             }
         }
 

@@ -1130,8 +1130,20 @@ export class Application {
             e.stopPropagation();
             if (e.key === "Enter") add();
         });
-        $("#btn-custom-bots-clear").on("click", () => {
-            if (saved().length && window.confirm("Remove all your custom bots?")) save([]);
+        // a second click to be sure (not confirm(), which browsers can block)
+        let clearArmed = 0;
+        $("#btn-custom-bots-clear").on("click", (e) => {
+            if (!saved().length) return;
+            const btn = $(e.currentTarget);
+            if (Date.now() > clearArmed) {
+                clearArmed = Date.now() + 3000;
+                const text = btn.text();
+                btn.text("Sure? Click again");
+                setTimeout(() => btn.text(text), 3000);
+                return;
+            }
+            clearArmed = 0;
+            save([]);
         });
         $("#btn-custom-bots").on("click", () => {
             error.text("");
@@ -1157,6 +1169,44 @@ export class Application {
         /** the lineup last loaded or saved (the current bots may have been changed since) */
         const active = () => lineups().find((l) => l.name === this.config.get("activeLineup"));
         const hasBots = (l: { bots: CustomBot[]; levels: number[] }) => l.bots.length > 0 || l.levels.some((n) => n);
+
+        // Questions are asked in the window itself: browsers can block prompt() and confirm() (after a few, or for
+        // good with "prevent this page from creating dialogs"), and then Save silently did nothing
+        const askBox = $("#lineup-ask");
+        const nameInput = $<HTMLInputElement>("#lineup-name");
+        let onYes: ((name: string) => void) | undefined;
+        const ask = (text: string, yes: string, then: (name: string) => void, withName = false) => {
+            $("#lineup-ask-text").text(text);
+            nameInput.toggle(withName).val("");
+            $("#btn-lineup-yes").text(yes).toggleClass("danger", yes === "Delete");
+            onYes = then;
+            askBox.prop("hidden", false);
+            // (from the home page's lineup menu: the question is in the Custom Bots window)
+            if (!$("#modal-custom-bots").is(":visible")) $("#btn-custom-bots").trigger("click");
+            if (withName) nameInput.trigger("focus");
+        };
+        const closeAsk = () => {
+            askBox.prop("hidden", true);
+            onYes = undefined;
+        };
+        $("#btn-lineup-yes").on("click", () => {
+            const then = onYes;
+            const name = String(nameInput.val() ?? "");
+            closeAsk();
+            then?.(name);
+        });
+        $("#btn-lineup-no").on("click", closeAsk);
+        nameInput.on("keydown", (e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") $("#btn-lineup-yes").trigger("click");
+            else if (e.key === "Escape") closeAsk();
+        });
+        let statusTimer: ReturnType<typeof setTimeout> | undefined;
+        const status = (text: string) => {
+            $("#lineup-status").text(text);
+            clearTimeout(statusTimer);
+            statusTimer = setTimeout(() => $("#lineup-status").text(""), 3000);
+        };
 
         const fill = () => {
             const list = lineups();
@@ -1184,12 +1234,18 @@ export class Application {
             if (!l || (l.name === active()?.name && sameLineup(l, current()))) return fill();
             const cur = current();
             const kept = lineups().some((x) => sameLineup(x, cur));
-            if (
-                hasBots(cur) && !kept
-                && !window.confirm(`Your current bots aren't saved as a lineup. Switch to "${l.name}" anyway?`)
-            ) {
-                return fill();
+            if (hasBots(cur) && !kept) {
+                fill();
+                ask(
+                    `Your current bots aren't saved as a lineup. Switch to "${l.name}" anyway?`,
+                    "Switch",
+                    () => use(l),
+                );
+                return;
             }
+            use(l);
+        };
+        const use = (l: ReturnType<typeof lineups>[number]) => {
             this.config.set("customBots", l.bots);
             this.config.set("botLevelCounts", l.levels);
             if (l.bots.length) this.config.set("customBotsOn", true);
@@ -1199,23 +1255,10 @@ export class Application {
             this.refreshLevelBoxes();
         };
 
-        const save = (asNew: boolean) => {
+        const store = (name: string) => {
             const list = lineups();
-            const act = active();
-            let name = act?.name ?? "";
-            if (asNew || !act) {
-                const typed = window.prompt("Name for this lineup:", "");
-                if (typed === null) return;
-                name = typed.trim().slice(0, LINEUP_NAME_LEN);
-                if (!name) {
-                    error.text("A lineup needs a name.");
-                    return;
-                }
-                const clash = list.find((l) => l.name.toLowerCase() === name.toLowerCase());
-                if (clash && !window.confirm(`Replace the saved lineup "${clash.name}"?`)) return;
-            }
             const idx = list.findIndex((l) => l.name.toLowerCase() === name.toLowerCase());
-            const entry = { name: idx >= 0 && !asNew && act ? list[idx].name : name, ...current() };
+            const entry = { name, ...current() };
             if (idx >= 0) {
                 list[idx] = entry;
             } else if (list.length >= MAX_LINEUPS) {
@@ -1227,18 +1270,32 @@ export class Application {
             error.text("");
             this.config.set("botLineups", list);
             this.config.set("activeLineup", entry.name);
+            status(`Saved "${entry.name}" ✓`);
+        };
+        const saveAs = (typed: string) => {
+            const name = typed.trim().slice(0, LINEUP_NAME_LEN);
+            if (!name) {
+                error.text("A lineup needs a name.");
+                return;
+            }
+            const clash = lineups().find((l) => l.name.toLowerCase() === name.toLowerCase());
+            if (clash) ask(`Replace the saved lineup "${clash.name}"?`, "Replace", () => store(name));
+            else store(name);
+        };
+        const save = (asNew: boolean) => {
+            const act = active();
+            if (asNew || !act) ask("Name for this lineup:", "Save", saveAs, true);
+            else store(act.name);
         };
 
         const remove = () => {
             const act = active();
-            if (
-                !act
-                || !window.confirm(`Delete the saved lineup "${act.name}"? The bots you have now stay as they are.`)
-            ) {
-                return;
-            }
-            this.config.set("botLineups", lineups().filter((l) => l.name !== act.name));
-            this.config.set("activeLineup", "");
+            if (!act) return;
+            ask(`Delete the saved lineup "${act.name}"? The bots you have now stay as they are.`, "Delete", () => {
+                this.config.set("botLineups", lineups().filter((l) => l.name !== act.name));
+                this.config.set("activeLineup", "");
+                status(`Deleted "${act.name}"`);
+            });
         };
 
         for (const select of [quick, inModal]) {

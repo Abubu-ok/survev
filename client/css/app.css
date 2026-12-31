@@ -7935,6 +7935,30 @@ input [type="image"]:focus {
     pointer-events: none;
 }
 
+/* the question asked in the window (in place of prompt() and confirm(), which browsers can block) */
+.custom-bots-lineup-ask {
+    margin-top: 6px;
+    border-bottom: none;
+}
+
+.custom-bots-lineup-ask[hidden] {
+    display: none;
+}
+
+.custom-bots-lineup-status {
+    color: #7ee07a;
+    font-size: 13px;
+}
+
+.custom-bots-lineup-status:empty {
+    display: none;
+}
+
+#btn-lineup-yes.danger {
+    background: #6b2c2c !important;
+    border-bottom-color: #4a1f1f !important;
+}
+
 #btn-lineup-delete {
     background: #6b2c2c !important;
     border-bottom-color: #4a1f1f !important;

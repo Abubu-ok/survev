@@ -192,7 +192,7 @@ function addBots() {
     bots.buffedRoles = !!human?.buffedRoles;
     // the player's own bots first (named, and at their own level if they picked one), then the rest
     const matchLevel = () => (balanced ? balancedBotLevel() : botLevel);
-    const place = customPlacer(game, human);
+    const place = customPlacer(game, human, botCount + Math.max(1, sockets.size));
     const parties = new Map<number, Arrival[]>();
     customBots.slice(0, botCount).forEach((c, i) => {
         const arrival: Arrival = {

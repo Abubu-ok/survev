@@ -329,10 +329,11 @@ interface BattleRead {
 const NO_READ: BattleRead = { range: 0, strafe: 1, cover: 0, chase: 0, flank: false, why: [] };
 
 /**
- * Habits only the classic bots have: tested against the probability bots too, they made no difference alone and
- * cost them in squads (their fights go by the rolls in probabilityBots.ts instead)
+ * Habits only the classic bots have (the probability bots' fights go by the rolls in probabilityBots.ts instead).
+ * Backing off to reload and not being caught healing used to be here too, but without them probability bots walked
+ * at people with an empty gun and finished their heals while being shot
  */
-const CLASSIC_ONLY = new Set<string>(["reloadBackOff", "healCancel", "hurtPass", "quickHeal"]);
+const CLASSIC_ONLY = new Set<string>(["hurtPass"]);
 
 /** Fight habits (switches, for testing each one against the bots without it). */
 const BATTLE = {
@@ -1626,6 +1627,8 @@ export class SquadComms {
     private sightings = new Map<number, Map<Player, Sighting>>();
     private lastGroupPing = new Map<string, number>();
     private seenEmotes = new WeakSet<object>();
+    /** what a bot meant by an emote it had to say as a potato or tomato (see botEmote) */
+    private meant = new WeakMap<object, string>();
     private leaders = new Map<number, { leader?: Player; time: number }>();
     private planners = new Map<number, { planner?: Player; time: number }>();
     /** the current plan of each squad, by group id */
@@ -2372,7 +2375,8 @@ export class SquadComms {
         for (const e of this.game.playerBarn.emotes) {
             if (this.seenEmotes.has(e)) continue;
             this.seenEmotes.add(e);
-            const type = e.type.startsWith("emote_ammo") ? "ammo" : PING_TO_CALL[e.type];
+            const said = this.meant.get(e) ?? e.type;
+            const type = said.startsWith("emote_ammo") ? "ammo" : PING_TO_CALL[said];
             const from = this.game.objectRegister.getById(e.playerId);
             if (from?.__type !== ObjectType.Player || from.dead) continue;
             if (!type) {
@@ -2409,11 +2413,25 @@ export class SquadComms {
         if (last !== undefined && this.time - last < minGap) return false;
         this.lastGroupPing.set(key, this.time);
         const msg = new net.EmoteMsg();
-        msg.type = type;
+        msg.type = this.botEmote(type);
         msg.isPing = type.startsWith("ping_");
         msg.pos = v2.create(math.clamp(pos.x, 0, 1024), math.clamp(pos.y, 0, 1024));
-        from.emoteFromMsg(msg);
+        if (msg.type === type) {
+            from.emoteFromMsg(msg);
+            return true;
+        }
+        // said as a potato or tomato (which needn't be on the bot's emote wheel, like its feelings: see express),
+        // and teammates still get what was meant
+        const emotes = this.game.playerBarn.emotes;
+        this.game.playerBarn.addEmote(msg.type, from.__id);
+        this.meant.set(emotes[emotes.length - 1], type);
         return true;
+    }
+
+    /** The emote a bot says: in potato modes only ever a potato or a tomato (map pings are left alone). */
+    botEmote(type: string): string {
+        if (!this.game.map.potatoMode || !type.startsWith("emote_")) return type;
+        return Math.random() < 0.5 ? "emote_potato" : "emote_tomato";
     }
 
     report(by: Player, enemy: Player) {
@@ -4155,12 +4173,13 @@ export class OfflineBot {
         const sk = this.skill;
         const inv = p.invManager;
         const enemyDist = this.target ? v2.distance(p.pos, this.target.pos) : Infinity;
-        // caught mid heal: someone in view is hitting us. Seconds more at half speed with no gun up is how that
-        // ends (one in seven deaths), so put it away and fight back; it gets finished once things are quiet again
+        // caught mid heal or boost: someone is hitting us, seen or not. Seconds more at half speed with no gun up is
+        // how that ends (one in seven deaths), so put it away and fight back or get out; it gets finished once
+        // things are quiet again (better players do this more: see uses)
+        const beingHit = this.comms.time - this.hurtAt < 0.5 && !this.game.gas.isInGas(p.pos);
         if (
-            p.actionType === GameConfig.Action.UseItem && !p.downed && this.target && this.targetVisible
-            && !this.target.downed && isArmed(this.target) && enemyDist < 30 && this.comms.time - this.hurtAt < 0.5
-            && p.action.duration - p.action.time > 1.2 && !this.game.gas.isInGas(p.pos) && this.uses("healCancel")
+            p.actionType === GameConfig.Action.UseItem && !p.downed && beingHit
+            && p.action.duration - p.action.time > 0.6 && this.uses("healCancel")
         ) {
             this.inputs.push(Input.Cancel);
             return;
@@ -4169,11 +4188,15 @@ export class OfflineBot {
         // ducked in behind cover to heal: out of their sight is enough, even with them close
         const tucked = this.duck === "heal" && !this.targetVisible && !!this.fightCover
             && v2.distance(p.pos, this.fightCover) < 1.5 && enemyDist > 8;
-        const safe = !this.target
+        // hit a moment ago (even by someone we can't see): starting a heal now just gets it cut short, or us killed
+        // halfway through it. Better players wait longer for it to go quiet (half a second at level 1, 3 at 10)
+        const hurtLately = this.comms.time - this.hurtAt < 0.5 + 2.5 * sk.strategy;
+        const safe = (!this.target
             || (!this.targetVisible && enemyDist > 15)
             || enemyDist > 35
             || (this.retreating && !this.targetVisible)
-            || tucked;
+            || tucked)
+            && (!hurtLately || tucked);
         const gas = this.game.gas;
         const inGas = gas.isInGas(p.pos);
         const count = (item: string) => (inv.isValid(item) ? inv.get(item) : 0);
@@ -6979,7 +7002,10 @@ export class OfflineBot {
         if (Math.random() > chance * (0.6 + this.chatty * 0.4)) return;
         const list = FEELINGS[feeling];
         this.emoteAt = now;
-        this.game.playerBarn.addEmote(list[Math.floor(Math.random() * list.length)], this.player.__id);
+        this.game.playerBarn.addEmote(
+            this.comms.botEmote(list[Math.floor(Math.random() * list.length)]),
+            this.player.__id,
+        );
     }
 
     /** Notices what just happened to us and the squad (a kill, getting downed or picked up, a teammate lost). */
@@ -7021,7 +7047,7 @@ export class OfflineBot {
                 const friendly = FEELINGS[Math.random() < 0.5 ? "happy" : "hello"];
                 this.emoteAt = now;
                 this.game.playerBarn.addEmote(
-                    Math.random() < 0.5 ? reply.type : util.randomItem([...friendly]),
+                    this.comms.botEmote(Math.random() < 0.5 ? reply.type : util.randomItem([...friendly])),
                     p.__id,
                 );
                 return;
@@ -7534,12 +7560,14 @@ export class OfflineBot {
     huntTheHunted() {
         const p = this.player;
         const sk = this.skill;
-        if (!this.game.map.sniperMode || this.target || p.downed || p.role === "the_hunted") return;
+        if (!this.game.map.sniperMode || this.target || p.downed || p.role === "the_hunted" || p.huntedExtra) return;
         const now = this.comms.time;
         if (this.huntPos && now < this.huntUntil) return;
         if (now < this.huntCheckAt) return;
         this.huntCheckAt = now + 4;
-        const hunted = this.game.playerBarn.livingPlayers.find((o) => o.role === "the_hunted" && this.isHostile(o));
+        const hunted = this.game.playerBarn.livingPlayers.find((o) =>
+            (o.role === "the_hunted" || o.huntedExtra) && this.isHostile(o)
+        );
         if (!hunted || hunted.downed) return;
         const d = v2.distance(hunted.pos, p.pos);
         if (d > 250 || this.deadly(hunted.pos)) return;
@@ -10162,7 +10190,7 @@ export class OfflineBotManager {
  * Where the player's custom bots go: with the player, against them, or in their own numbered squads (bots sharing a
  * number fight together, never with the player). Solo free-for-all has no sides, so it leaves them where they land.
  */
-export function customPlacer(game: Game, human: Player | undefined) {
+export function customPlacer(game: Game, human: Player | undefined, expected = game.map.mapDef.gameMode.maxPlayers) {
     const pb = game.playerBarn;
     const size = game.teamMode;
     const faction = game.map.factionMode;
@@ -10173,8 +10201,18 @@ export function customPlacer(game: Game, human: Player | undefined) {
     const enemySide = () =>
         pb.teams.filter((t) => t !== human?.team).sort((a, b) => a.players.length - b.players.length)[0]?.id;
 
+    // a side is full at its share of everyone expected in the match
+    const cap = Math.max(1, Math.ceil(expected / Math.max(1, pb.teams.length)));
+
     return (team: number): { groupHash?: string; teamId?: number } | undefined => {
-        if (!team || !human || (!game.isTeamMode && !faction)) return undefined;
+        if (!game.isTeamMode && !faction) return undefined;
+        // Random in faction modes: really any side (that isn't full yet), each bot on its own. Not the smallest
+        // side, which put a few named bots one on each enemy side every time, and the first ones in our squad
+        if (!team && faction) {
+            const open = pb.teams.filter((t) => t.players.length < cap);
+            return { teamId: util.randomItem(open.length ? open : pb.teams).id };
+        }
+        if (!team || !human) return undefined;
         if (team === CUSTOM_TEAM.mine) {
             if (game.isTeamMode && room(human.group)) return { groupHash: human.group!.hash, teamId: human.team?.id };
             // our squad is full: in faction modes they still fight on our side

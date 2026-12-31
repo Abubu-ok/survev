@@ -33,10 +33,13 @@ type Category = "aggr" | "retreat" | "hide";
 /** Every chance the probability bots roll, for a level 4-5 bot (see probAt for other levels). */
 export const PROB_RULES = {
     // --- going into melee, with the enemy within swinging range (rolled once each time it comes up) ---
-    /** out of ammo, holding a melee weapon */
-    meleeEmptyWithMelee: { p: 0.5, trend: 1 },
-    /** out of ammo, only fists */
-    meleeEmptyFists: { p: 0.1, trend: 0 },
+    /**
+     * gun empty (ammo left to reload with), holding a melee weapon. A mistake that better players make less: it
+     * used to go up with level, and level 10s pulled out the melee most times their magazine ran dry
+     */
+    meleeEmptyWithMelee: { p: 0.5, trend: -1 },
+    /** gun empty (ammo left to reload with), only fists */
+    meleeEmptyFists: { p: 0.1, trend: -1 },
     /** ammo left, holding a melee weapon */
     meleeAmmoWithMelee: { p: 0.3, trend: -1 },
     /** ammo left, only fists */
@@ -47,12 +50,15 @@ export const PROB_RULES = {
     fistsVsFists: { p: 0.5, trend: 0 },
     /** no gun, only fists, against a gun */
     fistsVsGun: { p: 0.15, trend: -1 },
-    /** the enemy is knocked or nearly dead, or our gun is (nearly) empty: finish with melee instead of reloading */
-    finishWithFists: { p: 0.6, trend: 0 },
+    /**
+     * the enemy is knocked or nearly dead, or our gun is nearly empty: finish with melee instead of shooting. A
+     * mistake: the walk up is where they (or their friends) get the kill, so better players do it much less
+     */
+    finishWithFists: { p: 0.4, trend: -1 },
     /** right after a full shotgun hit (or another big hit) with them close: out with the melee */
     comboMelee: { p: 0.1, trend: 1, cat: "aggr" },
-    /** added to each melee chance above while adrenaline is over half */
-    adrenalineMelee: { p: 0.1, trend: 0 },
+    /** added to each melee chance above while adrenaline is over half (less at higher levels) */
+    adrenalineMelee: { p: 0.1, trend: -1 },
     /** going in with melee from a few steps further out (left open in the spec: tune it here) */
     meleeGeneral: { p: 0.05, trend: 0 },
 
@@ -94,7 +100,9 @@ export const PROB_RULES = {
 
     // --- general ---
     /** low: back off (still shooting), heal, and come back, instead of fighting to the death */
-    retreatHeal: { p: 0.3, trend: 1, cat: "retreat" },
+    retreatHeal: { p: 0.5, trend: 1, cat: "retreat" },
+    /** low, but the enemy is as low or lower: push them for the kill instead of backing off (once per enemy, per low spell) */
+    pushLowEnemy: { p: 0.7, trend: 1, cat: "aggr" },
     /** runs away from someone it sees, whatever happens */
     panicRun: { p: 0.05, trend: -1, cat: "retreat" },
     /** camps in a bush for an ambush (rolled every half minute with nothing going on) */
@@ -283,6 +291,9 @@ export function missScaleAt(level: number): number {
 const LOW_HEALTH = 35;
 /** Centre-to-centre distance counted as melee range. */
 const MELEE_RANGE = 4.5;
+/** When melee comes up, closest last: a decision to stay on the gun is rolled again only somewhere closer. */
+const MELEE_BANDS = { near: 1, finish: 2, close: 3, downed: 4, combo: 5 };
+type MeleeBand = keyof typeof MELEE_BANDS;
 
 function gunOf(type: string): GunDef | undefined {
     const def = GameObjectDefs.typeToDefSafe(type);
@@ -365,7 +376,7 @@ export class ProbBrain {
     private leadRollAt = 0;
 
     /** the melee choice for this target and situation, and until when it holds */
-    private melee?: { target: Player; band: string; want: boolean; until: number };
+    private melee?: { target: Player; band: MeleeBand; want: boolean; until: number };
     /** going in (or not) without a gun against this target */
     private brawl?: { target: Player; fight: boolean; until: number };
     /** target health last tick, to see a big hit land */
@@ -387,6 +398,8 @@ export class ProbBrain {
     private retreatSeen = false;
     /** this low spell: backing off to heal, or fighting on */
     private lowRoll?: boolean;
+    /** this low spell: whether we push each enemy who's as low as us */
+    private lowPush = new Map<Player, boolean>();
     /** the specials we already rolled for in this low spell */
     private lowRolled = new Set<string>();
     /** enemy squads (by group) we push alone anyway, or not */
@@ -791,18 +804,20 @@ export class ProbBrain {
             this.melee = undefined;
             return false;
         }
+        // no ammo at all (the matrix's "out of ammo" case): melee is all there is
         if (!hasFirearm(p)) return true;
         const d = v2.distance(p.pos, t.pos);
         const item = p.weapons[WeaponSlot.Melee].type !== "fists";
         const cur = ammoOf(p, p.curWeapIdx);
         const loaded = GUN_SLOTS.some((sl) => ammoOf(p, sl).mag > 0);
-        const short = !!cur.def && cur.mag <= Math.max(1, cur.def.maxClip * 0.2);
+        const short = !!cur.def && cur.mag > 0 && cur.mag <= Math.max(1, cur.def.maxClip * 0.2);
 
-        let band: string | undefined;
+        let band: MeleeBand | undefined;
         let chance = 0;
         let hold = 3;
         if (t.downed) {
-            if (d < 12) {
+            // (not with their friends about to punish the walk up)
+            if (d < 12 && bot.coastClear()) {
                 band = "downed";
                 chance = this.p("finishWithFists");
                 hold = 10;
@@ -812,10 +827,9 @@ export class ProbBrain {
             chance = loaded
                 ? this.p(item ? "meleeAmmoWithMelee" : "meleeAmmoFists")
                 : this.p(item ? "meleeEmptyWithMelee" : "meleeEmptyFists");
-            // nearly dead, or our gun's nearly (not quite) empty: finishing them off with melee instead of reloading
-            // (quite empty is the matrix's own case above)
-            if (t.health < 25 || (short && loaded)) chance = Math.max(chance, this.p("finishWithFists"));
-        } else if (d < 7 && (t.health < 25 || short)) {
+            // nearly dead, or the last couple of rounds: finishing them off with melee
+            if (t.health < 25 || short) chance = Math.max(chance, this.p("finishWithFists"));
+        } else if (d < 7 && t.health < 25) {
             band = "finish";
             chance = this.p("finishWithFists");
         } else if (d < 9 && item) {
@@ -823,9 +837,16 @@ export class ProbBrain {
             chance = this.p("meleeGeneral");
         }
 
+        // The choice holds a few seconds. Going in, it holds while they're still about in reach: a step out of a band
+        // used to mean back to the gun, then the melee again, and every swap's delay left the bot doing neither
+        // (pulling out the melee and never swinging). Staying on the gun, only somewhere closer is a new roll
         const m = this.melee;
-        if (m && (m.target !== t || now > m.until || d > 9 || (m.band !== band && m.band !== "combo"))) {
-            this.melee = undefined;
+        if (m) {
+            const over = m.target !== t || now > m.until || d > 9 || (m.band === "downed") !== t.downed;
+            const keep = m.want
+                ? m.band === "downed" || d <= MELEE_RANGE + 2.5
+                : !band || MELEE_BANDS[band] <= MELEE_BANDS[m.band];
+            if (over || !keep) this.melee = undefined;
         }
         if (this.melee) return this.melee.want;
         if (!band) return false;
@@ -902,6 +923,7 @@ export class ProbBrain {
         if (!low && p.health > 65) {
             this.lowRoll = undefined;
             this.lowRolled.clear();
+            this.lowPush.clear();
         }
 
         // alone against a whole squad: hang back, unless this one pushes anyway
@@ -936,6 +958,15 @@ export class ProbBrain {
         const now = this.now;
         this.retreatWhy = undefined;
         if (p.health < LOW_HEALTH) {
+            // they're as low as we are (or lower): that's the time to push for the kill, not to turn our back
+            if (target.downed || target.health < Math.max(25, p.health)) {
+                let push = this.lowPush.get(target);
+                if (push === undefined) {
+                    push = this.roll("pushLowEnemy");
+                    this.lowPush.set(target, push);
+                }
+                if (push) return false;
+            }
             this.lowRoll ??= this.roll("retreatHeal");
             if (this.lowRoll && canHeal) {
                 this.retreatWhy = "heal";

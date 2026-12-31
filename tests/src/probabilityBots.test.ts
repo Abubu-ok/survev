@@ -249,7 +249,7 @@ test("Probability bots get an archetype by level, which scales how often they pu
     expect(tac.p("pushSquad")).toBeCloseTo(probAt("pushSquad", 5));
     expect(agg.p("pushOnReload")).toBeCloseTo(probAt("pushOnReload", 5) * 1.6);
     expect(agg.p("retreatHeal")).toBeCloseTo(probAt("retreatHeal", 5) * 0.4);
-    expect(pas.p("retreatHeal")).toBeCloseTo(probAt("retreatHeal", 5) * 2);
+    expect(pas.p("retreatHeal")).toBeCloseTo(Math.min(0.95, probAt("retreatHeal", 5) * 2));
     expect(pas.p("cover")).toBeCloseTo(probAt("cover", 5) * 1.5);
     expect(pas.p("pushSquad")).toBeCloseTo(probAt("pushSquad", 5) * 0.4);
     // never quite certain either way...
