@@ -62,7 +62,7 @@ const cfg = {
 if (e.DATABASE_URL) {
     const u = new URL(e.DATABASE_URL);
     const mode = u.searchParams.get("sslmode");
-    // (an internal host name, like Render's own "dpg-..." ones, has no dot and needs no TLS)
+    // (an internal host name, like the Render "dpg-..." ones, has no dot and needs no TLS)
     const ssl = mode ? mode !== "disable" : e.DATABASE_SSL ? e.DATABASE_SSL === "true" : u.hostname.includes(".");
     cfg.database = {
         enabled: true,
