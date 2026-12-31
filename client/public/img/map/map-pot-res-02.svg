@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="144"
+   height="144"
+   viewBox="0 0 38.1 38.1"
+   version="1.1"
+   id="svg3"
+   sodipodi:docname="map-pot-res-02.svg"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs3" />
+  <sodipodi:namedview
+     id="namedview3"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:zoom="5.3680556"
+     inkscape:cx="72.093144"
+     inkscape:cy="72"
+     inkscape:window-width="1920"
+     inkscape:window-height="991"
+     inkscape:window-x="-9"
+     inkscape:window-y="-9"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg3" />
+  <g
+     fill="#af471d"
+     id="g3"
+     style="fill:#d89d1d;fill-opacity:1">
+    <path
+       d="M17.263 26.055c-2.017-3.833-4.504-3.295-4.504-3.295-2.756.337-3.43 1.884-3.43 1.884s3.296 3.63 7.53 4.503c0 0-1.185-1.362.363-2.237z"
+       stroke="#000"
+       stroke-width=".59470505"
+       id="path1"
+       style="fill:#d89d1d;fill-opacity:1" />
+    <path
+       d="M8.882 14.307a8.772 8.772 0 0 0 4.471 4.331 8.772 8.772 0 0 0 12.069-9.716l-.59.33-1.295-.306c.373 1.596.43 3.28-.515 4.93-2.1 3.308-5.67 4.454-8.678 3.46-1.927-.826-3.643-2.296-4.382-4.258l-.604 1.074z"
+       stroke="#191919"
+       stroke-width=".56480433"
+       id="path2"
+       style="fill:#d89d1d;fill-opacity:1" />
+    <path
+       d="M25.51 25.99s2.245-2.25 3.806-10.919c0 0-4.307 7.291-8.856 10.084 0 0 3.686-.595 5.05.836z"
+       stroke="#000"
+       stroke-width=".59470505"
+       id="path3"
+       style="fill:#d89d1d;fill-opacity:1" />
+  </g>
+</svg>

@@ -109,7 +109,7 @@ export class RiverCreator {
         }
     }
 
-    create(riverWidth: number, isFactionRiver: boolean): Vec2[] {
+    create(riverWidth: number, isFactionRiver: boolean,): Vec2[] {
         const start = this.getStartPoint(isFactionRiver);
         const end = this.getEndPoint(start, isFactionRiver);
 
@@ -132,7 +132,7 @@ export class RiverCreator {
                 // not the cleanest but forces the factionRiver to be straight...
                 // since the first midpoint of the river determines its overall structure
                 // will replace will a cleaner solution when i figure out one lmao
-                if (isFactionRiver && i == 0) {
+                if ((isFactionRiver) && i == 0) {
                     midPoint = v2.add(
                         v2.midpoint(lastPoint, nextPoint),
                         util.randomPointInCircle(16, this.randomGenerator),

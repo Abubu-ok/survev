@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="700"
+   height="1200"
+   viewBox="0 0 185.20794 317.50096"
+   version="1.1"
+   id="svg19"
+   sodipodi:docname="map-bunker-harpsichord-chamber-ceiling-01a.svg"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview19"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:zoom="0.65696339"
+     inkscape:cx="-41.098181"
+     inkscape:cy="445.23029"
+     inkscape:window-width="1920"
+     inkscape:window-height="991"
+     inkscape:window-x="-9"
+     inkscape:window-y="-9"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg19" />
+  <defs
+     id="defs10">
+    <pattern
+       inkscape:collect="always"
+       xlink:href="#h"
+       id="pattern26"
+       patternTransform="matrix(0.06615,0,0,0.06615,-24.275869,177.83201)" />
+    <pattern
+       xlink:href="#a"
+       id="h"
+       patternTransform="matrix(0.06615,0,0,0.06615,-24.275869,177.83201)" />
+    <pattern
+       xlink:href="#a"
+       id="g"
+       patternTransform="matrix(0.06615,0,0,0.06615,56.158131,249.79901)" />
+    <pattern
+       xlink:href="#b"
+       id="a"
+       patternTransform="translate(-159.834 378.683) scale(.06615)" />
+    <pattern
+       patternUnits="userSpaceOnUse"
+       width="32"
+       height="32"
+       patternTransform="translate(-159.834 378.683) scale(.26458)"
+       id="b">
+      <path
+         fill="none"
+         stroke-width="3.78"
+         d="M0 0h32v32H0z"
+         id="path3" />
+      <path
+         fill="none"
+         stroke-width="4"
+         d="M0 0h32v32H0z"
+         id="path4" />
+      <path
+         d="M16 0v32M0 16h32"
+         fill="none"
+         stroke="#000"
+         stroke-width="4"
+         id="path5" />
+    </pattern>
+    <clipPath
+       id="f">
+      <path
+         d="M 169.333,76.2 152.4,93.133 V 76.198 l 16.931,-16.934 z"
+         fill="#3f3c34"
+         stroke-width="2.117"
+         stroke-opacity="0.706"
+         id="path6" />
+    </clipPath>
+    <clipPath
+       id="e">
+      <path
+         d="M 169.333,76.2 H 313.267 L 296.997,93.132 152.4,93.133 Z"
+         fill="#3a3a3a"
+         stroke-width="2.117"
+         stroke-opacity="0.706"
+         id="path7" />
+    </clipPath>
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath25">
+      <path
+         d="m 34.990132,29.666012 h 25.4 v 25.4 h -25.4 z"
+         fill="url(#h)"
+         id="path26"
+         style="fill:url(#pattern26);stroke-width:1" />
+    </clipPath>
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath2">
+      <path
+         d="M 23.896339,200.883 6.9643411,217.816 -118.5799,217.7982 l -16.933,-16.933 z"
+         fill="#3f3c34"
+         stroke-width="2.117"
+         stroke-opacity="0.706"
+         id="path2"
+         sodipodi:nodetypes="ccccc" />
+    </clipPath>
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath3">
+      <path
+         d="m -130.2,200.883 16.932,16.933 -0.0692,183.63504 -16.932,16.934 z"
+         fill="#3f3c34"
+         stroke-width="2.117"
+         stroke-opacity="0.706"
+         id="path8"
+         sodipodi:nodetypes="ccccc" />
+    </clipPath>
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath8">
+      <path
+         d="m 296.30783,76.82211 0.37707,184.39588 16.932,16.934 -0.37707,-218.262881 z"
+         fill="#3a3a3a"
+         stroke-width="2.117"
+         stroke-opacity="0.706"
+         id="path9"
+         sodipodi:nodetypes="ccccc" />
+    </clipPath>
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath9">
+      <path
+         d="m -4.2573739,220.30919 16.9320009,-16.93299 126.087513,-0.39377 16.934,16.93399 z"
+         fill="#3a3a3a"
+         stroke-width="2.117"
+         stroke-opacity="0.706"
+         id="path10"
+         sodipodi:nodetypes="ccccc" />
+    </clipPath>
+    <clipPath
+       clipPathUnits="userSpaceOnUse"
+       id="clipPath1">
+      <path
+         d="M 11.015941,76.304792 11.125608,260.33407 137.39601,259.86885 137.37241,76.248515 Z"
+         fill="#565656"
+         stroke-width="1.682"
+         stroke-opacity="0.706"
+         id="path13"
+         sodipodi:nodetypes="ccccc" />
+    </clipPath>
+  </defs>
+  <path
+     d="m -4.2573327,220.31543 16.9319997,-16.933 126.100063,-0.38737 16.934,16.934 c -62.979412,0.11154 -103.151053,0.43707 -159.9660627,0.38627 z"
+     clip-path="url(#clipPath9)"
+     fill="#3a3a3a"
+     stroke-width="2.117"
+     stroke="#000000"
+     id="path11"
+     sodipodi:nodetypes="cccccc"
+     transform="translate(3.8620425,-2.2720351)" />
+  <path
+     d="m 296.29566,76.825164 0.39525,184.396566 16.932,16.934 -0.39421,-218.263566 z"
+     clip-path="url(#clipPath8)"
+     fill="#3a3a3a"
+     stroke-width="2.117"
+     stroke="#000000"
+     id="path12"
+     transform="translate(-153.986,-60.336457)"
+     sodipodi:nodetypes="ccccc" />
+  <path
+     d="m 115.42413,101.63201 h 25.4 v 25.4 h -25.4 z"
+     fill="url(#g)"
+     id="path15"
+     clip-path="url(#clipPath25)" />
+  <path
+     transform="translate(130.32254,-200.90133)"
+     clip-path="url(#clipPath3)"
+     d="m -130.2,200.883 16.932,16.933 -0.0784,183.64908 -16.932,16.934 z"
+     fill="#3a3a3a"
+     stroke="#000000"
+     stroke-width="2.117"
+     id="path17"
+     sodipodi:nodetypes="ccccc" />
+  <path
+     transform="translate(135.55813,-200.85099)"
+     clip-path="url(#clipPath2)"
+     d="m 23.903469,200.90817 -16.9320003,16.933 -125.5118187,-0.0504 -16.933,-16.933 z"
+     fill="#3a3a3a"
+     stroke="#000000"
+     stroke-width="2.117"
+     id="path18"
+     sodipodi:nodetypes="ccccc" />
+  <path
+     d="M 11.247331,76.263088 11.133924,260.33909 137.39844,259.87262 137.51124,76.286079 Z"
+     clip-path="url(#clipPath1)"
+     fill="#565656"
+     stroke-width="2.117"
+     stroke="#000000"
+     id="path19"
+     sodipodi:nodetypes="ccccc"
+     transform="translate(5.3571311,-59.233987)" />
+</svg>

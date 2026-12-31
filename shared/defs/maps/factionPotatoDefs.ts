@@ -100,6 +100,7 @@ const mapDef: PartialMapDef = {
     /* STRIP_FROM_PROD_CLIENT:START */
     gameConfig: {
         planes: {
+            factionGoldAirdrop: "airdrop_crate_04po",
             crates: [
                 { name: "airdrop_crate_03po", weight: 1110 },
                 { name: "airdrop_crate_03dev", weight: 1 },
@@ -142,6 +143,35 @@ const mapDef: PartialMapDef = {
                                                 weight: 0.2,
                                             },
                                         ]),
+                                        [FactionTeam.Green]: util.weightedRandom([
+                                            {
+                                                type: "m4a1",
+                                                ammo: 40,
+                                                fillInv: true,
+                                                weight: 0.8,
+                                            },
+                                            {
+                                                type: "potato_smg",
+                                                ammo: 40,
+                                                fillInv: false,
+                                                weight: 0.2,
+                                            },
+                                        ]),
+                                        [FactionTeam.Orange]: util.weightedRandom([
+                                            {
+                                                type: "grozas",
+                                                ammo: 40,
+                                                fillInv: true,
+                                                weight: 0.8,
+                                            },
+                                            {
+                                                type: "potato_smg",
+                                                ammo: 40,
+                                                fillInv: false,
+                                                weight: 0.2,
+                                            },
+                                        ]),
+                                        
                                     },
                                     teamcolor,
                                 ),
@@ -215,6 +245,46 @@ const mapDef: PartialMapDef = {
                                                 weight: 0.4,
                                             },
                                         ]),
+                                        [FactionTeam.Green]: util.weightedRandom([
+                                            {
+                                                type: "m249",
+                                                ammo: 100,
+                                                fillInv: true,
+                                                weight: 0.3,
+                                            },
+                                            {
+                                                type: "pkp",
+                                                ammo: 200,
+                                                fillInv: true,
+                                                weight: 0.3,
+                                            },
+                                            {
+                                                type: "potato_lmg",
+                                                ammo: 150,
+                                                fillInv: false,
+                                                weight: 0.4,
+                                            },
+                                        ]),
+                                        [FactionTeam.Orange]: util.weightedRandom([
+                                            {
+                                                type: "m249",
+                                                ammo: 100,
+                                                fillInv: true,
+                                                weight: 0.3,
+                                            },
+                                            {
+                                                type: "pkp",
+                                                ammo: 200,
+                                                fillInv: true,
+                                                weight: 0.3,
+                                            },
+                                            {
+                                                type: "potato_lmg",
+                                                ammo: 150,
+                                                fillInv: false,
+                                                weight: 0.4,
+                                            },
+                                        ]),
                                     },
                                     teamcolor,
                                 ),
@@ -240,6 +310,7 @@ const mapDef: PartialMapDef = {
             { name: "556mm", count: 60, weight: 3 },
             { name: "12gauge", count: 10, weight: 3 },
             { name: "45acp", count: 60, weight: 3 },
+            { name: "22", count: 60, weight: 3 },
         ],
         tier_ammo_crate: [
             { name: "9mm", count: 60, weight: 3 },
@@ -249,6 +320,7 @@ const mapDef: PartialMapDef = {
             { name: "45acp", count: 10, weight: 3 },
             { name: "50AE", count: 21, weight: 1 },
             { name: "308sub", count: 5, weight: 1 },
+            { name: "22", count: 60, weight: 3 },
         ],
         tier_airdrop_ammo: [
             { name: "9mm", count: 60, weight: 1 },
@@ -256,6 +328,7 @@ const mapDef: PartialMapDef = {
             { name: "556mm", count: 60, weight: 3 },
             { name: "12gauge", count: 10, weight: 3 },
             { name: "45acp", count: 60, weight: 3 },
+            { name: "22", count: 60, weight: 3 },
         ],
         tier_armor: [
             { name: "helmet01", count: 1, weight: 9 },

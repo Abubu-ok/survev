@@ -502,14 +502,15 @@ export const ObjectSerializeFns: {
     },
     [ObjectType.Loot]: {
         serializedPartialSize: 4,
-        serializedFullSize: 5,
+        serializedFullSize: 6,
         /* STRIP_FROM_PROD_CLIENT:START */
         serializePart: (s, data) => {
             s.writeMapPos(data.pos);
         },
         serializeFull: (s, data) => {
             s.writeGameType(data.type);
-            s.writeUint8(data.count);
+            // 16 bits: a dead player's whole stack drops at once (750 .22, 510 9mm)
+            s.writeUint16(data.count);
             s.writeBits(data.layer, 2);
             s.writeBoolean(data.isOld);
             s.writeBoolean(data.isPreloadedGun);
@@ -525,7 +526,7 @@ export const ObjectSerializeFns: {
         },
         deserializeFull: (s, data) => {
             data.type = s.readGameType();
-            data.count = s.readUint8();
+            data.count = s.readUint16();
             data.layer = s.readBits(2);
             data.isOld = s.readBoolean();
             data.isPreloadedGun = s.readBoolean();

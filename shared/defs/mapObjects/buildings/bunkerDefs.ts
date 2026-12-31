@@ -2,7 +2,7 @@ import { collider } from "../../../utils/collider.ts";
 import { type DeepPartial, util } from "../../../utils/util.ts";
 import { v2 } from "../../../utils/v2.ts";
 import { randomObstacleType } from "../mapObjectHelpers.ts";
-import type { BuildingDef } from "./buildingDefs.ts";
+import type { BuildingChildObjType, BuildingDef } from "./buildingDefs.ts";
 
 function createBunkerStairs(overrides: DeepPartial<BuildingDef>): BuildingDef {
     const baseDef: BuildingDef = {
@@ -85,6 +85,9 @@ function createBunkerStairs(overrides: DeepPartial<BuildingDef>): BuildingDef {
 }
 
 export const BunkerDefs: Record<string, BuildingDef> = {
+    bunker_pillbox_stairs_01: createBunkerStairs({}),
+    bunker_pillbox_stairs_02: createBunkerStairs({}),
+
     bunker_chrys_01: {
         type: "building",
         map: {
@@ -2819,7 +2822,127 @@ export const BunkerDefs: Record<string, BuildingDef> = {
                 ori: 3,
             },
             {
-                type: "crate_07b",
+                type: "crate_07b", 
+                pos: v2.create(0, -4.5),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-7, -11),
+                scale: 0.9,
+                ori: 0,
+            },
+        ],
+    },
+    bunker_egg_sublevel_01ju: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 0,
+        floor: {
+            surfaces: [
+                {
+                    type: "bunker",
+                    collision: [
+                        collider.createAabbExtents(v2.create(0, -4.5), v2.create(10, 9)),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-egg-chamber-floor-01a.img",
+                    pos: v2.create(-0.15, -4.6),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-egg-chamber-floor-01b.img",
+                    pos: v2.create(0, 9.25),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(0, -4.5),
+                        v2.create(10, 9),
+                    ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-egg-chamber-ceiling-01.img",
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+            vision: { dist: 5, width: 3 },
+        },
+        mapObjects: [
+            {
+                type: "concrete_wall_ext_6",
+                pos: v2.create(0, 11.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(-3.5, 8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(3.5, 8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_4",
+                pos: v2.create(-7, 5.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_4",
+                pos: v2.create(7, 5.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_20",
+                pos: v2.create(-10.5, -3),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_20",
+                pos: v2.create(10.5, -3),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_24",
+                pos: v2.create(0, -14.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "house_door_02",
+                pos: v2.create(-2, 5),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "crate_07ju", 
                 pos: v2.create(0, -4.5),
                 scale: 1,
                 ori: 0,
@@ -7772,5 +7895,4008 @@ export const BunkerDefs: Record<string, BuildingDef> = {
                 ori: 1,
             },
         ],
+    },
+    bunker_fortress_01: {
+        type: "building",
+        map: {
+            display: true,
+            shapes: [
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(0, 0),
+                        v2.create(5.5, 2.5),
+                    ),
+                    color: 0x29414e,
+                },
+            ],
+        },
+        terrain: { grass: true, beach: false },
+        zIdx: 0,
+        floor: {
+            surfaces: [
+                {
+                    type: "container",
+                    collision: [
+                        collider.createAabbExtents(
+                            v2.create(2.5, 0),
+                            v2.create(8, 2.5),
+                        ),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-conch-floor-01.img",
+                    pos: v2.create(1.5, 0.1),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(0, 0),
+                        v2.create(5.5, 2.5),
+                    ),
+                    zoomOut: collider.createAabbExtents(
+                        v2.create(3, 0),
+                        v2.create(8, 2.5),
+                    ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-conch-ceiling-01.img",
+                    pos: v2.create(0, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+            vision: {},
+        },
+        mapObjects: [
+            {
+                type: "container_wall_top",
+                pos: v2.create(-5.45, 0),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "container_wall_side",
+                pos: v2.create(0.25, 2.3),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "container_wall_side",
+                pos: v2.create(0.25, -2.3),
+                scale: 1,
+                ori: 1,
+            },
+        ],
+    },
+    bunker_fortress_sublevel_01: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 1,
+        floor: {
+            surfaces: [
+                {
+                    type: "bunker",
+                    collision: [
+                        collider.createAabbExtents(v2.create(-3, -4.4), v2.create(13, 9)),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-fortress-chamber-floor-01a.img",
+                    pos: v2.create(0, -4.5),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-fortress-chamber-floor-01b.img",
+                    pos: v2.create(0, 9.25),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-hatchet-chamber-floor-01c.img",
+                    pos: v2.create(-15, -9.475),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(-3, -4.4),
+                        v2.create(13, 9.25),
+                    ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-hatchet-chamber-ceiling-01.img",
+                    pos: v2.create(-3, -4.5),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+            vision: { dist: 5, width: 3 },
+        },
+        mapObjects: [
+            {
+                type: "concrete_wall_ext_6",
+                pos: v2.create(0, 11.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_19",
+                pos: v2.create(-6.5, 16.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(-3.3, 8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_19",
+                pos: v2.create(6.5, 16.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(3.3, 8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(-8.5, 5.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(8.5, 5.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_20",
+                pos: v2.create(10.5, -6),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-10.5, -1),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_14",
+                pos: v2.create(-16, -7.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_25",
+                pos: v2.create(-3.5, -14.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "lab_door_locked_01",
+                pos: v2.create(-2, 5),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-3, 1),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "sandbags_02",
+                pos: v2.create(-2.5, -2),
+                scale: 0.9,
+                ori: 1,
+            },
+            {
+                type: "crate_02f",
+                pos: v2.create(-7, 2),
+                scale: 0.85,
+                ori: 3,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_19f",
+                pos: v2.create(-7, -2),
+                scale: 0.85,
+                ori: 3,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(6.75, -10.75),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(0, -11),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(7, -4),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "bunker_fortress_compartment_01",
+                pos: v2.create(-32, -1.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "bunker_fortress_compartment_02",
+                pos: v2.create(-63.5, -4),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "bunker_fortress_compartment_03",
+                pos: v2.create(-55, 20.5),
+                scale: 1,
+                ori: 0,
+            },
+        ],
+    },
+    bunker_fortress_compartment_01: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 2,
+        floor: {
+            surfaces: [
+                {
+                    type: "tile",
+                    collision: [
+                        collider.createAabbExtents(v2.create(0, 0), v2.create(16, 13)),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-01.img",
+                    pos: v2.create(0, 0.5),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(0, 0),
+                        v2.create(16, 12.5),
+                    ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-hatchet-compartment-ceiling-01.img",
+                    pos: v2.create(0, 0),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+        },
+        mapObjects: [
+            {
+                type: "metal_wall_ext_thicker_13",
+                pos: v2.create(10.5, 2),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_11",
+                pos: v2.create(3.5, 7),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(-3.5, 14.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_21",
+                pos: v2.create(-10.5, 6),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_32",
+                pos: v2.create(0, -13),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_14",
+                pos: v2.create(-16, -6),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(16, -7.5),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(-16, -7.5),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(-9, 12.5),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "metal_wall_ext_10",
+                pos: v2.create(8.65, -0.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_10",
+                pos: v2.create(3, 5.15),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "locker_02",
+                pos: v2.create(0.5, 5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ locker_01: 7, locker_03: 1 }),
+                pos: v2.create(5.5, 5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ locker_01: 7, locker_03: 1 }),
+                pos: v2.create(8.5, 2),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: randomObstacleType({ locker_01: 7, locker_03: 1 }),
+                pos: v2.create(8.5, -3),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(1.5, -0.5),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(1.5, -5),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "fire_ext_01",
+                pos: v2.create(0.5, -11.25),
+                scale: 0.9,
+                ori: 1,
+            },
+            {
+                type: "case_11",
+                pos: v2.create(-7.5, -5),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "mil_crate_06",
+                pos: v2.create(-7.5, 0),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-12.5, -9.5),
+                scale: 0.85,
+                ori: 1,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-7, 8.5),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+        ],
+    },
+    bunker_fortress_compartment_02: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 2,
+        floor: {
+            surfaces: [
+                {
+                    type: "tile",
+                    collision: [
+                        collider.createAabbExtents(v2.create(0, 0), v2.create(16, 15)),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-02a.img",
+                    pos: v2.create(4, -8.25),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-02b.img",
+                    pos: v2.create(0.75, 6),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-02c.img",
+                    pos: v2.create(-14, 0.5),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-02d.img",
+                    pos: v2.create(-6.27, 14.25),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(-0.5, 0),
+                        v2.create(16, 15),
+                    ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-hatchet-compartment-ceiling-02.img",
+                    pos: v2.create(-0.5, -0.5),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+        },
+        mapObjects: [
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(11.5, -10.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_13",
+                pos: v2.create(10, 4.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_11",
+                pos: v2.create(3, 9.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(6, -13),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_12",
+                pos: v2.create(-1.5, -16.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(-9, -13.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_11",
+                pos: v2.create(-13, -8.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_15",
+                pos: v2.create(-17, 0.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_6",
+                pos: v2.create(-12.5, 6.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_15",
+                pos: v2.create(-11, 14.5),
+                scale: 1,
+                ori: 0,
+            },
+            // {
+            //     type: "metal_wall_ext_thicker_25",
+            //     pos: v2.create(-11, 20.5),
+            //     scale: 1,
+            //     ori: 0,
+            // },
+            {
+                type: "metal_wall_ext_thicker_14",
+                pos: v2.create(-4, 15),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(-5.5, 15),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(3, 2.5),
+                scale: 0.85,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-7.5, 11),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "control_panel_06",
+                pos: v2.create(2, 6.25),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "control_panel_06",
+                pos: v2.create(6.75, 1.5),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-3, 6.20),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "mil_crate_04",
+                pos: v2.create(-3, 2.75),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(6.70, -3.5),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-2, -3.5),
+                scale: 0.85,
+                ori: 3,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-4, -5.75),
+                scale: 0.85,
+                ori: 3,
+            },
+            {
+                type: "loot_tier_hatchet_melee",
+                pos: v2.create(6.75, 6.25),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "glass_wall_12_2",
+                pos: v2.create(-10.5, -1),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "glass_wall_12_2",
+                pos: v2.create(-1.5, -10),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "crate_24",
+                pos: v2.create(-13.5, -5),
+                scale: 0.90,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "loot_tier_fortress_weapon",
+                pos: v2.create(-13.5, -1),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "loot_tier_fortress_armor",
+                pos: v2.create(-13.5, 2.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_24",
+                pos: v2.create(-5.5, -13),
+                scale: 0.90,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "loot_tier_fortress_weapon",
+                pos: v2.create(-1.5, -13),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "loot_tier_fortress_armor",
+                pos: v2.create(2, -13),
+                scale: 1,
+                ori: 0,
+            },
+        ],
+    },
+    bunker_fortress_compartment_03: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 2,
+        floor: {
+            surfaces: [
+                {
+                    type: "tile",
+                    collision: [
+                        collider.createAabbExtents( v2.create(-5, 20.5),v2.create(28, 30), ),
+                    ],
+                },
+                {
+                    type: "container",
+                    collision: [
+                        collider.createAabbExtents( v2.create(-15, 41),v2.create(14, 22), ),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-03a.img",
+                    pos: v2.create(-14.5, -8.5),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-fortress-compartment-floor-03b.img",
+                    pos: v2.create(-16.1, 27),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-03c.img",
+                    pos: v2.create(5.5, -0.25),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-03d.img",
+                    pos: v2.create(14.5, -3.75),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents( v2.create(-5, 5.0),v2.create(28, 14.50), ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-fortress-compartment-ceiling-03.img",
+                    pos: v2.create(-16.1, 27),//pos: v2.create(0, 0),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+        },
+        puzzle: {
+            name: "fortress_vault",
+            completeUseType: "vault_door_fortress",
+            completeOffDelay: 1,
+            completeUseDelay: 4.1,
+            errorResetDelay: 1,
+            pieceResetDelay: 8,
+            sound: {
+                fail: "door_error_01",
+                complete: "vault_change_01",
+            },
+        },
+        mapObjects: [
+            {
+                type: "metal_wall_ext_thicker_25",
+                pos: v2.create(1.5, -4),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(12, 3),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(1.5, 10.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-26, -4),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_24",
+                pos: v2.create(-31.20, 8),
+                scale: 1,
+                ori: 0,
+            },
+            {//vault door walls
+                type: "metal_wall_ext_thick_12",
+                pos: v2.create(-25.85, 18.70),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thick_8",
+                pos: v2.create(-5.85, 18.70),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_32",
+                pos: v2.create(-15, 63.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_42",
+                pos: v2.create(-29.40, 38.75),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_42",
+                pos: v2.create(-0.35, 38.75),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_4",
+                pos: v2.create(-29.40, 60),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_4",
+                pos: v2.create(-0.35, 60),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "vault_door_fortress",
+                pos: v2.create(-9.85, 17.75),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-16, -5),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(3, -0.5),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(-11.75, -1.05),
+                scale: 0.85,
+                ori: 0,
+            },
+            {
+                type: "mil_crate_06",
+                pos: v2.create(-6, -1.05),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-7, 6.75),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-11, 5.5),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "sandbags_02",
+                pos: v2.create(-19, 9),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "power_box_01",
+                pos: v2.create(-22, 16.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-6, 15),
+                scale: 1,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-1.75, 15.5),
+                scale: 1,
+                ori: 3,
+                puzzlePiece: "3", //top right
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-1.75, 10.75),
+                scale: 1,
+                ori: 3,
+                puzzlePiece: "1", //middle right
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-1.75, 6),
+                scale: 1,
+                ori: 3,
+                puzzlePiece: "6", //bottom right
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-27.85, 15.5),
+                scale: 1,
+                ori: 1,
+                puzzlePiece: "5", //top left
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-27.85, 10.75),
+                scale: 1,
+                ori: 1,
+                puzzlePiece: "2", //middle left
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-27.85, 6),
+                scale: 1,
+                ori: 1,
+                puzzlePiece: "4", //bottom left
+            },
+            {
+                type: randomObstacleType({ crate_08: 1, crate_24: 1, }),
+                pos: v2.create(-27.25, 0),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "loot_tier_fireaxe",
+                pos: v2.create(-22.5, 0),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            //vault
+            {
+                type: randomObstacleType({
+                    bunker_fortress_vault_01: 1,
+                    bunker_fortress_vault_02: 1,
+                    bunker_fortress_vault_03: 1,
+                    bunker_fortress_vault_04: 1,
+                }),
+                pos: v2.create(-14.9, 41),
+                scale: 1,
+                ori: 3,
+            },
+        ],
+    },
+    bunker_fortress_sublevel_01x: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 1,
+        floor: {
+            surfaces: [
+                {
+                    type: "bunker",
+                    collision: [
+                        collider.createAabbExtents(v2.create(-3, -4.4), v2.create(13, 9)),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-fortress-chamber-floor-01a.img",
+                    pos: v2.create(0, -4.5),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-fortress-chamber-floor-01b.img",
+                    pos: v2.create(0, 9.25),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-hatchet-chamber-floor-01c.img",
+                    pos: v2.create(-15, -9.475),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(-3, -4.4),
+                        v2.create(13, 9.25),
+                    ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-hatchet-chamber-ceiling-01.img",
+                    pos: v2.create(-3, -4.5),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+            vision: { dist: 5, width: 3 },
+        },
+        mapObjects: [
+            {
+                type: "concrete_wall_ext_6",
+                pos: v2.create(0, 11.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_19",
+                pos: v2.create(-6.5, 16.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(-3.3, 8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_19",
+                pos: v2.create(6.5, 16.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(3.3, 8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(-8.5, 5.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(8.5, 5.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_20",
+                pos: v2.create(10.5, -6),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-10.5, -1),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_14",
+                pos: v2.create(-16, -7.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_25",
+                pos: v2.create(-3.5, -14.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "lab_door_locked_01",
+                pos: v2.create(-2, 5),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-3, 1),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "sandbags_02",
+                pos: v2.create(-2.5, -2),
+                scale: 0.9,
+                ori: 1,
+            },
+            {
+                type: "crate_02f",
+                pos: v2.create(-7, 2),
+                scale: 0.85,
+                ori: 3,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_19f",
+                pos: v2.create(-7, -2),
+                scale: 0.85,
+                ori: 3,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(6.75, -10.75),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(0, -11),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(7, -4),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "bunker_fortress_compartment_01",
+                pos: v2.create(-32, -1.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "bunker_fortress_compartment_02",
+                pos: v2.create(-63.5, -4),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "bunker_fortress_compartment_03x",
+                pos: v2.create(-55, 20.5),
+                scale: 1,
+                ori: 0,
+            },
+        ],
+    },
+    bunker_fortress_compartment_03x: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 2,
+        floor: {
+            surfaces: [
+                {
+                    type: "tile",
+                    collision: [
+                        collider.createAabbExtents( v2.create(-5, 20.5),v2.create(28, 30), ),
+                    ],
+                },
+                {
+                    type: "container",
+                    collision: [
+                        collider.createAabbExtents( v2.create(-15, 41),v2.create(14, 22), ),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-03a.img",
+                    pos: v2.create(-14.5, -8.5),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-fortress-compartment-floor-03b.img",
+                    pos: v2.create(-16.1, 27),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-03c.img",
+                    pos: v2.create(5.5, -0.25),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-03d.img",
+                    pos: v2.create(14.5, -3.75),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents( v2.create(-5, 5.0),v2.create(28, 14.50), ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-fortress-compartment-ceiling-03.img",
+                    pos: v2.create(-16.1, 27),//pos: v2.create(0, 0),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+        },
+        puzzle: {
+            name: "fortress_vault",
+            completeUseType: "vault_door_fortress",
+            completeOffDelay: 1,
+            completeUseDelay: 4.1,
+            errorResetDelay: 1,
+            pieceResetDelay: 8,
+            sound: {
+                fail: "door_error_01",
+                complete: "vault_change_01",
+            },
+        },
+        mapObjects: [
+            {
+                type: "metal_wall_ext_thicker_25",
+                pos: v2.create(1.5, -4),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(12, 3),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(1.5, 10.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-26, -4),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_24",
+                pos: v2.create(-31.20, 8),
+                scale: 1,
+                ori: 0,
+            },
+            {//vault door walls
+                type: "metal_wall_ext_thick_12",
+                pos: v2.create(-25.85, 18.70),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thick_8",
+                pos: v2.create(-5.85, 18.70),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_32",
+                pos: v2.create(-15, 63.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_42",
+                pos: v2.create(-29.40, 38.75),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_42",
+                pos: v2.create(-0.35, 38.75),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_4",
+                pos: v2.create(-29.40, 60),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_4",
+                pos: v2.create(-0.35, 60),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "vault_door_fortress",
+                pos: v2.create(-9.85, 17.75),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-16, -5),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(3, -0.5),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(-11.75, -1.05),
+                scale: 0.85,
+                ori: 0,
+            },
+            {
+                type: "mil_crate_06",
+                pos: v2.create(-6, -1.05),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-7, 6.75),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-11, 5.5),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "sandbags_02",
+                pos: v2.create(-19, 9),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "power_box_01",
+                pos: v2.create(-22, 16.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-6, 15),
+                scale: 1,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-1.75, 15.5),
+                scale: 1,
+                ori: 3,
+                puzzlePiece: "3", //top right
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-1.75, 10.75),
+                scale: 1,
+                ori: 3,
+                puzzlePiece: "1", //middle right
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-1.75, 6),
+                scale: 1,
+                ori: 3,
+                puzzlePiece: "6", //bottom right
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-27.85, 15.5),
+                scale: 1,
+                ori: 1,
+                puzzlePiece: "5", //top left
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-27.85, 10.75),
+                scale: 1,
+                ori: 1,
+                puzzlePiece: "2", //middle left
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-27.85, 6),
+                scale: 1,
+                ori: 1,
+                puzzlePiece: "4", //bottom left
+            },
+            {
+                type: randomObstacleType({ crate_08: 1, crate_24: 1, }),
+                pos: v2.create(-27.25, 0),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "loot_tier_fireaxe",
+                pos: v2.create(-22.5, 0),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            //vault
+            {
+                type: randomObstacleType({
+                    bunker_fortress_vault_01x: 1,
+                    bunker_fortress_vault_02x: 1,
+                    bunker_fortress_vault_03x: 1,
+                    bunker_fortress_vault_04x: 1,
+                }),
+                pos: v2.create(-14.9, 41),
+                scale: 1,
+                ori: 3,
+            },
+        ],
+    },
+    bunker_fortress_sublevel_01po: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 1,
+        floor: {
+            surfaces: [
+                {
+                    type: "bunker",
+                    collision: [
+                        collider.createAabbExtents(v2.create(-3, -4.4), v2.create(13, 9)),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-fortress-chamber-floor-01a.img",
+                    pos: v2.create(0, -4.5),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-fortress-chamber-floor-01b.img",
+                    pos: v2.create(0, 9.25),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-hatchet-chamber-floor-01c.img",
+                    pos: v2.create(-15, -9.475),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(-3, -4.4),
+                        v2.create(13, 9.25),
+                    ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-hatchet-chamber-ceiling-01.img",
+                    pos: v2.create(-3, -4.5),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+            vision: { dist: 5, width: 3 },
+        },
+        mapObjects: [
+            {
+                type: "concrete_wall_ext_6",
+                pos: v2.create(0, 11.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_19",
+                pos: v2.create(-6.5, 16.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(-3.3, 8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_19",
+                pos: v2.create(6.5, 16.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(3.3, 8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(-8.5, 5.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(8.5, 5.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_20",
+                pos: v2.create(10.5, -6),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-10.5, -1),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_14",
+                pos: v2.create(-16, -7.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_25",
+                pos: v2.create(-3.5, -14.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "lab_door_locked_01",
+                pos: v2.create(-2, 5),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-3, 1),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "sandbags_02",
+                pos: v2.create(-2.5, -2),
+                scale: 0.9,
+                ori: 1,
+            },
+            {
+                type: "crate_02f",
+                pos: v2.create(-7, 2),
+                scale: 0.85,
+                ori: 3,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_19f",
+                pos: v2.create(-7, -2),
+                scale: 0.85,
+                ori: 3,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(6.75, -10.75),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(0, -11),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(7, -4),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "bunker_fortress_compartment_01po",
+                pos: v2.create(-32, -1.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "bunker_fortress_compartment_02",
+                pos: v2.create(-63.5, -4),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "bunker_fortress_compartment_03po",
+                pos: v2.create(-55, 20.5),
+                scale: 1,
+                ori: 0,
+            },
+        ],
+    },
+    bunker_fortress_compartment_01po: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 2,
+        floor: {
+            surfaces: [
+                {
+                    type: "tile",
+                    collision: [
+                        collider.createAabbExtents(v2.create(0, 0), v2.create(16, 13)),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-01.img",
+                    pos: v2.create(0, 0.5),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(0, 0),
+                        v2.create(16, 12.5),
+                    ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-hatchet-compartment-ceiling-01.img",
+                    pos: v2.create(0, 0),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+        },
+        mapObjects: [
+            {
+                type: "metal_wall_ext_thicker_13",
+                pos: v2.create(10.5, 2),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_11",
+                pos: v2.create(3.5, 7),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(-3.5, 14.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_21",
+                pos: v2.create(-10.5, 6),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_32",
+                pos: v2.create(0, -13),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_14",
+                pos: v2.create(-16, -6),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(16, -7.5),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(-16, -7.5),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(-9, 12.5),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "metal_wall_ext_10",
+                pos: v2.create(8.65, -0.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_10",
+                pos: v2.create(3, 5.15),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "locker_02",
+                pos: v2.create(0.5, 5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ locker_01: 7, locker_03: 1 }),
+                pos: v2.create(5.5, 5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ locker_01: 7, locker_03: 1 }),
+                pos: v2.create(8.5, 2),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: randomObstacleType({ locker_01: 7, locker_03: 1 }),
+                pos: v2.create(8.5, -3),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(1.5, -0.5),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(1.5, -5),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "fire_ext_01",
+                pos: v2.create(0.5, -11.25),
+                scale: 0.9,
+                ori: 1,
+            },
+            {
+                type: "case_11po",
+                pos: v2.create(-7.5, -5),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "mil_crate_06",
+                pos: v2.create(-7.5, 0),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-12.5, -9.5),
+                scale: 0.85,
+                ori: 1,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-7, 8.5),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+        ],
+    },
+    bunker_fortress_compartment_03po: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 2,
+        floor: {
+            surfaces: [
+                {
+                    type: "tile",
+                    collision: [
+                        collider.createAabbExtents( v2.create(-5, 20.5),v2.create(28, 30), ),
+                    ],
+                },
+                {
+                    type: "container",
+                    collision: [
+                        collider.createAabbExtents( v2.create(-15, 41),v2.create(14, 22), ),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-03a.img",
+                    pos: v2.create(-14.5, -8.5),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-fortress-compartment-floor-03b.img",
+                    pos: v2.create(-16.1, 27),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-03c.img",
+                    pos: v2.create(5.5, -0.25),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-hatchet-compartment-floor-03d.img",
+                    pos: v2.create(14.5, -3.75),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents( v2.create(-5, 5.0),v2.create(28, 14.50), ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-fortress-compartment-ceiling-03.img",
+                    pos: v2.create(-16.1, 27),//pos: v2.create(0, 0),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+        },
+        puzzle: {
+            name: "fortress_vault",
+            completeUseType: "vault_door_fortress",
+            completeOffDelay: 1,
+            completeUseDelay: 4.1,
+            errorResetDelay: 1,
+            pieceResetDelay: 8,
+            sound: {
+                fail: "door_error_01",
+                complete: "vault_change_01",
+            },
+        },
+        mapObjects: [
+            {
+                type: "metal_wall_ext_thicker_25",
+                pos: v2.create(1.5, -4),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(12, 3),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(1.5, 10.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-26, -4),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_24",
+                pos: v2.create(-31.20, 8),
+                scale: 1,
+                ori: 0,
+            },
+            {//vault door walls
+                type: "metal_wall_ext_thick_12",
+                pos: v2.create(-25.85, 18.70),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thick_8",
+                pos: v2.create(-5.85, 18.70),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_32",
+                pos: v2.create(-15, 63.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_42",
+                pos: v2.create(-29.40, 38.75),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_42",
+                pos: v2.create(-0.35, 38.75),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_4",
+                pos: v2.create(-29.40, 60),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_4",
+                pos: v2.create(-0.35, 60),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "vault_door_fortress",
+                pos: v2.create(-9.85, 17.75),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-16, -5),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(3, -0.5),
+                scale: 0.85,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(-11.75, -1.05),
+                scale: 0.85,
+                ori: 0,
+            },
+            {
+                type: "mil_crate_06",
+                pos: v2.create(-6, -1.05),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-7, 6.75),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-11, 5.5),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "sandbags_02",
+                pos: v2.create(-19, 9),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "power_box_01",
+                pos: v2.create(-22, 16.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-6, 15),
+                scale: 1,
+                ori: 0,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-1.75, 15.5),
+                scale: 1,
+                ori: 3,
+                puzzlePiece: "3", //top right
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-1.75, 10.75),
+                scale: 1,
+                ori: 3,
+                puzzlePiece: "1", //middle right
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-1.75, 6),
+                scale: 1,
+                ori: 3,
+                puzzlePiece: "6", //bottom right
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-27.85, 15.5),
+                scale: 1,
+                ori: 1,
+                puzzlePiece: "5", //top left
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-27.85, 10.75),
+                scale: 1,
+                ori: 1,
+                puzzlePiece: "2", //middle left
+            },
+            {
+                type: "control_panel_01f",
+                pos: v2.create(-27.85, 6),
+                scale: 1,
+                ori: 1,
+                puzzlePiece: "4", //bottom left
+            },
+            {
+                type: randomObstacleType({ crate_08: 1, crate_24: 1, }),
+                pos: v2.create(-27.25, 0),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            {
+                type: "loot_tier_fireaxe",
+                pos: v2.create(-22.5, 0),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+                ignoreMapSpawnReplacement: true,
+            },
+            //vault
+            {
+                type: randomObstacleType({
+                    bunker_fortress_vault_01po: 1,
+                    bunker_fortress_vault_02po: 1,
+                    bunker_fortress_vault_03po: 1,
+                    bunker_fortress_vault_04po: 1,
+                }),
+                pos: v2.create(-14.9, 41),
+                scale: 1,
+                ori: 3,
+            },
+        ],
+    },
+    bunker_core_stairs_01: createBunkerStairs({
+        map: {
+            display: true,
+            shapes: [
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(0, 1),
+                        v2.create(2, 3.25),
+                    ),
+                    color: 0x4d4d4d,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(0, 0.75),
+                        v2.create(2, 3.25),
+                    ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-core-ceiling-01.img",
+                    pos: v2.create(0, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                    rot: 0,
+                },
+            ],
+        },
+    }),
+    bunker_core_01: {
+        type: "building",
+        map: {},
+        terrain: { grass: true, beach: false },
+        zIdx: 0,
+        floor: {
+            surfaces: [
+            ],
+            imgs: [
+            ],
+        },
+        ceiling: {
+            zoomRegions: [   
+            ],
+            imgs: [ 
+            ],
+            vision: {},
+        },
+        mapObjects: [
+            { //north entrance
+                type: "bunker_core_stairs_01",
+                pos: v2.create(195, -50),
+                scale: 1,
+                ori: 2,
+            },
+            { //south entrance
+                type: "bunker_core_stairs_01",
+                pos: v2.create(-190, -100),
+                scale: 1,
+                ori: 0,
+            },
+            { //east entrance
+                type: "bunker_core_stairs_01",
+                pos: v2.create(-60, -160),
+                scale: 1,
+                ori: 1,
+            },
+            { //west entrance
+                type: "bunker_core_stairs_01",
+                pos: v2.create(-60, 160),
+                scale: 1,
+                ori: 3,
+            },
+        ],
+    },
+    bunker_core_sublevel_01: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 1,
+        floor: {
+            surfaces: [],
+            imgs: [],
+        },
+        ceiling: {
+            zoomRegions: [],
+            imgs: [],
+            vision: { dist: 10, width: 3 },
+        },
+        mapObjects: [
+            { // north entrance
+                type: "bunker_core_compartment_01",
+                pos: v2.create(37.5, 194),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "bunker_core_compartment_02",
+                pos: v2.create(37.5, 162.5),
+                scale: 1,
+                ori: 0,
+            },
+            { // south entrance
+                type: "bunker_core_compartment_01",
+                pos: v2.create(62.5, -124),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "bunker_core_compartment_02",
+                pos: v2.create(62.5, -92.5),
+                scale: 1,
+                ori: 2,
+            },
+            { // east entrance
+                type: "bunker_core_compartment_01",
+                pos: v2.create(123.07, -47.5),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "bunker_core_compartment_02",
+                pos: v2.create(91.5, -47.5),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "bunker_core_compartment_03",
+                pos: v2.create(43.25, -44.0),
+                scale: 1,
+                ori: 0,
+            },
+            { // west entrance
+                type: "bunker_core_compartment_01",
+                pos: v2.create(-123.07, -72.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "bunker_core_compartment_02",
+                pos: v2.create(-91.5, -72.5),
+                scale: 1,
+                ori: 1,
+            },
+        ],
+    },
+    bunker_core_compartment_01: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 2,
+        floor: {
+            surfaces: [
+                // {
+                //     type: "tile",
+                //     collision: [
+                //         collider.createAabbExtents(
+                //             v2.create(0, 1.5),
+                //             v2.create(9.5, 12.5),
+                //         ),
+                //     ],
+                // },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-core-chamber-floor-01a.img",
+                    pos: v2.create(14, 1),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+                {
+                    sprite: "map-bunker-core-chamber-floor-01b.img",
+                    pos: v2.create(0, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(0, 0),
+                        v2.create(10, 10),
+                    ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-core-chamber-ceiling-01.img",
+                    pos: v2.create(3.30, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+        },
+        mapObjects: [
+            { //entrance walls
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(10.60, -4.468),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(10.60, 6.450),
+                scale: 1,
+                ori: 0,
+            },
+            { //top wall
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(-0.0, 11),
+                scale: 1,
+                ori: 1,
+            },
+            { //left wall
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(-10.5, 1.25),
+                scale: 1,
+                ori: 0,
+            },
+            { //bottom walls
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(-7.5, -9.15),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(8, -9.15),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(-4, -10),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(4, -10),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-5, 5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(6.7, 7),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "crate_08",
+                pos: v2.create(2, 7),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "sandbags_02",
+                pos: v2.create(4, -5.5),
+                scale: 1,
+                ori: 2,
+            },
+        ],
+    },
+    bunker_core_compartment_02: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 2,
+        floor: {
+            surfaces: [
+                // {
+                //     type: "tile",
+                //     collision: [
+                //         collider.createAabbExtents(
+                //             v2.create(0, 1.5),
+                //             v2.create(9.5, 12.5),
+                //         ),
+                //     ],
+                // },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-core-chamber-floor-02a.img",
+                    pos: v2.create(0, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(0, 0.80),
+                        v2.create(10, 20.5),
+                    ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-core-chamber-ceiling-02.img",
+                    pos: v2.create(3.30, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+        },
+        mapObjects: [
+            { //thicc / wide wall
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(-7.5, 10),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(-5.5, -4),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(-5.5, -15),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(5.5, 10),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(5.5, -8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(-7.5, 19.25),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(8, 19.25),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(-7.5, -18),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(8, -18),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(-4, -18),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(4, -18),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(-1.6, -10),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: randomObstacleType({
+                    locker_01: 6,
+                    locker_02: 1,
+                    locker_03: 3,
+                }),
+                pos: v2.create(-5.75, 7),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: randomObstacleType({
+                    locker_01: 6,
+                    locker_02: 1,
+                    locker_03: 3,
+                }),
+                pos: v2.create(-5.75, 11.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: randomObstacleType({
+                    locker_01: 6,
+                    locker_02: 1,
+                    locker_03: 3,
+                }),
+                pos: v2.create(-5.75, 16),
+                scale: 1,
+                ori: 1,
+            },
+        ],
+    },
+    bunker_core_compartment_03: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 2,
+        floor: {
+            surfaces: [
+                // {
+                //     type: "tile",
+                //     collision: [
+                //         collider.createAabbExtents(
+                //             v2.create(0, 1.5),
+                //             v2.create(9.5, 12.5),
+                //         ),
+                //     ],
+                // },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-core-chamber-floor-03a.img",
+                    pos: v2.create(0, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(0, 0.80),
+                        v2.create(10, 20.5),
+                    ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-core-chamber-ceiling-02.img",
+                    pos: v2.create(3.30, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+        },
+        mapObjects: [
+            { //thicc / wide wall
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(-7.5, 10),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(-5.5, -4),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(-5.5, -15),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(5.5, 10),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(5.5, -8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(-7.5, 19.25),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(8, 19.25),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_7",
+                pos: v2.create(-7.5, -18),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(8, -18),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(-4, -18),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(4, -18),
+                scale: 1,
+                ori: 1,
+            },
+        ],
+    },
+    bunker_harpsichord_01: {
+        type: "building",
+        map: {},
+        terrain: { grass: true, beach: false },
+        zIdx: 0,
+        floor: {
+            surfaces: [
+                {
+                    type: "container",
+                    collision: [
+                        collider.createAabbExtents(
+                            v2.create(0, 7.75),
+                            v2.create(2, 3.25),
+                        ),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-harpsichord-floor-02.img",
+                    pos: v2.create(0, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [   
+            ],
+            imgs: [ 
+            ],
+            vision: {},
+        },
+        mapObjects: [
+            {
+                type: "metal_wall_ext_short_6",
+                pos: v2.create(0, 3.1),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_short_7",
+                pos: v2.create(-2.5, -0.1),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_short_7",
+                pos: v2.create(2.5, -0.1),
+                scale: 1,
+                ori: 0,
+            },
+            // {
+            //     type: "tree_08ju",
+            //     pos: v2.create(5, 0),
+            //     scale: 1.05,
+            //     ori: 0,
+            // },
+            // {
+            //     type: "tree_08ju",
+            //     pos: v2.create(-5, 0.5),
+            //     scale: 1.1,
+            //     ori: 0,
+            // },
+            // {
+            //     type: "tree_08ju",
+            //     pos: v2.create(-1.25, -6),
+            //     scale: 1,
+            //     ori: 0,
+            // },
+        ],
+    },
+    bunker_harpsichord_sublevel_01: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 1,
+        floor: {
+            surfaces: [
+                {
+                    type: "bunker",
+                    collision: [
+                        collider.createAabbExtents(v2.create(-30, -33), v2.create(40, 60)),
+                    ],
+                },
+                {
+                    type: "tile",
+                    data: { isBright: true },
+                    collision: [
+                        collider.createAabbExtents(v2.create(-17, -80), v2.create(20, 10)),
+                        collider.createAabbExtents(v2.create(-10, -53.5), v2.create(14, 16.5)),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-harpsichord-floor-01.img",
+                    pos: v2.create(-28.62, -33.18),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                    rot: 1,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(
+                        v2.create(-14, -1.25),
+                        v2.create(10, 10.5),
+                    ),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-harpsichord-chamber-ceiling-01.img",
+                    pos: v2.create(-5.5, -3),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+            vision: { dist: 5, width: 3 },
+        },
+        mapObjects: [
+            {
+                type: "concrete_wall_ext_6",
+                pos: v2.create(4, 0),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thick_8",
+                pos: v2.create(-0.45, 3),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thick_8",
+                pos: v2.create(-0.45, -3),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thick_6",
+                pos: v2.create(-3.45, 7),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thick_6",
+                pos: v2.create(-3.45, -7),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thick_20",
+                pos: v2.create(-14, 10),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(-22.90, 6.15),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(-22.95, -6),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-19.5, -10.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-19.5, -12.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-5.45, -10.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-5.45, -12.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(-10.5, -11.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(-23.9, -1.9),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_9",
+                pos: v2.create(-28.7, 3.65),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_9",
+                pos: v2.create(-28.7, -3.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(-31.7, 14),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_9",
+                pos: v2.create(-37.25, 21.65),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_4",
+                pos: v2.create(-40.25, 24),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_15",
+                pos: v2.create(-48, 26.65),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(-54.5, 19),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(-46, 9.2),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_35",
+                pos: v2.create(-38.55, -1.25),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(-40.25, 12.25),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(-39.20, 16.15),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_25",
+                pos: v2.create(-31.7, -17.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-38.55, -18.6),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_16",
+                pos: v2.create(-40.2, -15.6),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "lab_door_03",
+                pos: v2.create(-39.25, -27.6),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_20",
+                pos: v2.create(-50, -6.8),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_25",
+                pos: v2.create(-58.55, -20.75),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_6",
+                pos: v2.create(-54.5, -29.20),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "lab_door_harpsichord_01",
+                pos: v2.create(-51.5, -29.55),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "metal_wall_ext_thicker_15",
+                pos: v2.create(-40, -29.20),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_25",
+                pos: v2.create(-46, -41),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_25",
+                pos: v2.create(-53, -41),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(-47.5, -51.6),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(-35.5, -52),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "lab_door_01",
+                pos: v2.create(-36.95, -53.5),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-26, -55.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_14",
+                pos: v2.create(-31.75, -58.95),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_4",
+                pos: v2.create(-56.5, -52),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_42",
+                pos: v2.create(-57.7, -72),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_48",
+                pos: v2.create(-32.25, -91.05),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_15",
+                pos: v2.create(-0.75, -91.05),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_18",
+                pos: v2.create(-37.25, -68.55),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_9",
+                pos: v2.create(-37.25, -86),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_9",
+                pos: v2.create(-36.4, -86),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "lab_door_harpsichord_02",
+                pos: v2.create(-36.95, -81.55),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_15",
+                pos: v2.create(-28.9, -76.05),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_48",
+                pos: v2.create(-22.9, -50.55),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_13",
+                pos: v2.create(-22.9, -20.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_42",
+                pos: v2.create(-2.9, -29.8),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-5.65, -36.65),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-5.65, -37.15),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-19.5, -36.65),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_10",
+                pos: v2.create(-19.5, -37.15),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "lab_door_harpsichord_02",
+                pos: v2.create(-10.6, -36.85),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_4",
+                pos: v2.create(0.6, -49.3),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_42",
+                pos: v2.create(3.7, -68.55),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(-0.4, -69.85),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_ext_thicker_8",
+                pos: v2.create(-0.4, -70.45),
+                scale: 1,
+                ori: 1,
+            },
+            // interior things
+            // front room
+            {
+                type: "crate_01",
+                pos: v2.create(-7, 6.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(-7.5, -6.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-13, -6),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_27",
+                pos: v2.create(-19, -6.5),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "sandbags_02",
+                pos: v2.create(-15, 4),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-19.5, 7),
+                scale: 1,
+                ori: 0,
+            },
+            // hallway
+            {
+                type: "bunker_harpsichord_compartment_06",
+                pos: v2.create(-35, 0),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-30, 0.1),
+                scale: 0.85,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-35.1, -15),
+                scale: 0.85,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-35.1, -19),
+                scale: 0.85,
+                ori: 0,
+            },
+            //top storage room
+            {
+                type: "bunker_harpsichord_compartment_07",
+                pos: v2.create(-47, 18),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-44, 13),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "case_03",
+                pos: v2.create(-44, 23.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "mil_crate_04",
+                pos: v2.create(-50, 23.75),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-51, 19),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-49, 15),
+                scale: 1,
+                ori: 0,
+            },
+            // middle storage room
+            {
+                type: "bunker_harpsichord_compartment_05",
+                pos: v2.create(-49, -15),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "police_wall_int_10",
+                pos: v2.create(-46.7, -22.15),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "police_wall_int_2",
+                pos: v2.create(-52.1, -22.6),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "house_door_02",
+                pos: v2.create(-52.1, -27.65),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "case_13",
+                pos: v2.create(-44, -10),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "loot_tier_barn_melee",
+                pos: v2.create(-44, -14),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ case_04: 1, case_05: 2 }),
+                pos: v2.create(-48.5, -10),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ crate_04: 1, crate_01: 1 }),
+                pos: v2.create(-48.5, -14.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(-54, -11),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "control_panel_07ju",
+                pos: v2.create(-43.5, -19.25),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-55, -16),
+                scale: 1,
+                ori: 0,
+            },
+            //hallway 2
+            {
+                type: "bunker_harpsichord_compartment_04",
+                pos: v2.create(-49.55, -40),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-49.55, -40),
+                scale: 0.85,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-49.55, -44),
+                scale: 0.85,
+                ori: 0,
+            },
+            // large room 2
+            {
+                type: "bunker_harpsichord_compartment_03",
+                pos: v2.create(-48, -71.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "bathhouse_column_1",
+                pos: v2.create(-48, -63),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "bathhouse_column_1",
+                pos: v2.create(-48, -80),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_27",
+                pos: v2.create(-48, -71.5),
+                scale: 1,
+                ori: 0,
+                inheritOri: false
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-48, -67),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "loot_tier_harpsichord_floor",
+                pos: v2.create(-41, -60),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ toilet_03: 5, toilet_04: 1 }),
+                pos: v2.create(-29.15, -55.5),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "bunker_harpsichord_compartment_03a",
+                pos: v2.create(-30, -55.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_08",
+                pos: v2.create(-53.75, -56),
+                scale: 1,
+                ori: 0,
+                inheritOri: false
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-53.75, -61),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-53.5, -75),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(-53.5, -80),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "sandbags_02",
+                pos: v2.create(-41, -83),
+                scale: 0.9,
+                ori: 1,
+            },
+            {
+                type: randomObstacleType({ case_03: 1, chest_02: 1, }),
+                pos: v2.create(-53.75, -87.75),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-48, -87),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_04",
+                pos: v2.create(-43, -87),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({
+                    locker_01: 2,
+                    locker_02: 1,
+                }),
+                pos: v2.create(-39.7, -64.9),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: randomObstacleType({
+                    locker_01: 2,
+                    locker_02: 1,
+                }),
+                pos: v2.create(-39.7, -69.4),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "locker_03",
+                pos: v2.create(-39.7, -73.9),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "metal_wall_1x15",
+                pos: v2.create(-39.35, -69.35),
+                scale: 1,
+                ori: 0,
+            },
+            //lab room
+            {
+                type: "bunker_harpsichord_compartment_02",
+                pos: v2.create(-9.5, -70),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "vat_06",
+                pos: v2.create(-1, -86.5),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "vat_06",
+                pos: v2.create(-1, -80.65),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "vat_06",
+                pos: v2.create(-1, -74.85),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "vat_06",
+                pos: v2.create(-1, -65.3),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "vat_06",
+                pos: v2.create(-1, -59.6),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "vat_06",
+                pos: v2.create(-1, -53.75),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: "power_box_01",
+                pos: v2.create(-9.5, -70),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "crate_08",
+                pos: v2.create(-7, -41),
+                scale: 1,
+                ori: 0,
+                inheritOri: false
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-19, -41),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-19.5, -45.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "sandbags_01",
+                pos: v2.create(-9, -48),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "loot_tier_1",
+                pos: v2.create(-11, -59.6),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "control_panel_06",
+                pos: v2.create(-19.75, -55),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "control_panel_06",
+                pos: v2.create(-19.75, -61),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "control_panel_07jub",
+                pos: v2.create(-19.5, -66.25),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "loot_tier_1",
+                pos: v2.create(-11, -80.65),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: randomObstacleType({ crate_01: 2, crate_08: 1, }),
+                pos: v2.create(-19, -71.5),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "crate_06",
+                pos: v2.create(-18.75, -76),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-32.5, -87.25),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-27.5, -87.25),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_03",
+                pos: v2.create(-23.25, -87.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "loot_tier_guns",
+                pos: v2.create(-30, -80.25),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "sandbags_02",
+                pos: v2.create(-23, -80.25),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-16, -86),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(-12, -85),
+                scale: 1,
+                ori: 0,
+            },
+            //armory
+            {
+                type: "bunker_harpsichord_compartment_01",
+                pos: v2.create(-12.5, -21.5),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: randomObstacleType({
+                    locker_01: 4,
+                    locker_02: 1,
+                }),
+                pos: v2.create(-5.25, -26.05),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: randomObstacleType({
+                    locker_01: 4,
+                    locker_02: 1,
+                }),
+                pos: v2.create(-5.25, -21.55),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: randomObstacleType({
+                    locker_01: 4,
+                    locker_02: 1,
+                }),
+                pos: v2.create(-5.25, -17),
+                scale: 1,
+                ori: 3,
+            },
+            {
+                type: "metal_wall_1x15",
+                pos: v2.create(-5, -21.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({
+                    locker_01: 4,
+                    locker_02: 1,
+                }),
+                pos: v2.create(-20.65, -26.05),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: randomObstacleType({
+                    locker_01: 4,
+                    locker_02: 1,
+                }),
+                pos: v2.create(-20.65, -21.55),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: randomObstacleType({
+                    locker_01: 4,
+                    locker_02: 1,
+                }),
+                pos: v2.create(-20.65, -17),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "metal_wall_1x15",
+                pos: v2.create(-20.9, -21.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "loot_tier_katanas",
+                pos: v2.create(-12.5, -21.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_27",
+                pos: v2.create(-19, -32.75),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-6.8, -32.75),
+                scale: 1,
+                ori: 0,
+            },
+        ],
+    },
+    bunker_harpsichord_compartment_01: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 1,
+        floor: {
+            surfaces: [],
+            imgs: [],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(2.5, -0.5),v2.create(12.5, 9),),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-harpsichord-chamber-ceiling-01a.img",
+                    pos: v2.create(8.75, 1),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                    rot: 3,
+                },
+            ],
+            vision: { dist: 5, width: 3 },
+        },
+        mapObjects: [],
+    },
+    bunker_harpsichord_compartment_02: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 1,
+        floor: {
+            surfaces: [],
+            imgs: [],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(-6, 0),v2.create(27, 12.5),),
+                },
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(14, -19.5),v2.create(7, 8),),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-harpsichord-chamber-ceiling-02.img",
+                    pos: v2.create(-1.6, -7.5),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                    rot: 3,
+                },
+            ],
+            vision: { dist: 5, width: 3 },
+        },
+        mapObjects: [],
+    },
+    bunker_harpsichord_compartment_03: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 1,
+        floor: {
+            surfaces: [],
+            imgs: [],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(1, 0.25),v2.create(10, 19.75),),
+                },
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(16, 17),v2.create(5, 4),),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-harpsichord-chamber-ceiling-03.img",
+                    pos: v2.create(1.55, -1),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                    rot: 0,
+                },
+            ],
+            vision: { dist: 5, width: 3 },
+        },
+        mapObjects: [],
+    },
+    bunker_harpsichord_compartment_03a: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 1,
+        floor: {
+            surfaces: [],
+            imgs: [],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(-2, 1),v2.create(5, 4),),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-building-harpsichord-bathroom-ceiling.img",
+                    pos: v2.create(-2, 1.75),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                },
+            ],
+            vision: { dist: 5, width: 3 },
+        },
+        mapObjects: [],
+    },
+    bunker_harpsichord_compartment_04: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 1,
+        floor: {
+            surfaces: [],
+            imgs: [],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(0, -0.4),v2.create(3, 11.10),),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-harpsichord-chamber-ceiling-04.img",
+                    pos: v2.create(8, -10.5),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                    rot: 0,
+                },
+            ],
+            vision: { dist: 5, width: 3 },
+        },
+        mapObjects: [],
+    },
+    bunker_harpsichord_compartment_05: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 1,
+        floor: {
+            surfaces: [],
+            imgs: [],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(0, -3.25),v2.create(10, 11),),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-harpsichord-chamber-ceiling-05.img",
+                    pos: v2.create(1.9, -13.5),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                    rot: 0,
+                },
+            ],
+            vision: { dist: 5, width: 3 },
+        },
+        mapObjects: [],
+    },
+    bunker_harpsichord_compartment_06: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 1,
+        floor: {
+            surfaces: [],
+            imgs: [],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(-1, -4),v2.create(3.25, 25),),
+                },
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(6, 0),v2.create(5, 3),),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-harpsichord-chamber-ceiling-06.img",
+                    pos: v2.create(6.75, -10),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                    rot: 0,
+                },
+            ],
+            vision: { dist: 5, width: 3 },
+        },
+        mapObjects: [],
+    },
+    bunker_harpsichord_compartment_07: {
+        type: "building",
+        map: { display: false, color: 0x665a4e, scale: 1 },
+        terrain: { grass: true, beach: false },
+        zIdx: 1,
+        floor: {
+            surfaces: [],
+            imgs: [],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(0.7, 0),v2.create(7, 8),),
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-bunker-harpsichord-chamber-ceiling-07.img",
+                    pos: v2.create(0.5, 0),
+                    scale: 1,
+                    alpha: 1,
+                    tint: 0x5f5f5f,
+                    rot: 0,
+                },
+            ],
+            vision: { dist: 5, width: 3 },
+        },
+        mapObjects: [],
     },
 };

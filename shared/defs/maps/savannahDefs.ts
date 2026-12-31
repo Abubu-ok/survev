@@ -43,17 +43,37 @@ const mapDef: PartialMapDef = {
         gasDamageScaleMult: 0.0125,
     },
     lootTable: {
+        tier_outfit_crate: [
+            { name: "outfitVerde", count: 1, weight: 1},
+            { name: "outfitWoodland", count: 1, weight: 2},
+            { name: "outfitCamo", count: 1, weight: 2},
+            { name: "outfitKhaki", count: 1, weight: 2},
+            { name: "outfitKeyLime", count: 1, weight: 3},
+            { name: "outfitCobaltShell", count: 1, weight: 3},
+            { name: "outfitGhillie", count: 1, weight: 0.01},
+            { name: "outfitWheat", count: 1, weight: 3 },
+        ],
         tier_scopes: [
             { name: "4xscope", count: 1, weight: 5 },
             { name: "8xscope", count: 1, weight: 1 }, // ?
             { name: "15xscope", count: 1, weight: 0.02 }, // ?
         ],
         tier_guns: [
+            { name: "ruger1022", count: 1, weight: 3 },
+            { name: "ar7", count: 1, weight: 3 },
+            { name: "hdm", count: 1, weight: 3 },
+            { name: "hdm_dual", count: 1, weight: 1 },
+            { name: "fiveseven", count: 1, weight: 2 },
+            { name: "fiveseven_dual", count: 1, weight: 1 },
+            { name: "p90", count: 1, weight: 2.5 },
+            { name: "marlin25mg", count: 1, weight: 0.75 },
+            { name: "american180", count: 1, weight: 0.75 },
             { name: "scar", count: 1, weight: 1 },
             { name: "scorpion", count: 1, weight: 1 },
             { name: "mp5", count: 1, weight: 5 },
             { name: "mac10", count: 1, weight: 6 },
             { name: "ump9", count: 1, weight: 3 },
+            { name: "ump45", count: 1, weight: 3 },
             { name: "m1a1", count: 1, weight: 5 },
             { name: "ot38", count: 1, weight: 4 },
             { name: "colt45", count: 1, weight: 4 },
@@ -66,6 +86,8 @@ const mapDef: PartialMapDef = {
             { name: "scout_elite", count: 1, weight: 3 }, // ?
             { name: "mk12", count: 1, weight: 2 }, // ?
             { name: "m39", count: 1, weight: 2 }, // ?
+            { name: "sr25", count: 1, weight: 2 },
+            { name: "mk14ebr", count: 1, weight: 1 },
             { name: "vss", count: 1, weight: 1.5 }, // ?
             { name: "mosin", count: 1, weight: 0.75 }, // ?
             { name: "mkg45", count: 1, weight: 0.75 }, // ?
@@ -87,10 +109,13 @@ const mapDef: PartialMapDef = {
             { name: "chest03", count: 1, weight: 0.2 },
         ],
         tier_airdrop_uncommon: [
+            { name: "sr25", count: 1, weight: 2 },
+            { name: "mk14ebr", count: 1, weight: 2.5 },
             { name: "mk12", count: 1, weight: 2.5 },
             { name: "scar", count: 1, weight: 0.75 },
             { name: "mosin", count: 1, weight: 2.5 },
             { name: "m39", count: 1, weight: 2.5 },
+            { name: "american180", count: 1, weight: 2 },
             { name: "m9", count: 1, weight: 0.01 },
             { name: "flare_gun", count: 1, weight: 0.5 },
             { name: "mkg45", count: 1, weight: 2.5 }, // !
@@ -118,12 +143,14 @@ const mapDef: PartialMapDef = {
             { name: "45acp", count: 30, weight: 3 },
             { name: "762mm", count: 30, weight: 3 },
             { name: "556mm", count: 30, weight: 3 },
+            { name: "22", count: 30, weight: 3 },
         ],
         tier_ammo_crate: [
             { name: "9mm", count: 30, weight: 3 },
             { name: "45acp", count: 30, weight: 3 },
             { name: "762mm", count: 30, weight: 3 },
             { name: "556mm", count: 30, weight: 3 },
+            { name: "22", count: 30, weight: 3 },
             { name: "308sub", count: 5, weight: 1 },
             { name: "flare", count: 1, weight: 1 },
         ],
@@ -132,12 +159,18 @@ const mapDef: PartialMapDef = {
             { name: "45acp", count: 30, weight: 3 },
             { name: "762mm", count: 30, weight: 3 },
             { name: "556mm", count: 30, weight: 3 },
+            { name: "22", count: 30, weight: 3 },
         ],
         tier_chest: [
+            { name: "marlin25mg", count: 1, weight: 0.5 },
+            { name: "american180", count: 1, weight: 0.5 },
+            { name: "fiveseven_dual", count: 1, weight: 0.5 },
             { name: "mk12", count: 1, weight: 0.55 },
             { name: "scar", count: 1, weight: 0.27 },
             { name: "mosin", count: 1, weight: 0.55 },
             { name: "m39", count: 1, weight: 0.55 },
+            { name: "sr25", count: 1, weight: 0.55 },
+            { name: "mk14ebr", count: 1, weight: 0.45 },
             { name: "sv98", count: 1, weight: 0.1 },
             { name: "helmet02", count: 1, weight: 1 },
             { name: "helmet03", count: 1, weight: 0.25 },
@@ -150,6 +183,7 @@ const mapDef: PartialMapDef = {
             { name: "vss", count: 1, weight: 1 },
             { name: "svd", count: 1, weight: 1 },
             { name: "l86", count: 1, weight: 1 },
+            { name: "sr25", count: 1, weight: 1 },
         ],
         tier_throwables: [
             { name: "frag", count: 2, weight: 1 },
@@ -185,8 +219,27 @@ const mapDef: PartialMapDef = {
             { name: "self_revive", count: 1, weight: 1 },
             { name: "bonus_9mm", count: 1, weight: 1 },
             { name: "bonus_45", count: 1, weight: 1 },
+            { name: "bonus_22", count: 1, weight: 1 },
             { name: "high_velocity", count: 1, weight: 1 },
             { name: "amped_explosives", count: 1, weight: 1 },
+        ],
+        tier_perks_rare: [
+            { name: "windwalk", count: 1, weight: 1 },
+            { name: "high_velocity", count: 1, weight: 1 },
+            { name: "amped_explosives", count: 1, weight: 1 },
+            { name: "splinter", count: 1, weight: 1 },
+            { name: "small_arms", count: 1, weight: 1 },
+            { name: "takedown", count: 1, weight: 1 },
+            { name: "bonus_22", count: 1, weight: 1 },
+            { name: "bonus_9mm", count: 1, weight: 1 },
+            { name: "bonus_45", count: 1, weight: 1 },
+        ],
+        tier_cloud_mystery: [
+            { name: "p90", count: 1, weight: 1 },
+            { name: "american180", count: 1, weight: 1 },
+            { name: "marlin25mg", count: 1, weight: 1 },
+            { name: "hdm_dual", count: 1, weight: 1 },
+            { name: "fiveseven_dual", count: 1, weight: 1 },
         ],
     },
     mapGen: {
@@ -233,6 +286,16 @@ const mapDef: PartialMapDef = {
                         innerRad: 16,
                         outerRad: 32,
                         centerObj: "crate_02sv_lake",
+                        spawnBound: {
+                            pos: v2.create(0.5, 0.5),
+                            rad: 200,
+                        },
+                    },
+                    {
+                        odds: 1,
+                        innerRad: 12,
+                        outerRad: 24,
+                        centerObj: "crate_21sv_m",
                         spawnBound: {
                             pos: v2.create(0.5, 0.5),
                             rad: 200,
@@ -288,7 +351,7 @@ const mapDef: PartialMapDef = {
                 perch_01: { small: 11, large: 13 },
                 kopje_patch_01: { small: 2, large: 3 },
                 savannah_patch_01: { small: 4, large: 5 },
-                mansion_structure_01: 1,
+                mansion_structure_01sv: 1,
                 warehouse_01: { small: 3, large: 4 },
                 warehouse_03sv: 1,
                 cache_01sv: 1,
@@ -302,7 +365,12 @@ const mapDef: PartialMapDef = {
                 tree_02: 3,
             },
         ],
-        randomSpawns: [],
+        randomSpawns: [
+            {
+                spawns: ["pillbox_complex_01sv", "pillbox_complex_02sv"],
+                choose: 1,
+            },
+        ],
         spawnReplacements: [
             {
                 tree_01: "tree_01sv",

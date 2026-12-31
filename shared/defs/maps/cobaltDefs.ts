@@ -177,6 +177,12 @@ const mapDef: PartialMapDef = {
                 cache_log_13: 1, // recorder crate
             },
         ],
+        randomSpawns: [
+            {
+                spawns: ["pillbox_complex_01cb", "pillbox_complex_02cb"],
+                choose: 1,
+            },
+        ],
         spawnReplacements: [
             {
                 tree_01: "tree_01cb",
@@ -184,6 +190,7 @@ const mapDef: PartialMapDef = {
                 bush_01: "bush_01cb",
                 bush_04: "bush_04cb",
                 stone_03: "stone_03cb",
+                crate_25: "crate_03",
             },
         ],
         importantSpawns: [

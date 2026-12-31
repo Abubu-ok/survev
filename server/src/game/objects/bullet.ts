@@ -42,6 +42,10 @@ export interface BulletParams {
     lastShot?: boolean;
     splinter?: boolean;
     apRounds?: boolean;
+    hematicRoundsThreshold1?: boolean;
+    hematicRoundsThreshold2?: boolean;
+    hematicRoundsThreshold3?: boolean;
+    hematicRoundsThreshold4?: boolean;
     highVelocity?: boolean;
     combatStims?: boolean;
     shotAlt?: boolean;
@@ -58,6 +62,8 @@ export interface BulletParams {
     hasModifier?: boolean;
     speedMult?: number;
     distanceMult?: number;
+    /** this bullet already skipped off water once */
+    waterSkipped?: boolean;
 }
 
 export class BulletBarn {
@@ -115,7 +121,7 @@ export class BulletBarn {
 
         const bulletDef = GameObjectDefs.typeToDef(params.bulletType, "bullet");
         if (bulletDef.addFlare) {
-            this.game.planeBarn.addAirdrop(params.pos);
+            this.game.planeBarn.addAirdrop(params.pos, bulletDef.airdropType);
         }
 
         return bullet;
@@ -153,6 +159,10 @@ export class Bullet {
     shotAlt!: boolean;
     splinter!: boolean;
     apRounds!: boolean;
+    hematicRoundsThreshold1!: boolean;
+    hematicRoundsThreshold2!: boolean;
+    hematicRoundsThreshold3!: boolean;
+    hematicRoundsThreshold4!: boolean;
     highVelocity!: boolean;
     combatStims!: boolean;
     trailSaturated!: boolean;
@@ -176,6 +186,9 @@ export class Bullet {
     reflected!: boolean;
     canReflect!: boolean;
     damagedObjIds!: Set<number>;
+    ricochetChance!: number;
+    maxReflect!: number;
+    waterSkipChance!: number;
 
     constructor(public bulletManager: BulletBarn) {}
 
@@ -207,6 +220,9 @@ export class Bullet {
         this.onHitFx = bulletDef.onHit ?? params.onHitFx;
         this.canReflect = this.onHitFx !== "explosion_rounds";
         this.damagedObjIds = new Set();
+        this.ricochetChance = bulletDef.ricochetChance ?? 0;
+        this.maxReflect = bulletDef.maxReflect ?? GameConfig.bullet.maxReflect;
+        this.waterSkipChance = params.waterSkipped ? 0 : bulletDef.waterSkipChance ?? 0;
 
         this.hasOnHitFx = !!this.onHitFx;
 
@@ -248,6 +264,10 @@ export class Bullet {
         this.shotAlt = params.shotAlt ?? false;
         this.splinter = params.splinter ?? false;
         this.apRounds = params.apRounds ?? false;
+        this.hematicRoundsThreshold1 = params.hematicRoundsThreshold1 ?? false;
+        this.hematicRoundsThreshold2 = params.hematicRoundsThreshold2 ?? false;
+        this.hematicRoundsThreshold3 = params.hematicRoundsThreshold3 ?? false;
+        this.hematicRoundsThreshold4 = params.hematicRoundsThreshold4 ?? false;
         this.highVelocity = params.highVelocity ?? false;
         this.combatStims = params.combatStims ?? false;
         this.trailSaturated = params.trailSaturated ?? false;
@@ -274,6 +294,10 @@ export class Bullet {
         this.hasSpecialFx = this.shotAlt
             || this.splinter
             || this.apRounds
+            || this.hematicRoundsThreshold1
+            || this.hematicRoundsThreshold2
+            || this.hematicRoundsThreshold3
+            || this.hematicRoundsThreshold4
             || this.highVelocity
             || this.combatStims
             || this.trailSaturated
@@ -370,6 +394,15 @@ export class Bullet {
 
         // Check if bullet has reached the maximun distance
         if (math.eqAbs(this.distanceTraveled, this.distance, 0.001)) {
+            // .22 rounds running out over water can skip once, like a stone
+            if (
+                this.alive
+                && this.waterSkipChance > 0
+                && Math.random() < this.waterSkipChance
+                && map.isOnWater(this.pos, this.layer)
+            ) {
+                this.skipOnWater();
+            }
             this.alive = false;
             // Explosive rounds peter out
             if (this.onHitFx === "explosion_rounds") {
@@ -607,7 +640,11 @@ export class Bullet {
                     dir: this.dir,
                 });
 
-                if (mapDef.reflectBullets) {
+                if (
+                    mapDef.reflectBullets
+                    // .22 rounds sometimes glance off wood and stone too
+                    || (col.collidable && this.ricochetChance > 0 && Math.random() < this.ricochetChance)
+                ) {
                     this.reflect(col.point, col.normal, col.obj!.__id);
                 }
 
@@ -620,6 +657,9 @@ export class Bullet {
                     let multiplier = 1;
                     if (isHighValueTarget) {
                         multiplier *= PerkProperties.targeting.damageMult;
+                    }
+                    if (this.player?.hasPerk("overgrowth")) {
+                        multiplier *= PerkProperties.overgrowth.damageMult;
                     }
 
                     this.bulletManager.damages.push({
@@ -641,6 +681,34 @@ export class Bullet {
             } else if (col.type == "pan") {
                 hit = col.collidable;
                 this.reflect(col.point, col.normal, col.obj?.__id ?? 0);
+            } else if (this.player?.hasPerk("hematic_rounds")) {
+                let multiplier = 1;
+                if ((this.player.health <= PerkProperties.hematic_rounds.thres1high) && (this.player.health > PerkProperties.hematic_rounds.thres1low)) {
+                    multiplier *= PerkProperties.hematic_rounds.damageMultThreshold1;
+                } else if ((this.player.health <= PerkProperties.hematic_rounds.thres2high) && (this.player.health > PerkProperties.hematic_rounds.thres2low)) {
+                    multiplier *= PerkProperties.hematic_rounds.damageMultThreshold2;
+                } else if ((this.player.health <= PerkProperties.hematic_rounds.thres3high) && (this.player.health > PerkProperties.hematic_rounds.thres3low)) {
+                    multiplier *= PerkProperties.hematic_rounds.damageMultThreshold3;
+                } else if ((this.player.health <= PerkProperties.hematic_rounds.thres4high) && (this.player.health > PerkProperties.hematic_rounds.thres4low)) {
+                    multiplier *= PerkProperties.hematic_rounds.damageMultThreshold4;
+                } else {
+                    multiplier *= PerkProperties.hematic_rounds.fallbackMult;
+                }
+                    
+                this.bulletManager.damages.push({
+                    obj: col.player!,
+                    gameSourceType: this.shotSourceType,
+                    weaponSourceType: this.shotSourceType,
+                    mapSourceType: this.mapSourceType,
+                    source: this.player,
+                    damageType: this.damageType,
+                    amount: multiplier * finalDamage,
+                    dir: this.dir,
+                    isExplosion: this.isShrapnel,
+                    armorPenetration: this.apRounds
+                        ? PerkProperties.ap_rounds.armorPenetration
+                        : undefined,
+                    });
             }
             if (hit) {
                 this.pos = col.point;
@@ -652,7 +720,7 @@ export class Bullet {
 
     reflect(pos: Vec2, normal: Vec2, objId: number) {
         if (!this.canReflect) return;
-        if (this.reflectCount >= GameConfig.bullet.maxReflect) return;
+        if (this.reflectCount >= this.maxReflect) return;
         if (this.reflected) return;
         this.reflected = true;
 
@@ -684,6 +752,10 @@ export class Bullet {
             shotAlt: this.shotAlt,
             splinter: this.splinter,
             apRounds: this.apRounds,
+            hematicRoundsThreshold1: this.hematicRoundsThreshold1,
+            hematicRoundsThreshold2: this.hematicRoundsThreshold2,
+            hematicRoundsThreshold3: this.hematicRoundsThreshold3,
+            hematicRoundsThreshold4: this.hematicRoundsThreshold4,
             highVelocity: this.highVelocity,
             combatStims: this.combatStims,
             trailSaturated: this.trailSaturated,
@@ -692,7 +764,49 @@ export class Bullet {
             onHitFx: this.onHitFx,
             varianceT: this.varianceT,
             clipDistance: this.clipDistance,
-            distance: distance,
+            distance: distance,waterSkipped: this.waterSkipChance === 0,
+        });
+    }
+
+    /**
+     * A spent .22 round skipping off water: carries on roughly the same way
+     * with half the damage (reflectCount + 1), slower and much shorter.
+     */
+    skipOnWater() {
+        // reflectCount goes to clients in 3 bits
+        if (this.reflectCount >= 6) return;
+        const dir = v2.rotate(this.dir, (Math.random() - 0.5) * 0.25);
+        this.bulletManager.fireBullet({
+            bulletType: this.bulletType,
+            gameSourceType: this.shotSourceType,
+            mapSourceType: this.mapSourceType,
+            pos: v2.copy(this.pos),
+            dir,
+            layer: this.layer,
+            hasModifier: true,
+            damageMult: this.damageMult,
+            speedMult: math.clamp(this.speedMult * 0.75, 0.5, 2),
+            distanceMult: 0.5,
+            shotFx: false,
+            reflectCount: this.reflectCount + 1,
+            reflectObjId: 0,
+            playerId: this.playerId,
+            damageType: this.damageType,
+            shotAlt: this.shotAlt,
+            splinter: this.splinter,
+            apRounds: this.apRounds,
+            hematicRoundsThreshold1: this.hematicRoundsThreshold1,
+            hematicRoundsThreshold2: this.hematicRoundsThreshold2,
+            hematicRoundsThreshold3: this.hematicRoundsThreshold3,
+            hematicRoundsThreshold4: this.hematicRoundsThreshold4,
+            highVelocity: this.highVelocity,
+            combatStims: this.combatStims,
+            trailSaturated: this.trailSaturated,
+            trailSmall: this.trailSmall,
+            trailThick: this.trailThick,
+            onHitFx: this.onHitFx,
+            varianceT: this.varianceT,
+            waterSkipped: true,
         });
     }
 }

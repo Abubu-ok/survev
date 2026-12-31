@@ -507,6 +507,7 @@ export const Main: MapDef = {
             { name: "grozas", count: 1, weight: 1 },
             { name: "m4a1", count: 1, weight: 1 },
             { name: "an94", count: 1, weight: 1 },
+            { name: "aek972", count: 1, weight: 1 },
         ],
         tier_guns_rare_tank: [
             { name: "qbb97", count: 1, weight: 1 },
@@ -671,7 +672,12 @@ export const Main: MapDef = {
             { name: "katana_rusted", count: 1, weight: 4 }, // ?
             { name: "katana_orchid", count: 1, weight: 1 }, // ?
         ],
+        tier_tachis: [
+            { name: "tachi", count: 1, weight: 4 },
+            { name: "tachi_gloriosa", count: 1, weight: 1 },
+        ],
         tier_stonehammer: [{ name: "stonehammer", count: 1, weight: 1 }],
+        tier_iceaxe: [{ name: "iceaxe", count: 1, weight: 1 }],
         tier_saloon: [
             { name: "vector45", count: 1, weight: 1 },
             { name: "mkg45", count: 1, weight: 1 },
@@ -760,6 +766,7 @@ export const Main: MapDef = {
             { name: "self_revive", count: 1, weight: 1 },
             { name: "bonus_9mm", count: 1, weight: 1 },
             { name: "bonus_45", count: 1, weight: 1 },
+            { name: "bonus_22", count: 1, weight: 1 },
             { name: "high_velocity", count: 1, weight: 1 },
         ],
         tier_crimson_perks: [
@@ -809,6 +816,51 @@ export const Main: MapDef = {
             { name: "m9", count: 1, weight: 0.01 },
         ],
         tier_knives: [],
+        tier_outfit_crate: [
+            { name: "outfitVerde", count: 1, weight: 1},
+            { name: "outfitWoodland", count: 1, weight: 3},
+            { name: "outfitCamo", count: 1, weight: 3},
+            { name: "outfitKhaki", count: 1, weight: 3},
+            { name: "outfitKeyLime", count: 1, weight: 3},
+            { name: "outfitCobaltShell", count: 1, weight: 3},
+            { name: "outfitGhillie", count: 1, weight: 0.01},
+        ],
+        tier_melee_crate: [
+            { name: "falchion", count: 1, weight: 3},
+            { name: "falchion_cobalt", count: 1, weight: 1},
+            { name: "spade_assault", count: 1, weight: 2},
+            { name: "woodaxe", count: 1, weight: 4},
+            { name: "woodaxe_bloody", count: 1, weight: 2},
+            { name: "crowbar", count: 1, weight: 4},
+            { name: "tier_katanas", count: 1, weight: 1},
+        ],
+        tier_container_7_weapon: [
+            { name: "vector", count: 1, weight: 2 },
+            { name: "vss", count: 1, weight: 2 },
+            { name: "m39", count: 1, weight: 2 },
+            { name: "mk12", count: 1, weight: 2 },
+            { name: "bar", count: 1, weight: 2 },
+            { name: "scar", count: 1, weight: 1.5 },
+            { name: "qbb97", count: 1, weight: 1 },
+            { name: "garand", count: 1, weight: 0.5 },
+        ],
+        tier_container_7_pack: [
+            { name: "backpack02", count: 1, weight: 2 },
+            { name: "backpack03", count: 1, weight: 1 },
+        ],
+        tier_container_8_weapon: [
+            { name: "falchion", count: 1, weight: 1},
+            { name: "falchion_cobalt", count: 1, weight: 0.5},
+            { name: "woodaxe", count: 1, weight: 1},
+            { name: "fireaxe", count: 1, weight: 1},
+            { name: "tier_katanas", count: 1, weight: 1},
+            { name: "sledgehammer", count: 1, weight: 0.01},
+            { name: "pan", count: 1, weight: 0.01},
+        ],
+        tier_flare_gun_pillbox: [
+            { name: "flare_gun", count: 1, weight: 19},
+            { name: "flare_gun_dual", count: 1, weight: 1},
+        ],
     },
     mapGen: {
         map: {

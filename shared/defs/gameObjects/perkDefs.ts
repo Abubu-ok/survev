@@ -55,8 +55,13 @@ export const PerkProperties = {
         damageMult: 1.25,
     },
     martyrdom: {
-        projectileCount: 12,
-        projectileMaxVel: 5,
+        projectileCount: 16,
+        projectileMaxVel: 8,
+        projectileDamage: 80,
+        fuseTimer: 2,
+        miniProjectileCount: 8, //per grenade count
+        miniFuseTimer: 1,
+        miniProjectileDamage: 50,
     },
     targeting: {
         damageMult: 1.25,
@@ -81,6 +86,11 @@ export const PerkProperties = {
     gotw: {
         scale: 0.2,
         healthRegen: 1, // per second
+    },
+    overgrowth: {
+        damageMult: 1.25,
+        healthRegen: 1, // per second
+        waterSpeedBoost: 2,
     },
     takedown: {
         hpReward: 25,
@@ -125,12 +135,32 @@ export const PerkProperties = {
         rareChance: 0.12,
         rareTier: "tier_pirate_rare",
     },
+    hematic_rounds: {
+        damageMultThreshold1: 1.10,
+        damageMultThreshold2: 1.30,
+        damageMultThreshold3: 1.50,
+        damageMultThreshold4: 1.75,
+        fallbackMult: 1.00,
+        thres1high: 80,
+        thres1low: 60,
+        thres2high: 60,
+        thres2low: 30,
+        thres3high: 30,
+        thres3low: 10,
+        thres4high: 10,
+        thres4low: 1,
+    },
     bonus_9mm: {
         spreadMul: 1.1,
         speedMult: 1.2,
         distanceMult: 1.2,
     },
     bonus_45: {
+        empoweredChance: 0.166,
+        empoweredDamageMult: 1.25,
+        empoweredSpeedMult: 1.2,
+    },
+    bonus_22: {
         empoweredChance: 0.166,
         empoweredDamageMult: 1.25,
         empoweredSpeedMult: 1.2,
@@ -161,6 +191,7 @@ export const PerkProperties = {
         "556mm": ["treat_556"],
         "12gauge": ["treat_12g"],
         "45acp": ["bonus_45"],
+        "22": ["bonus_22"],
     } as Record<string, string[]>,
     ammoBonusDamageMult: 1.12,
     // Classless perk list (effectively all class perks in Cobalt, minus martyrdom)
@@ -230,11 +261,39 @@ export const PerkDefs: Record<string, PerkDef> = {
             pickup: "perk_pickup_01",
         },
     },
+    hematic_rounds: {
+        name: "Hematic Rounds",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-hotw.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
     gotw: {
         name: "Gift of the Wild",
         type: "perk",
         lootImg: {
             sprite: "loot-perk-gotw.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
+    overgrowth: {
+        name: "Overgrowth",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-overgrowth.img",
             tint: 0xffffff,
             border: "loot-circle-outer-03.img",
             borderTint: 0xffffff,
@@ -529,6 +588,20 @@ export const PerkDefs: Record<string, PerkDef> = {
         type: "perk",
         lootImg: {
             sprite: "loot-perk-bonus-45.img",
+            tint: 0xffffff,
+            border: "loot-circle-outer-03.img",
+            borderTint: 0xffffff,
+            scale: 0.275,
+        },
+        sound: {
+            pickup: "perk_pickup_01",
+        },
+    },
+    bonus_22: {
+        name: ".22 Overpressure",
+        type: "perk",
+        lootImg: {
+            sprite: "loot-perk-bonus-22.img",
             tint: 0xffffff,
             border: "loot-circle-outer-03.img",
             borderTint: 0xffffff,

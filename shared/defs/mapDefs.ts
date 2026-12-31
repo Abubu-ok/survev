@@ -8,8 +8,14 @@ import { Beach } from "./maps/beachDefs.ts";
 import { Birthday } from "./maps/birthdayDefs.ts";
 import { Cobalt } from "./maps/cobaltDefs.ts";
 import { Desert } from "./maps/desertDefs.ts";
+import { Remnant } from "./maps/remnantDefs.ts";
 import { Faction } from "./maps/factionDefs.ts";
 import { FactionPotato } from "./maps/factionPotatoDefs.ts";
+import { FactionMulti } from "./maps/factionMultiDefs.ts";
+import { FactionMultiSpring } from "./maps/factionMultiSpringDefs.ts";
+import { FactionMultiSnow } from "./maps/factionMultiSnowDefs.ts";
+import { FactionMultiPotato } from "./maps/factionMultiPotatoDefs.ts"
+import { FactionMultiTurkey } from "./maps/factionMultiTurkeyDefs.ts"
 import { Halloween } from "./maps/halloweenDefs.ts";
 import { MainSpring } from "./maps/mainSpringDefs.ts";
 import { MainSummer } from "./maps/mainSummerDefs.ts";
@@ -19,6 +25,7 @@ import { Savannah } from "./maps/savannahDefs.ts";
 import { Snow } from "./maps/snowDefs.ts";
 import { testFaction, testNormal } from "./maps/testDefs.ts";
 import { Turkey } from "./maps/turkeyDefs.ts";
+import { Jungle } from "./maps/jungleDefs.ts";
 import { Woods } from "./maps/woodsDefs.ts";
 import { WoodsSnow } from "./maps/woodsSnowDefs.ts";
 import { WoodsSpring } from "./maps/woodsSpringDefs.ts";
@@ -30,6 +37,7 @@ export type Atlas =
     | "main"
     | "desert"
     | "faction"
+    | "multifaction"
     | "halloween"
     | "potato"
     | "snow"
@@ -37,15 +45,22 @@ export type Atlas =
     | "cobalt"
     | "savannah"
     | "turkey"
-    | "beach";
+    | "beach"
+    | "jungle";
 
 const _MapDefs = {
     main: Main,
     main_spring: MainSpring,
     main_summer: MainSummer,
     desert: Desert,
+    remnant: Remnant,
     faction: Faction,
     faction_potato: FactionPotato,
+    faction_multi: FactionMulti,
+    faction_multi_spring: FactionMultiSpring,
+    faction_multi_snow: FactionMultiSnow,
+    faction_multi_potato: FactionMultiPotato,
+    faction_multi_turkey: FactionMultiTurkey,
     halloween: Halloween,
     potato: Potato,
     potato_spring: PotatoSpring,
@@ -59,6 +74,7 @@ const _MapDefs = {
     turkey: Turkey,
     birthday: Birthday,
     beach: Beach,
+    jungle: Jungle,
 
     /* STRIP_FROM_PROD_CLIENT:START */
     test_normal: testNormal,
@@ -125,11 +141,22 @@ export interface MapDef {
         maxPlayers: number;
         killLeaderEnabled: boolean;
         desertMode?: boolean;
+        /**
+         * Sets the gamemode to being a faction gamemode
+         */
         factionMode?: boolean;
+        /**
+         * Sets the gamemode to being a multifaction gamemode
+         */
+        multiFactionMode?: boolean;
+        /**
+         * The number of factions
+         */
         factions?: number;
         potatoMode?: boolean;
         woodsMode?: boolean;
         sniperMode?: boolean;
+        jungleMode?: boolean;
         perkMode?: boolean;
         perkModeRoles?: string[];
         turkeyMode?: boolean;
@@ -156,6 +183,7 @@ export interface MapDef {
                 name: string;
                 weight: number;
             }>;
+            factionGoldAirdrop?: string;
         };
         roles?: {
             timings: Array<{
@@ -203,6 +231,9 @@ export interface MapDef {
                     odds: number;
                     innerRad: number;
                     outerRad: number;
+                    /**
+                     * The object in the center
+                     */
                     centerObj?: string;
                     /**
                      * Disables bushes and rocks from spawning
@@ -244,7 +275,8 @@ export interface MapDef {
                 rad: number;
                 retryOnFailure: boolean;
             }>;
-            placeSpawns: string[];
+            placeSpawns: string[
+            ];
         };
         densitySpawns: [Record<string, number>];
         fixedSpawns: [

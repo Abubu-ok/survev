@@ -1,3 +1,5 @@
+import { PerkProperties } from "./perkDefs.ts";
+
 export type ExplosionDef =
     & {
         type: "explosion";
@@ -130,7 +132,17 @@ export const ExplosionDefs: Record<string, ExplosionDef> = {
     },
     explosion_martyr_nade: {
         type: "explosion",
-        damage: 80,
+        damage: PerkProperties.martyrdom.projectileDamage,
+        obstacleDamage: 1.1,
+        rad: { min: 4.5, max: 9 },
+        shrapnelCount: 9,
+        shrapnelType: "shrapnel_mirv_mini",
+        explosionEffectType: "martyr_nade",
+        decalType: "decal_frag_small_explosion",
+    },
+    explosion_martyr_nade_mini: {
+        type: "explosion",
+        damage: PerkProperties.martyrdom.miniProjectileDamage,
         obstacleDamage: 1.1,
         rad: { min: 4.5, max: 9 },
         shrapnelCount: 8,
@@ -163,6 +175,17 @@ export const ExplosionDefs: Record<string, ExplosionDef> = {
         freezeDuration: 2,
         frozenSprites: ["player-snow-01.img", "player-snow-02.img", "player-snow-03.img"],
         dropRandomLoot: 1,
+    },
+    explosion_t148e1_projectile: {
+        type: "explosion",
+        damage: 180,
+        obstacleDamage: 4,
+        teamDamage: false,
+        rad: { min: 4, max: 7 },
+        shrapnelCount: 16,
+        shrapnelType: "",
+        explosionEffectType: "t148e1_projectile",
+        decalType: "decal_frag_explosion",
     },
     explosion_potato: {
         type: "explosion",
@@ -233,6 +256,16 @@ export const ExplosionDefs: Record<string, ExplosionDef> = {
         obstacleDamage: 2,
         rad: { min: 5, max: 14 },
         shrapnelCount: 2,
+        shrapnelType: "shrapnel_bomb_iron",
+        explosionEffectType: "bomb_iron",
+        decalType: "decal_bomb_iron_explosion",
+    },
+    explosion_bomb_iron_red: {
+        type: "explosion",
+        damage: 70,
+        obstacleDamage: 6,
+        rad: { min: 15, max: 25 },
+        shrapnelCount: 10,
         shrapnelType: "shrapnel_bomb_iron",
         explosionEffectType: "bomb_iron",
         decalType: "decal_bomb_iron_explosion",

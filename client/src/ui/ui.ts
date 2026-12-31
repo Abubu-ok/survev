@@ -32,6 +32,7 @@ import type { Localization } from "./localization.ts";
 import { PieTimer } from "./pieTimer.ts";
 import type { Touch } from "./touch.ts";
 import type { UiManager2 } from "./ui2.ts";
+import { FactionMulti } from "../../../shared/defs/maps/factionMultiDefs.ts";
 
 function humanizeTime(time: number) {
     const hours = Math.floor(time / 3600);
@@ -120,10 +121,15 @@ export class UiManager {
     playersAlive = $(".js-ui-players-alive");
     playersAliveCounter = 0;
     leaderboardAliveFaction = $("#ui-leaderboard-alive-faction");
+    leaderboardAliveMultiFaction = $("#ui-leaderboard-alive-faction-multi");
     playersAliveRed = $(".js-ui-players-alive-red");
     playersAliveBlue = $(".js-ui-players-alive-blue");
+    playersAliveGreen = $(".js-ui-players-alive-green");
+    playersAliveOrange = $(".js-ui-players-alive-orange");
     playersAliveRedCounter = 0;
     playersAliveBlueCounter = 0;
+    playersAliveGreenCounter = 0;
+    playersAliveOrangeCounter = 0;
     playerKills = $(".js-ui-player-kills");
     announcement = $("#ui-announcement");
     killLeaderName = $("#ui-kill-leader-name");
@@ -621,6 +627,7 @@ export class UiManager {
         $(".js-ui-map-hidden").css("display", "block");
         $("#ui-map-counter-default").css("display", "inline-block");
         $("#ui-map-counter-faction").css("display", "none");
+        $("#ui-map-counter-multi-faction").css("display", "none");
         this.flairElems.css("display", "none");
         this.clearStatsElems();
         this.setSpectating(false);
@@ -898,12 +905,34 @@ export class UiManager {
         }
 
         // Faction specific rendering
-        if (map.factionMode) {
+        if (map.factionMode && !map.factionMode) {
             const localPlayerInfo = playerBarn.getPlayerInfo(localPlayer.__id);
             if (this.flairId != localPlayerInfo.teamId) {
                 this.flairId = localPlayerInfo.teamId;
                 // Assume red or blue for now
                 const flairColor = this.flairId == GameConfig.FactionTeam.Red ? "red" : "blue";
+                this.flairElems.css({
+                    display: "block",
+                    "background-image": `url(../img/gui/player-patch-${flairColor}.svg)`,
+                });
+            }
+        } else if (map.multiFactionMode && map.factionMode) {
+            const localPlayerInfo = playerBarn.getPlayerInfo(localPlayer.__id);
+
+            if (this.flairId != localPlayerInfo.teamId) {
+                this.flairId = localPlayerInfo.teamId;
+
+                // Map each team ID enum to its corresponding image color name string
+                const teamColorMap: Record<number, string> = {
+                    [GameConfig.FactionTeam.Red]: "red",
+                    [GameConfig.FactionTeam.Blue]: "blue",
+                    [GameConfig.FactionTeam.Green]: "green",
+                    [GameConfig.FactionTeam.Orange]: "orange",
+                };
+
+                // Fall back to "red" if the teamId is missing or invalid
+                const flairColor = teamColorMap[this.flairId] ?? "red";
+
                 this.flairElems.css({
                     display: "block",
                     "background-image": `url(../img/gui/player-patch-${flairColor}.svg)`,
@@ -1349,11 +1378,41 @@ export class UiManager {
         teamRank: number,
         teamKills: number,
         factionMode: boolean,
+        multiFactionMode: boolean,
     ) {
-        if (factionMode) {
+        if (factionMode && !multiFactionMode) {
             const redTeamTxt = this.localization.translate("game-red-team");
             const blueTeamTxt = this.localization.translate("game-blue-team");
-            return `<div class="ui-stats-header-right ui-stats-header-red-team"><span class="ui-stats-header-stat">${redTeamTxt} </span><span class="ui-stats-header-value">${this.playersAliveRedCounter}</span></div><div class="ui-stats-header-left ui-stats-header-blue-team"><span class="ui-stats-header-stat">${blueTeamTxt} </span><span class="ui-stats-header-value">${this.playersAliveBlueCounter}</span></div>`;
+            return `
+                <div class="ui-stats-header-right ui-stats-header-red-team">
+                <span class="ui-stats-header-stat">${redTeamTxt} </span>
+                <span class="ui-stats-header-value">${this.playersAliveRedCounter}</span></div>
+                <div class="ui-stats-header-left ui-stats-header-blue-team">
+                <span class="ui-stats-header-stat">${blueTeamTxt} </span>
+                <span class="ui-stats-header-value">${this.playersAliveBlueCounter}</span></div>`;
+                
+        } else if (multiFactionMode) {
+            const is4Faction = factionMode && multiFactionMode;
+            const redTeamTxt = this.localization.translate("game-red-team");
+            const blueTeamTxt = this.localization.translate("game-blue-team");
+            const greenTeamTxt = this.localization.translate("game-green-team");
+            const orangeTeamTxt = this.localization.translate("game-orange-team");
+            return `
+                <div class="ui-stats-header-right ui-stats-header-red-team">
+                <span class="ui-stats-header-stat">${redTeamTxt} </span>
+                <span class="ui-stats-header-value">${this.playersAliveRedCounter}</span></div>
+
+                <div class="ui-stats-header-left ui-stats-header-blue-team">
+                <span class="ui-stats-header-stat">${blueTeamTxt} </span>
+                <span class="ui-stats-header-value">${this.playersAliveBlueCounter}</span></div>
+
+                <div class="ui-stats-header-right ui-stats-header-green-team">
+                <span class="ui-stats-header-stat">${greenTeamTxt} </span>
+                <span class="ui-stats-header-value">${this.playersAliveGreenCounter}</span></div>
+
+                <div class="ui-stats-header-left ui-stats-header-orange-team">
+                <span class="ui-stats-header-stat">${orangeTeamTxt} </span>
+                <span class="ui-stats-header-value">${this.playersAliveOrangeCounter}</span></div>`;
         }
         if (teamMode == TeamMode.Solo) {
             return `<div><span class="ui-stats-header-stat">${
@@ -1436,6 +1495,7 @@ export class UiManager {
                 teamRank,
                 teamKills,
                 map.getMapDef().gameMode.factionMode!,
+                map.getMapDef().gameMode.multiFactionMode!,
             );
             const I = $("<div/>")
                 .append(
@@ -1465,7 +1525,45 @@ export class UiManager {
                             html: t,
                         }),
                     );
-            const M = device.uiLayout != device.UiLayout.Sm || device.tablet ? 250 : 125;
+            // Panel layout: one centered row when it fits the screen, otherwise two centered rows
+            // (e.g. the 6 panels of a 25v25v25v25 end screen on a laptop or phone).
+            const basePanelWidth = device.uiLayout != device.UiLayout.Sm || device.tablet ? 250 : 125;
+            const panelGap = 10;
+            const panelCount = playerStats.length;
+            // game.css scales #ui-stats-info-box down on small screens; account for it
+            const boxScale = window.innerWidth <= 1024 ? 0.85 : window.innerHeight <= 768 ? 0.9 : 1;
+            const availableWidth = Math.max((window.innerWidth * 0.95) / boxScale, 200);
+            const rowWidth = (count: number, width: number) => count * width + (count - 1) * panelGap;
+            const twoRows = panelCount > 2 && rowWidth(panelCount, basePanelWidth) > availableWidth;
+            const panelsPerRow = twoRows ? Math.ceil(panelCount / 2) : panelCount;
+            let M = basePanelWidth;
+            if (rowWidth(panelsPerRow, M) > availableWidth) {
+                M = Math.max(90, Math.floor((availableWidth - (panelsPerRow - 1) * panelGap) / panelsPerRow));
+            }
+            // the box keeps its inline styles between games, so always set or reset them
+            this.statsInfoBox.css(
+                twoRows
+                    ? {
+                        left: "0",
+                        width: "100%",
+                        "flex-wrap": "wrap",
+                        "justify-content": "center",
+                        "column-gap": `${panelGap}px`,
+                        "row-gap": "14px",
+                        height: "auto",
+                        "transform-origin": "top center",
+                    }
+                    : {
+                        left: "",
+                        width: "",
+                        "flex-wrap": "",
+                        "justify-content": "",
+                        "column-gap": "",
+                        "row-gap": "",
+                        height: "",
+                        "transform-origin": "",
+                    },
+            );
             let P = 0;
             P -= ((playerStats.length - 1) * M) / 2;
             P -= (playerStats.length - 1) * 10;
@@ -1479,7 +1577,12 @@ export class UiManager {
                     $("<div/>", {
                         class: e,
                     }))(E);
-                B.css("left", P);
+                if (twoRows) {
+                    B.css({ left: 0, transform: "none" });
+                } else {
+                    B.css("left", P);
+                }
+                if (M !== basePanelWidth) B.css("width", M);
                 B.append(
                     $("<div/>", {
                         class: "ui-stats-info-player-name",
@@ -1500,7 +1603,7 @@ export class UiManager {
                         ),
                     )
                     .append(T(this.localization.translate("game-survived"), D));
-                if (map.getMapDef().gameMode.factionMode && gameOver) {
+                if ((map.getMapDef().gameMode.factionMode && !map.getMapDef().gameMode.multiFactionMode) && gameOver) {
                     switch (C) {
                         case 1:
                             B.append(
@@ -1527,8 +1630,42 @@ export class UiManager {
                             );
                         }
                     }
+                } else if (map.getMapDef().gameMode.multiFactionMode && gameOver) {
+                    // server sends [you, red, blue, green, orange commanders, kill leader]
+                    // or [you, kill leader] when a team never got a commander (see getGameoverPlayers)
+                    const leaderBadges = [
+                        "ui-stats-info-player-red-leader",
+                        "ui-stats-info-player-blue-leader",
+                        "ui-stats-info-player-green-leader",
+                        "ui-stats-info-player-orange-leader",
+                    ];
+                    const ribbonClasses: Record<number, string> = {
+                        [GameConfig.FactionTeam.Red]: "ui-stats-info-player-red-ribbon",
+                        [GameConfig.FactionTeam.Blue]: "ui-stats-info-player-blue-ribbon",
+                        [GameConfig.FactionTeam.Green]: "ui-stats-info-player-green-ribbon",
+                        [GameConfig.FactionTeam.Orange]: "ui-stats-info-player-orange-ribbon",
+                    };
+                    const hasCommanders = playerStats.length >= 5;
+                    const killLeaderIdx = hasCommanders ? 5 : 1;
+
+                    let badge: string | undefined;
+                    if (hasCommanders && C >= 1 && C <= 4) {
+                        badge = leaderBadges[C - 1];
+                    } else if (C === killLeaderIdx) {
+                        badge = ribbonClasses[playerInfo.teamId] ?? "ui-stats-info-player-red-ribbon";
+                    }
+                    if (badge) {
+                        B.append(
+                            $("<div/>", {
+                                class: `ui-stats-info-player-badge ${badge}`,
+                            }),
+                        );
+                    }
                 }
-                this.statsInfoBox.append(B);
+                if (twoRows && C === panelsPerRow - 1) {
+                    // forces the remaining panels onto the second row
+                    this.statsInfoBox.append($("<div/>").css({ "flex-basis": "100%", height: 0 }));
+                }
                 P += 10;
             }
             const restartButton = $("<a/>", {
@@ -1541,25 +1678,49 @@ export class UiManager {
                 });
             });
             this.statsOptions.append(restartButton);
-            const alive = this.playersAliveCounter + this.playersAliveRedCounter + this.playersAliveBlueCounter;
-            if (gameOver || alive === 0) {
-                restartButton.css({
-                    width: device.uiLayout != device.UiLayout.Sm || device.tablet
-                        ? 225
-                        : 130,
-                });
-            } else {
-                restartButton.css({
-                    left: device.uiLayout != device.UiLayout.Sm || device.tablet
-                        ? -72
-                        : -46,
-                });
-                const q = $("<a/>", {
-                    class: "btn-green btn-darken menu-option ui-stats-spectate",
-                    html: this.localization.translate("game-spectate"),
-                });
-                q.on("click", this.beginSpectating.bind(this));
-                this.statsOptions.append(q);
+            if (map.multiFactionMode) {
+                const alive = this.playersAliveCounter + this.playersAliveRedCounter + this.playersAliveBlueCounter
+                    + this.playersAliveGreenCounter + this.playersAliveOrangeCounter;
+                if (gameOver || alive === 0) {
+                    restartButton.css({
+                        width: device.uiLayout != device.UiLayout.Sm || device.tablet
+                            ? 225
+                            : 130,
+                    });
+                } else {
+                    restartButton.css({
+                        left: device.uiLayout != device.UiLayout.Sm || device.tablet
+                            ? -72
+                            : -46,
+                    });
+                    const q = $("<a/>", {
+                        class: "btn-green btn-darken menu-option ui-stats-spectate",
+                        html: this.localization.translate("game-spectate"),
+                    });
+                    q.on("click", this.beginSpectating.bind(this));
+                    this.statsOptions.append(q);
+                }
+            } else if (!map.multiFactionMode) {
+                const alive = this.playersAliveCounter + this.playersAliveRedCounter + this.playersAliveBlueCounter;
+                if (gameOver || alive === 0) {
+                    restartButton.css({
+                        width: device.uiLayout != device.UiLayout.Sm || device.tablet
+                            ? 225
+                            : 130,
+                    });
+                } else {
+                    restartButton.css({
+                        left: device.uiLayout != device.UiLayout.Sm || device.tablet
+                            ? -72
+                            : -46,
+                    });
+                    const q = $("<a/>", {
+                        class: "btn-green btn-darken menu-option ui-stats-spectate",
+                        html: this.localization.translate("game-spectate"),
+                    });
+                    q.on("click", this.beginSpectating.bind(this));
+                    this.statsOptions.append(q);
+                }
             }
 
             let elemIdx = 0;
@@ -1822,6 +1983,7 @@ export class UiManager {
 
         this.leaderboardAlive.css("display", "block");
         this.leaderboardAliveFaction.css("display", "none");
+        //this.leaderboardAliveMultiFaction.css("display", "none");
     }
 
     updatePlayersAliveRed(alive: number) {
@@ -1830,9 +1992,11 @@ export class UiManager {
 
         this.leaderboardAlive.css("display", "none");
         this.leaderboardAliveFaction.css("display", "block");
+        this.leaderboardAliveMultiFaction.css("display", "block");
 
         $("#ui-map-counter-default").css("display", "none");
         $("#ui-map-counter-faction").css("display", "inline-block");
+        $("#ui-map-counter-multi-faction").css("display", "inline-block");
     }
 
     updatePlayersAliveBlue(alive: number) {
@@ -1841,9 +2005,46 @@ export class UiManager {
 
         this.leaderboardAlive.css("display", "none");
         this.leaderboardAliveFaction.css("display", "block");
+        this.leaderboardAliveMultiFaction.css("display", "block");
 
         $("#ui-map-counter-default").css("display", "none");
         $("#ui-map-counter-faction").css("display", "inline-block");
+        $("#ui-map-counter-multi-faction").css("display", "inline-block");
+    }
+
+    updatePlayersAliveGreen(alive: number) {
+        this.playersAliveGreen.html(alive);
+        this.playersAliveGreenCounter = alive;
+
+        //this.leaderboardAlive.css("display", "none");
+        //this.leaderboardAliveFaction.css("display", "block");
+        this.leaderboardAliveMultiFaction.css("display", "block");
+
+        //$("#ui-map-counter-default").css("display", "none");
+        //$("#ui-map-counter-faction").css("display", "inline-block");
+        $("#ui-map-counter-multi-faction").css("display", "inline-block");
+    }
+
+    updatePlayersAliveOrange(alive: number) {
+        this.playersAliveOrange.html(alive);
+        this.playersAliveOrangeCounter = alive;
+
+        //this.leaderboardAlive.css("display", "none");
+        //this.leaderboardAliveFaction.css("display", "block");
+        this.leaderboardAliveMultiFaction.css("display", "block");
+
+        //$("#ui-map-counter-default").css("display", "none");
+        //$("#ui-map-counter-faction").css("display", "inline-block");
+        $("#ui-map-counter-multi-faction").css("display", "inline-block");
+    }
+
+    /** game.css only shows the green/orange counters when the faction box has the "mode-4-faction" class */
+    setFactionCounterMode(factionCount: number) {
+        const fourFactions = factionCount >= 4;
+        this.leaderboardAliveFaction.toggleClass("mode-4-faction", fourFactions);
+        // mobile counter next to the minimap: exactly one of the two faction layouts
+        $("#ui-map-counter-faction").css("display", fourFactions ? "none" : "inline-block");
+        $("#ui-map-counter-multi-faction").css("display", fourFactions ? "grid" : "none");
     }
 
     updateKillLeader(

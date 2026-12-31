@@ -97,6 +97,7 @@ const mapDef: PartialMapDef = {
     gameMode: {
         maxPlayers: 100,
         factionMode: true,
+        multiFactionMode: false,
         factions: 2,
     },
     /* STRIP_FROM_PROD_CLIENT:START */
@@ -190,6 +191,7 @@ const mapDef: PartialMapDef = {
                 },
             ],
             crates: [{ name: "airdrop_crate_03", weight: 1 }],
+            factionGoldAirdrop: "airdrop_crate_04",
         },
         roles: {
             timings: [

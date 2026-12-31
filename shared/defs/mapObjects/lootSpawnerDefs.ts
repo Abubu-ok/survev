@@ -22,6 +22,11 @@ export const LootSpawnerDefs: Record<string, LootSpawnerDef> = {
         loot: [tierLoot("tier_surviv", 1, 1)],
         terrain: { grass: true, beach: true, riverShore: true },
     },
+    loot_tier_guns: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_guns", 1, 1)],
+        terrain: { grass: true, beach: true, riverShore: true },
+    },
     loot_tier_vault_floor: {
         type: "loot_spawner",
         loot: [tierLoot("tier_vault_floor", 1, 1)],
@@ -33,6 +38,10 @@ export const LootSpawnerDefs: Record<string, LootSpawnerDef> = {
     loot_tier_mansion_floor: {
         type: "loot_spawner",
         loot: [tierLoot("tier_mansion_floor", 1, 1)],
+    },
+    loot_tier_harpsichord_floor: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_harpsichord_floor", 1, 1)],
     },
     loot_tier_sv98: {
         type: "loot_spawner",
@@ -53,6 +62,18 @@ export const LootSpawnerDefs: Record<string, LootSpawnerDef> = {
     loot_tier_stonehammer: {
         type: "loot_spawner",
         loot: [tierLoot("tier_stonehammer", 1, 1)],
+    },
+    loot_tier_iceaxe: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_iceaxe", 1, 1)],
+    },
+    loot_tier_katanas: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_katanas", 1, 1)],
+    },
+    loot_tier_tachis: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_tachis", 1, 1)],
     },
     loot_tier_barn_melee: {
         type: "loot_spawner",
@@ -180,5 +201,59 @@ export const LootSpawnerDefs: Record<string, LootSpawnerDef> = {
         type: "loot_spawner",
         loot: [tierLoot("tier_forest_helmet", 1, 1)],
         terrain: { grass: true, beach: false },
+    },
+    loot_tier_fortress_weapon: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_fortress_weapon", 1, 1)],
+        terrain: { grass: true, beach: false },
+    },
+    loot_tier_fortress_armor: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_airdrop_armor", 1, 1)],
+        terrain: { grass: true, beach: false },
+    },
+    loot_tier_faction_fortress_melee: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_faction_fortress_melee", 1, 1)],
+    },
+    loot_tier_container_7_weapon: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_container_7_weapon", 1, 1)]
+    },
+    loot_tier_container_7_pack: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_container_7_pack", 1, 1)]
+    },
+    loot_tier_container_8_weapon: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_container_8_weapon", 1, 1)]
+    },
+    loot_tier_armor: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_armor", 1, 1)]
+    },
+    loot_tier_helmet_03_potato: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_potato_helmet", 1, 1)]
+    },
+    loot_tier_outfits: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_outfits", 1, 1)]
+    },
+    loot_tier_faction_outfits: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_faction_outfits", 1, 1)]
+    },
+    loot_tier_perks: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_perks", 1, 1)]
+    },
+    loot_tier_flare_gun_pillbox: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_flare_gun_pillbox", 1, 1)]
+    },
+    loot_tier_machete_green: {
+        type: "loot_spawner",
+        loot: [tierLoot("tier_machete_green", 1, 1)],
     },
 };

@@ -229,6 +229,7 @@ export const BuildingSprites = {
     warehouses: [
         "map/map-building-warehouse-ceiling-01.svg",
         "map/map-building-warehouse-ceiling-02.svg",
+        "map/map-building-warehouse-ceiling-03.svg",
         "map/map-building-warehouse-floor-01.svg",
         "map/map-building-warehouse-floor-02.svg",
         "map/map-building-warehouse-floor-03.svg",
@@ -240,6 +241,16 @@ export const BuildingSprites = {
         "map/map-building-workshop-ceiling-01.svg",
         "map/map-building-workshop-ceiling-02.svg",
         "map/map-gun-mount-07.svg",
+    ],
+
+    bunker_core: [
+        "map/map-bunker-core-ceiling-01.svg",
+        "map/map-bunker-core-chamber-ceiling-01.svg",
+        "map/map-bunker-core-chamber-ceiling-02.svg",
+        "map/map-bunker-core-chamber-floor-01a.svg",
+        "map/map-bunker-core-chamber-floor-01b.svg",
+        "map/map-bunker-core-chamber-floor-02a.svg",
+        "map/map-bunker-core-chamber-floor-03a.svg",
     ],
 
     bunker_hydra: [
@@ -392,5 +403,59 @@ export const BuildingSprites = {
         "map/map-bunker-chrys-compartment-floor-02a.svg",
         "map/map-bunker-chrys-compartment-floor-02c.svg",
         "map/map-bunker-chrys-compartment-floor-03a.svg",
+    ],
+
+    bunker_fortress: [
+        "map/map-bunker-fortress-chamber-floor-01a.svg",
+        "map/map-bunker-fortress-chamber-floor-01b.svg",
+        "map/map-bunker-fortress-chamber-floor-01c.svg",
+        "map/map-bunker-fortress-compartment-floor-01.svg",
+        "map/map-bunker-fortress-compartment-floor-03b.svg",
+        "map/map-bunker-fortress-compartment-ceiling-03.svg",
+        "map/map-bunker-fortress-vault-ceiling-01.svg",
+        "map/map-building-reserve-vault-ceiling-01.svg",
+        "map/map-door-06.svg",
+    ],
+
+    bunker_harpsichord: [
+        "map/map-bunker-harpsichord-floor-01.svg",
+        "map/map-bunker-harpsichord-floor-02.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-01.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-01a.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-02.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-03.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-04.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-05.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-06.svg",
+        "map/map-bunker-harpsichord-chamber-ceiling-07.svg",
+        "map/map-building-harpsichord-bathroom-ceiling.svg",
+    ],
+
+    faction_base: [
+        "map/map-building-faction-base-floor.svg"
+    ],
+
+    pillbox: [
+        "map/map-building-pillbox-floor.svg",
+        "map/map-building-pillbox-floor-02.svg",
+        "map/map-building-pillbox-floor-03.svg", //pillbox_02
+        "map/map-building-pillbox-ceiling.svg",
+        "map/map-building-pillbox-ceiling-02.svg", //pillbox_02
+        "map/map-bunker-pillbox-chamber-floor-01.svg",
+        "map/map-bunker-pillbox-chamber-ceiling-01.svg",
+        "map/map-bunker-pillbox-vault-ceiling.svg",
+        "map/map-building-pillbox-bunker-floor-01.svg",
+    ],
+
+    barracks: [
+        "map/map-building-barracks-ceiling-01.svg",
+        "map/map-building-barracks-floor-01.svg",
+        "map/map-building-barracks-ceiling-02.svg",
+        "map/map-building-barracks-floor-02.svg",
+    ],
+
+    hanger: [
+        "map/map-building-hanger-floor-01.svg",
+        "map/map-building-hanger-ceiling-01.svg",
     ],
 };

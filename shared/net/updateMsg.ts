@@ -31,7 +31,7 @@ function serializeActivePlayer(s: BitStream, data: LocalDataWithDirty) {
         for (const key of Object.keys(GameConfig.bagSizes)) {
             const hasItem = data.inventory[key] > 0;
             s.writeBoolean(hasItem);
-            if (hasItem) s.writeBits(data.inventory[key], 9);
+            if (hasItem) s.writeBits(data.inventory[key], 10);
         }
     }
 
@@ -40,7 +40,8 @@ function serializeActivePlayer(s: BitStream, data: LocalDataWithDirty) {
         s.writeBits(data.curWeapIdx, 2);
         for (let i = 0; i < GameConfig.WeaponSlot.Count; i++) {
             s.writeGameType(data.weapons[i].type);
-            s.writeUint8(data.weapons[i].ammo);
+            // 10 bits: the American-180's extended mag holds 275
+            s.writeBits(data.weapons[i].ammo, 10);
         }
     }
 
@@ -81,7 +82,7 @@ function deserializeActivePlayer(s: BitStream, data: LocalDataWithDirty) {
             const item = inventoryKeys[i];
             let count = 0;
             if (s.readBoolean()) {
-                count = s.readBits(9);
+                count = s.readBits(10);
             }
             data.inventory[item] = count;
         }
@@ -93,7 +94,7 @@ function deserializeActivePlayer(s: BitStream, data: LocalDataWithDirty) {
         for (let i = 0; i < GameConfig.WeaponSlot.Count; i++) {
             data.weapons.push({
                 type: s.readGameType(),
-                ammo: s.readUint8(),
+                ammo: s.readBits(10),
             });
         }
     }
@@ -402,6 +403,10 @@ export class UpdateMsg implements AbstractMsg {
                     s.writeBoolean(bullet.splinter);
                     s.writeBoolean(bullet.trailSaturated);
                     s.writeBoolean(bullet.apRounds);
+                    s.writeBoolean(bullet.hematicRoundsThreshold1);
+                    s.writeBoolean(bullet.hematicRoundsThreshold2);
+                    s.writeBoolean(bullet.hematicRoundsThreshold3);
+                    s.writeBoolean(bullet.hematicRoundsThreshold4);
                     s.writeBoolean(bullet.highVelocity);
                     s.writeBoolean(bullet.combatStims);
                     s.writeBoolean(bullet.trailSmall);
@@ -625,6 +630,10 @@ export class UpdateMsg implements AbstractMsg {
                     bullet.splinter = s.readBoolean();
                     bullet.trailSaturated = s.readBoolean();
                     bullet.apRounds = s.readBoolean();
+                    bullet.hematicRoundsThreshold1 = s.readBoolean();
+                    bullet.hematicRoundsThreshold2 = s.readBoolean();
+                    bullet.hematicRoundsThreshold3 = s.readBoolean();
+                    bullet.hematicRoundsThreshold4 = s.readBoolean();
                     bullet.highVelocity = s.readBoolean();
                     bullet.combatStims = s.readBoolean();
                     bullet.trailSmall = s.readBoolean();
@@ -752,6 +761,10 @@ export interface Bullet {
     splinter: boolean;
     trailSaturated: boolean;
     apRounds: boolean;
+    hematicRoundsThreshold1: boolean;
+    hematicRoundsThreshold2: boolean;
+    hematicRoundsThreshold3: boolean;
+    hematicRoundsThreshold4: boolean;
     highVelocity: boolean;
     combatStims: boolean;
     trailSmall: boolean;

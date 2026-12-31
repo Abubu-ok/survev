@@ -3,6 +3,7 @@ import { BeachAtlas } from "./defs/beach.ts";
 import { CobaltAtlas } from "./defs/cobalt.ts";
 import { DesertAtlas } from "./defs/desert.ts";
 import { FactionAtlas } from "./defs/faction.ts";
+import { MultiFactionAtlas } from "./defs/multiFaction.ts";
 import { HalloweenAtlas } from "./defs/halloween.ts";
 import { LoadoutAtlas } from "./defs/loadout.ts";
 import { MainAtlas } from "./defs/main.ts";
@@ -12,6 +13,7 @@ import { SharedAtlas } from "./defs/shared.ts";
 import { SnowAtlas } from "./defs/snow.ts";
 import { TurkeyAtlas } from "./defs/turkey.ts";
 import { WoodsAtlas } from "./defs/woods.ts";
+import { JungleAtlas } from "./defs/jungle.ts";
 
 export interface AtlasDef {
     images: string[];
@@ -23,6 +25,7 @@ export const Atlases: Record<Atlas, AtlasDef> = {
     main: MainAtlas,
     desert: DesertAtlas,
     faction: FactionAtlas,
+    multifaction: MultiFactionAtlas,
     halloween: HalloweenAtlas,
     potato: PotatoAtlas,
     snow: SnowAtlas,
@@ -31,6 +34,7 @@ export const Atlases: Record<Atlas, AtlasDef> = {
     savannah: SavannahAtlas,
     turkey: TurkeyAtlas,
     beach: BeachAtlas,
+    jungle: JungleAtlas,
 };
 export type AtlasRes = "high" | "low";
 
@@ -59,6 +63,8 @@ export const scaledSprites: Record<string, number> = {
     "map/map-building-vault-ceiling.svg": 0.5,
     "map/map-building-warehouse-ceiling-01.svg": 0.5,
     "map/map-building-warehouse-ceiling-02.svg": 0.5,
+    "map/map-building-warehouse-ceiling-03.svg": 0.5,
+    "map/map-building-hanger-ceiling-01.svg": 0.5,
     "map/map-bunker-conch-chamber-ceiling-01.svg": 0.5,
     "map/map-bunker-conch-chamber-ceiling-02.svg": 0.5,
     "map/map-bunker-conch-compartment-ceiling-01.svg": 0.5,
@@ -70,4 +76,13 @@ export const scaledSprites: Record<string, number> = {
     "map/map-bunker-hydra-chamber-ceiling-03.svg": 0.5,
     "map/map-bunker-hydra-compartment-ceiling-02.svg": 0.5,
     "map/map-bunker-hydra-compartment-ceiling-03.svg": 0.5,
+
+    "map/map-bunker-harpsichord-chamber-ceiling-01.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-01a.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-02.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-03.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-04.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-05.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-06.svg": 0.5,
+    "map/map-bunker-harpsichord-chamber-ceiling-07.svg": 0.5,
 };
