@@ -33,7 +33,7 @@ import { customizableItems } from "../../../shared/utils/loadout.ts";
 import { math } from "../../../shared/utils/math.ts";
 import { util } from "../../../shared/utils/util.ts";
 import { v2, type Vec2 } from "../../../shared/utils/v2.ts";
-import { ProbBrain, probAt, type ProbRule } from "./probabilityBots.ts";
+import { CALM_MOOD_UNTIL, probAt, ProbBrain, type ProbRule } from "./probabilityBots.ts";
 import { CUSTOM_TEAM } from "./workerConnection.ts";
 
 const BOT_NAMES = [
@@ -4329,6 +4329,12 @@ export class OfflineBot {
         if (this.style === "survivor" || this.style === "marksman" || this.prob?.focus === "survival") {
             keen -= 0.1;
             safe += 0.15;
+        }
+        // probability bots at levels 1-7 don't get worked up in the first minute: they roll again soon after it
+        if (this.prob?.calmMood()) {
+            keen = 0;
+            const calmLeft = CALM_MOOD_UNTIL - this.game.startedTime;
+            this.temperUntil = Math.min(this.temperUntil, now + calmLeft + util.random(0, 15));
         }
         const r = Math.random();
         this.temper = r < keen ? "aggressive" : r < Math.max(keen, 0) + Math.max(safe, 0) ? "passive" : "steady";

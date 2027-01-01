@@ -217,6 +217,37 @@ export function archetypeOddsAt(level: number): [aggressive: number, tactical: n
  */
 const SCALED_MIN = 0.05;
 const SCALED_MAX = 0.95;
+/**
+ * Levels 1-7 ease into a match (everyone charging in at once made the first minute feel robotic): for the first
+ * minute, on top of their archetype, they push 0.5 times as often, back off 1.4 times and hide 1.2 times (at level 4-5;
+ * more so at lower levels, less at level 7, not at all at 8-10). It holds until CALM_FULL and fades out by CALM_END.
+ */
+const EARLY_CALM: Record<Category, number> = { aggr: 0.5, retreat: 1.4, hide: 1.2 };
+const CALM_MAX_LEVEL = 7;
+/** how much more (or less) of it a level gets, per level below (above) 4.5: 1.42 times at level 1, 0.7 at 7 */
+const CALM_PER_LEVEL = 0.12;
+const CALM_FULL = 45;
+const CALM_END = 75;
+/**
+ * ...and they chase and hunt less, loot more, and leave more of the fights they could leave (this much more: an
+ * aggressive bot's -15 and a tactical one's 0 become about +15 and +30 at level 4-5, see ProbBrain.passAdd and weigh)
+ */
+const CALM_PASS = 30;
+/** ...and they don't get into an aggressive mood before this (see OfflineBot.rollTemper) */
+export const CALM_MOOD_UNTIL = 60;
+
+/** How much of the early calm (see EARLY_CALM) a level gets `time` seconds into the match: 0 is none, 1 the base. */
+export function earlyCalmAt(level: number, time: number): number {
+    if (Math.round(level) > CALM_MAX_LEVEL || time >= CALM_END) return 0;
+    const byLevel = Math.max(0, 1 + (BASE_LEVEL - level) * CALM_PER_LEVEL);
+    return time <= CALM_FULL ? byLevel : (byLevel * (CALM_END - time)) / (CALM_END - CALM_FULL);
+}
+
+/** The early calm's multiplier on a category's chances (1 once it's over). */
+export function earlyCalmMult(cat: Category, level: number, time: number): number {
+    return Math.max(0, 1 + (EARLY_CALM[cat] - 1) * earlyCalmAt(level, time));
+}
+
 /** Passive bots loot and keep out of fights until this far into the match (seconds)... */
 const PASSIVE_UNTIL = 180;
 /** ...unless an enemy comes this close or hits them: then they play the encounter tactical, for this long after. */
@@ -536,13 +567,22 @@ export class ProbBrain {
         this.loner = bot.game.isTeamMode && Math.random() < this.p("loner");
     }
 
-    /** A rule's chance for this bot: its level's (see probAt), scaled by the archetype it's playing right now. */
+    /**
+     * A rule's chance for this bot: its level's (see probAt), scaled by the archetype it's playing right now and, in
+     * the first minute, the early calm (see EARLY_CALM).
+     */
     p(rule: ProbRule): number {
         const base = probAt(rule, this.level);
         const cat = (PROB_RULES[rule] as { cat?: Category }).cat;
         if (!cat) return base;
-        const scaled = base * ARCHETYPES[this.mode()][cat];
+        const calm = earlyCalmMult(cat, this.level, this.bot.game.startedTime);
+        const scaled = base * ARCHETYPES[this.mode()][cat] * calm;
         return math.clamp(scaled, Math.min(base, SCALED_MIN), Math.max(base, SCALED_MAX));
+    }
+
+    /** Too early in the match for this bot to get into an aggressive mood (see CALM_MOOD_UNTIL). */
+    calmMood(): boolean {
+        return Math.round(this.level) <= CALM_MAX_LEVEL && this.bot.game.startedTime < CALM_MOOD_UNTIL;
     }
 
     /** The archetype whose rules apply right now: a passive bot caught in an encounter early on plays it tactical. */
@@ -1295,10 +1335,12 @@ export class ProbBrain {
      * one leaves them (all of them early on, less so late, when winning means getting through the last few).
      */
     passAdd(): number {
+        // (levels 1-7 in the first minute leave more of them, see EARLY_CALM)
+        const calm = CALM_PASS * earlyCalmAt(this.level, this.bot.game.startedTime);
         const mode = this.mode();
-        if (mode === "aggressive") return -15;
-        if (mode !== "passive") return 0;
-        return this.early() ? 60 : 35 * (1 - 0.6 * this.bot.lateness);
+        if (mode === "aggressive") return -15 + calm;
+        if (mode !== "passive") return calm;
+        return (this.early() ? 60 : 35 * (1 - 0.6 * this.bot.lateness)) + calm;
     }
 
     /** Adjusts the intent scores before the bot picks one (see chooseIntent). */
@@ -1310,6 +1352,13 @@ export class ProbBrain {
         };
         const mode = this.mode();
         const t = bot.target && !bot.target.dead ? bot.target : undefined;
+        // levels 1-7 in the first minute (see EARLY_CALM): less chasing and hunting, more looting
+        const calm = earlyCalmAt(this.level, bot.game.startedTime);
+        if (calm > 0) {
+            if (!t || (!t.downed && t.health >= 30)) add("chase", -15 * calm);
+            add("hunt", -20 * calm);
+            add("loot", 5 * calm);
+        }
         if (mode === "aggressive") {
             // out looking for people: chases them down, goes after gunfire, and grabs airdrops (where the fights are)
             add("chase", 15);

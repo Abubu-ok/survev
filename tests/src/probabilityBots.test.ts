@@ -8,6 +8,7 @@ import {
     cohesionAt,
     confusedTimeAt,
     dropWaitAt,
+    earlyCalmMult,
     PROB_RULES,
     probAt,
     ProbBrain,
@@ -228,7 +229,8 @@ test("Hosting keeps the custom bots and probability bots settings", () => {
 });
 
 test("Probability bots get an archetype by level, which scales how often they push, back off and hide", () => {
-    const fake = { game: { isTeamMode: false, startedTime: 0 }, comms: { time: 0 } } as any;
+    // (past the first minute's calm, see EARLY_CALM)
+    const fake = { game: { isTeamMode: false, startedTime: 100 }, comms: { time: 0 } } as any;
     const share = (level: number) => {
         const brains = Array.from({ length: 3000 }, () => new ProbBrain(fake, level));
         const n = (a: Archetype) => brains.filter((b) => b.archetype === a).length / brains.length;
@@ -274,6 +276,8 @@ test("Probability bots get an archetype by level, which scales how often they pu
     Object.defineProperty(s.prob, "archetype", { value: "passive" });
     expect(k.prob.focus).toBe("kills");
     expect(s.prob.focus).toBe("survival");
+    // (past the first minute's calm, see EARLY_CALM)
+    game.startedTime = 100;
     expect(k.prob.passAdd()).toBeLessThan(0);
     game.startedTime = 0;
     const earlyPass = s.prob.passAdd();
@@ -301,7 +305,8 @@ test("Probability bots get an archetype by level, which scales how often they pu
     s.targetVisible = true;
     s.prob.update(0);
     expect(s.prob.mode()).toBe("tactical");
-    expect(s.prob.p("retreatHeal")).toBeCloseTo(probAt("retreatHeal", 5));
+    // (with the first minute's calm on top, see EARLY_CALM)
+    expect(s.prob.p("retreatHeal")).toBeCloseTo(probAt("retreatHeal", 5) * earlyCalmMult("retreat", 5, 0));
     // (later in the match it's its passive self whatever happens)
     game.startedTime = 200;
     expect(s.prob.mode()).toBe("passive");
@@ -393,6 +398,8 @@ function soloProb(level: number, x = 100, y = 100) {
 test("Probability bots back off from better gear and from being outnumbered, then leave that enemy be a while", () => {
     const { game, bots, bot, p } = soloProb(5);
     Object.defineProperty(bot.prob, "archetype", { value: "tactical" });
+    // (past the first minute's calm, see EARLY_CALM)
+    game.startedTime = 100;
     p.weaponManager.setWeapon(WeaponSlot.Primary, "m9", 15);
     p.invManager.set("9mm", 60);
     p.helmet = "helmet01";
