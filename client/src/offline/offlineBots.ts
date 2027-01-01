@@ -4415,6 +4415,8 @@ export class OfflineBot {
 
     /** Being shot at, or an enemy close to us or to `down`: too dangerous to kneel down for a revive. */
     reviveDanger(down: Player | undefined): boolean {
+        // (a probability bot's own checks: cover and smoke count, an enemy a teammate is fighting doesn't, and the gas)
+        if (this.prob) return this.prob.reviveDanger(down);
         const p = this.player;
         if (this.comms.time - this.hurtAt < 2.5) return true;
         if (this.threatsNear(p.pos, REVIVE_DANGER).length) return true;
@@ -4555,6 +4557,8 @@ export class OfflineBot {
             if (other.revivedBy && other.revivedBy !== p) continue;
             // in a paramedic's arms: they'll revive them (see carryMove)
             if (other.carriedBy) continue;
+            // a probability bot rolls on its gear whether to go at all, and gives up after being driven off twice
+            if (this.prob && !this.prob.mayRevive(other)) continue;
             const d = v2.distance(p.pos, other.pos);
             if (d > range) continue;
             // another bot already on its way: leave it to them unless we're a lot closer
@@ -5776,6 +5780,22 @@ export class OfflineBot {
                     move = spot && v2.distance(spot, p.pos) > 1 ? this.moveTo(spot, dt) : v2.create(0, 0);
                     const seen = this.lastSeenPos ?? target.pos;
                     if (v2.distance(seen, p.pos) > 2) aim = v2.normalizeSafe(v2.sub(seen, p.pos), dir);
+                }
+                // probability bots: they're behind something breakable, so shoot it open (see ProbBrain.coverToBreak)
+                const breaking = hid?.choice !== "back" && usingGun && weapDef && !healing
+                    ? this.prob?.coverToBreak(target, weapDef)
+                    : undefined;
+                if (breaking && weapDef) {
+                    aim = v2.normalizeSafe(v2.sub(breaking.pos, p.pos), dir);
+                    move = v2.mul(v2.perp(dir), this.strafeSign * sk.strafe * 0.5);
+                    if (this.reactionTimer <= 0 && v2.dot(this.aimDir, aim) > Math.cos(sk.fireCone)) {
+                        this.shoot = true;
+                        if (weapDef.fireMode === "auto") this.shootStart = true;
+                        else if (this.tapTimer <= 0 && p.weapons[p.curWeapIdx].cooldown <= 0) {
+                            this.shootStart = true;
+                            this.tapTimer = weapDef.fireDelay + util.random(0, sk.tapDelay);
+                        }
+                    }
                 }
                 // support fire: keep the spot they ducked behind under fire so teammates can move up on them
                 if (

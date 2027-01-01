@@ -12,8 +12,11 @@
 
 import type { Obstacle } from "../../../server/src/game/objects/obstacle.ts";
 import type { Player } from "../../../server/src/game/objects/player.ts";
+import { BulletDefs } from "../../../shared/defs/gameObjects/bulletDefs.ts";
+import { ExplosionDefs } from "../../../shared/defs/gameObjects/explosionsDefs.ts";
 import type { GunDef } from "../../../shared/defs/gameObjects/gunDefs.ts";
-import { GameObjectDefs } from "../../../shared/defs/register.ts";
+import type { ObstacleDef } from "../../../shared/defs/mapObjects/obstacles/obstacleDefs.ts";
+import { GameObjectDefs, MapObjectDefs } from "../../../shared/defs/register.ts";
 import { GameConfig } from "../../../shared/gameConfig.ts";
 import { ObjectType } from "../../../shared/net/objectSerializeFns.ts";
 import { collider } from "../../../shared/utils/collider.ts";
@@ -111,6 +114,15 @@ export const PROB_RULES = {
     loner: { p: 0.1, trend: -1 },
     /** shot from far off (a new spell of being shot at): stands there doing nothing, confused (see confusedTimeAt) */
     confused: { p: 0.4, trend: -1 },
+
+    // --- a knocked teammate (rolled once per knock, with what we carry at the time; see ProbBrain.mayRevive) ---
+    /** no gun, or one gun and no armor: goes to pick them up anyway (well geared bots always go) */
+    reviveBadLoot: { p: 0.3, trend: 1 },
+    /** mid loot (two guns, or level 1 armor): goes to pick them up */
+    reviveMidLoot: { p: 0.6, trend: 1 },
+
+    /** the enemy ducked behind something breakable (a crate, a tree, a door...): shoots it open (see coverToBreak) */
+    breakCover: { p: 0.8, trend: 1, cat: "aggr" },
 
     // --- sizing up a fight (rolled once per enemy, or per spell of it) ---
     /** worse gear than them (a pistol and level 1 armor against an AR and level 3): back off */
@@ -289,6 +301,27 @@ export function missScaleAt(level: number): number {
 }
 /** Health under which a bot counts as low (retreat and heal, ambushes). */
 const LOW_HEALTH = 35;
+/** A knocked teammate: trips to them we get driven off (shot, or an enemy turning up) before we give up on them... */
+const REVIVE_TRIES = 2;
+/** ...and how long after being driven off we wait before going back (fighting or in cover meanwhile). */
+const REVIVE_RETRY = 5;
+/** Hit within this long: no going for a revive, unless the shooter can't see us now (cover) or we're in smoke. */
+const REVIVE_HURT = 2.5;
+/** An enemy (seen in the last 3s) this close to us or the knock blocks a revive, unless a teammate is on them... */
+const REVIVE_THREAT = 20;
+/** ...and this close, whoever is on them: they'd shoot us mid-revive. */
+const REVIVE_POINT_BLANK = 8;
+/** A teammate this close to an enemy is fighting them (contested). */
+const CONTEST_RANGE = 15;
+/** Under this health, with an enemy about (this close), heal first and pick them up after. */
+const REVIVE_LOW_HP = 20;
+const REVIVE_LOW_NEAR = 45;
+/** Shooting at cover they hide behind: given up after this long, or once they've moved this far from where we saw them. */
+const BREAK_TIME = 5;
+const BREAK_MOVED = 6;
+/** Don't shoot an explosive closer than its blast reaches, plus this much. */
+const BLAST_MARGIN = 3;
+
 /** Centre-to-centre distance counted as melee range. */
 const MELEE_RANGE = 4.5;
 /** When melee comes up, closest last: a decision to stay on the gun is rolled again only somewhere closer. */
@@ -298,6 +331,33 @@ type MeleeBand = keyof typeof MELEE_BANDS;
 function gunOf(type: string): GunDef | undefined {
     const def = GameObjectDefs.typeToDefSafe(type);
     return def?.type === "gun" ? (def as GunDef) : undefined;
+}
+
+/** Whoever carries what we do, for picking a knocked teammate up (see reviveBadLoot and reviveMidLoot). */
+export type ReviveGear = "bad" | "mid" | "good";
+export function reviveGear(pl: Player): ReviveGear {
+    const guns = GUN_SLOTS.filter((s) => {
+        const a = ammoOf(pl, s);
+        return !!a.def && a.def.ammo !== "flare" && pl.weapons[s].type !== "bugle" && a.mag + a.spare > 0;
+    }).length;
+    const level = (type: string) => (GameObjectDefs.typeToDefSafe(type) as { level?: number } | undefined)?.level ?? 0;
+    const armor = Math.max(pl.helmet ? level(pl.helmet) : 0, pl.chest ? level(pl.chest) : 0);
+    if (!guns) return "bad";
+    if (armor >= 2) return "good";
+    return armor === 1 || guns >= 2 ? "mid" : "bad";
+}
+
+/** Bullet-blocking obstacles on the line from a to b (on the player's floor). */
+function blockersBetween(pl: Player, a: Vec2, b: Vec2): Obstacle[] {
+    const out: Obstacle[] = [];
+    for (const o of pl.game.grid.intersectLineSegment(a, b)) {
+        if (o.__type !== ObjectType.Obstacle) continue;
+        if (o.dead || !o.collidable || !util.sameLayer(o.layer, pl.layer) || o.height < GameConfig.bullet.height) {
+            continue;
+        }
+        if (collider.intersectSegment(o.collider, a, b)) out.push(o);
+    }
+    return out;
 }
 
 /** Ammo for a gun slot: in the gun, and in the backpack. */
@@ -459,6 +519,11 @@ export class ProbBrain {
     private orbit = 1;
     private orbitTurnAt = 0;
     private orbitStopUntil = 0;
+    /** each knocked teammate (this knock): whether we go for them, trips we got driven off, and no going back before */
+    private knocks = new Map<Player, { assist: boolean; fails: number; retryAt: number }>();
+    /** shooting open the cover an enemy hides behind: rolled once per enemy and obstacle, and the one we're on now */
+    private breakRolls = new Map<string, boolean>();
+    private breaking?: { target: Player; obj: Obstacle; until: number };
 
     constructor(
         readonly bot: OfflineBot,
@@ -861,10 +926,164 @@ export class ProbBrain {
     }
 
     /** Run once per decision, after the target and the classic choices: rolls what this bot does about them. */
+    /**
+     * Whether to go for a knocked teammate at all: rolled once per knock on what we carry then (no gun or bad loot
+     * reviveBadLoot, mid loot reviveMidLoot, good loot always, a medic always), and not after we've been driven off
+     * them REVIVE_TRIES times, or for REVIVE_RETRY seconds after each time.
+     */
+    mayRevive(down: Player): boolean {
+        const p = this.bot.player;
+        let k = this.knocks.get(down);
+        if (!k) {
+            const gear = reviveGear(p);
+            const medic = p.role === "paramedic" || p.role === "medic" || p.hasPerk("aoe_heal");
+            const assist = medic || gear === "good"
+                || Math.random() < this.p(gear === "mid" ? "reviveMidLoot" : "reviveBadLoot");
+            k = { assist, fails: 0, retryAt: 0 };
+            this.knocks.set(down, k);
+        }
+        return k.assist && k.fails < REVIVE_TRIES && this.now >= k.retryAt;
+    }
+
+    /**
+     * Too dangerous to go for (or kneel down at) a revive right now, checked every decision on the way there, not
+     * only at the end. Being driven off a trip that way counts against mayRevive.
+     */
+    reviveDanger(down: Player | undefined): boolean {
+        const bot = this.bot;
+        const p = bot.player;
+        const danger = this.reviveBlocked(down);
+        const k = down && this.knocks.get(down);
+        const going = bot.reviveTarget === down
+            && (bot.intent === "revive" || p.actionType === GameConfig.Action.Revive);
+        if (danger && k && going && this.now >= k.retryAt) {
+            k.fails++;
+            k.retryAt = this.now + REVIVE_RETRY;
+        }
+        return danger;
+    }
+
+    private reviveBlocked(down: Player | undefined): boolean {
+        const bot = this.bot;
+        const p = bot.player;
+        const now = this.now;
+        // just hit, out in the open
+        if (now - bot.hurtAt < REVIVE_HURT) {
+            const from = p.lastDamagedBy;
+            const covered = !!from && from !== p && !from.dead && !bot.hasLineOfSight(from.pos);
+            if (!covered && !this.inSmoke()) return true;
+        }
+        // an enemy close to us or them that nobody on our side is busy with (or one right on top of us)
+        let near = false;
+        const check = (e: Player, pos: Vec2) => {
+            if (e.dead || e.downed) return false;
+            const d = Math.min(v2.distance(pos, p.pos), down ? v2.distance(pos, down.pos) : Infinity);
+            if (d <= REVIVE_LOW_NEAR) near = true;
+            return d <= REVIVE_POINT_BLANK || (d <= REVIVE_THREAT && !this.contested(pos, down));
+        };
+        for (const s of bot.comms.sightingsFor(p.teamId)) {
+            if (now - s.time <= 3 && check(s.enemy, s.pos)) return true;
+        }
+        const t = bot.target;
+        if (t && bot.targetVisible && check(t, t.pos)) return true;
+        // nearly dead ourselves with enemies about: heal first
+        if (p.health < REVIVE_LOW_HP && near) return true;
+        // they're lying in the gas and the trip there and the revive would kill us
+        return !!down && this.gasFatal(down);
+    }
+
+    /** A teammate (not the one down, not us) is close to this enemy, fighting them. */
+    private contested(pos: Vec2, down: Player | undefined): boolean {
+        const p = this.bot.player;
+        return this.bot.groupmates().some((m) =>
+            m !== p && m !== down && !m.dead && !m.downed && v2.distance(m.pos, pos) <= CONTEST_RANGE
+        );
+    }
+
+    private inSmoke(): boolean {
+        const p = this.bot.player;
+        return this.bot.game.smokeBarn.smokes.some((s) =>
+            !s.destroyed && util.sameLayer(s.layer, p.layer) && v2.distance(s.pos, p.pos) < s.rad
+        );
+    }
+
+    /** Walking to them and reviving them in the gas would take about all our health. */
+    private gasFatal(down: Player): boolean {
+        const p = this.bot.player;
+        const gas = this.bot.game.gas;
+        if (!gas.isInGas(down.pos)) return false;
+        const perSec = gas.damage * GameConfig.gas.damageTickRate;
+        const time = v2.distance(p.pos, down.pos) / GameConfig.player.moveSpeed + GameConfig.player.reviveDuration;
+        return perSec * time >= p.health - 10;
+    }
+
+    /**
+     * The enemy ducked out of sight behind something our gun can break open (a crate, a tree, a door, a weak wall):
+     * the obstacle to shoot at (rolled once per enemy and obstacle, see breakCover), or undefined. Not when it would
+     * take more than we've got (or more than about a magazine and a half), not stone or armor plating (bullets do
+     * nothing to it), and never an explosive close enough to catch us in the blast.
+     */
+    coverToBreak(t: Player, gun: GunDef): Obstacle | undefined {
+        const bot = this.bot;
+        const p = bot.player;
+        const now = this.now;
+        const seen = bot.lastSeenPos;
+        if (
+            t.dead || t.downed || bot.targetVisible || !seen || now - bot.lastSeenAt > BREAK_TIME
+            || v2.distance(t.pos, seen) > BREAK_MOVED
+        ) {
+            this.breaking = undefined;
+            return undefined;
+        }
+        const b = this.breaking;
+        if (b && b.target === t && now < b.until && !b.obj.dead && this.breakable(b.obj, gun)) {
+            const still = blockersBetween(p, p.pos, t.pos);
+            if (still.length === 1 && still[0] === b.obj) return b.obj;
+        }
+        this.breaking = undefined;
+        // only what stands between us: something else behind it would still hide them
+        const blockers = blockersBetween(p, p.pos, t.pos);
+        if (blockers.length !== 1) return undefined;
+        const obj = blockers[0];
+        if (!this.breakable(obj, gun)) return undefined;
+        const key = `${t.__id}:${obj.__id}`;
+        let roll = this.breakRolls.get(key);
+        if (roll === undefined) {
+            roll = Math.random() < this.p("breakCover");
+            this.breakRolls.set(key, roll);
+        }
+        if (!roll) return undefined;
+        this.breaking = { target: t, obj, until: now + BREAK_TIME };
+        return obj;
+    }
+
+    private breakable(o: Obstacle, gun: GunDef): boolean {
+        if (o.dead || !o.destructible || o.isButton) return false;
+        const def = MapObjectDefs.typeToDefSafe(o.type) as ObstacleDef | undefined;
+        if (!def || def.armorPlated || def.stonePlated) return false;
+        const p = this.bot.player;
+        const d = v2.distance(p.pos, o.pos);
+        if (def.explosion) {
+            const blast = ExplosionDefs[def.explosion];
+            if (!blast || d < blast.rad.max + BLAST_MARGIN) return false;
+        }
+        const bullet = BulletDefs[gun.bulletType];
+        if (!bullet || d > bullet.distance * 0.9) return false;
+        // (a shotgun's pellets don't all hit)
+        const perShot = bullet.damage * bullet.obstacleDamage * Math.max(1, gun.bulletCount)
+            * (gun.bulletCount > 1 ? 0.6 : 1);
+        if (perShot <= 0) return false;
+        const shots = Math.ceil(o.health / perShot);
+        const a = ammoOf(p, p.curWeapIdx);
+        return shots <= a.mag + a.spare && shots <= gun.maxClip * 1.5;
+    }
+
     think() {
         const bot = this.bot;
         const p = bot.player;
         const now = this.now;
+        // picked back up (or dead): the next knock is a new roll
+        for (const pl of this.knocks.keys()) if (!pl.downed || pl.dead) this.knocks.delete(pl);
         const t = bot.target && !bot.target.dead ? bot.target : undefined;
         const d = t ? v2.distance(p.pos, t.pos) : Infinity;
 
