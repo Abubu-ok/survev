@@ -12,7 +12,9 @@ export const JungleAtlas: AtlasDef = {
 
         "map/map-brush-01ju.svg",
         "map/map-brush-02ju.svg",
+        "map/map-brush-03ju.svg",
         "map/map-brush-res-02sv.svg",
+        "map/map-bush-01ju.svg",
 
         "map/map-stone-06.svg",
         "map/map-stone-res-01bju.svg",

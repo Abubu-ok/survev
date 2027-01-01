@@ -661,7 +661,7 @@ export const ThrowableDefs: Record<string, ThrowableDef> = {
         rad: 1,
         throwPhysics: {
             playerVelMult: 0,
-            velZ: 3,
+            velZ: 6,
             speed: 25,
             spinVel: 5 * Math.PI,
             spinDrag: 1,

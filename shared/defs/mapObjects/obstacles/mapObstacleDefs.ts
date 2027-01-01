@@ -655,6 +655,10 @@ export const MapObstacleDefs: Record<string, ObstacleDef> = {
         },
         map: { color: 0x73802f },
     }),
+    bush_01ju: createBush({
+        img: { sprite: "map-bush-01ju.img" },
+        map: { color: 0x064700 },
+    }),
     brush_01sv: createBush({
         scale: {
             createMin: 1.5,
@@ -715,6 +719,22 @@ export const MapObstacleDefs: Record<string, ObstacleDef> = {
         explodeParticle: "leaf",
         img: {
             sprite: "map-brush-02ju.img",
+            residue: "map-brush-res-02sv.img",
+        },
+        map: { color: 0x2E7011 },
+    }),
+    brush_03ju: createBush({
+        scale: {
+            createMin: 1.5,
+            createMax: 1.75,
+            destroy: 0.75,
+        },
+        health: 150,
+        collision: collider.createAabbExtents(v2.create(0, 0), v2.create(1.75, 1.75)),
+        hitParticle: "leaf",
+        explodeParticle: "leaf",
+        img: {
+            sprite: "map-brush-03ju.img",
             residue: "map-brush-res-02sv.img",
         },
         map: { color: 0x2E7011 },

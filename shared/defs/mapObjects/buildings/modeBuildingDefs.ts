@@ -4672,6 +4672,7 @@ function createJunglePatch(overrides: DeepPartial<BuildingDef>, params: {
                 type: randomObstacleType({
                     brush_01ju: 5,
                     brush_02ju: 5,
+                    brush_03ju: 3,
                     "": 1,
                 }),
                 pos: v2.create(0, 0),
@@ -4682,6 +4683,7 @@ function createJunglePatch(overrides: DeepPartial<BuildingDef>, params: {
                 type: randomObstacleType({
                     brush_01ju: 5,
                     brush_02ju: 5,
+                    brush_03ju: 3,
                     "": 1,
                 }),
                 pos: v2.create(1, 6),
@@ -4692,6 +4694,7 @@ function createJunglePatch(overrides: DeepPartial<BuildingDef>, params: {
                 type: randomObstacleType({
                     brush_01ju: 5,
                     brush_02ju: 5,
+                    brush_03ju: 3,
                     "": 1,
                 }),
                 pos: v2.create(-4, 3),
@@ -4702,6 +4705,7 @@ function createJunglePatch(overrides: DeepPartial<BuildingDef>, params: {
                 type: randomObstacleType({
                     brush_01ju: 5,
                     brush_02ju: 5,
+                    brush_03ju: 3,
                     "": 1,
                 }),
                 pos: v2.create(-5, -2),
@@ -4712,6 +4716,7 @@ function createJunglePatch(overrides: DeepPartial<BuildingDef>, params: {
                 type: randomObstacleType({
                     brush_01ju: 5,
                     brush_02ju: 5,
+                    brush_03ju: 3,
                     "": 1,
                 }),
                 pos: v2.create(2.5, -5),
@@ -4722,6 +4727,7 @@ function createJunglePatch(overrides: DeepPartial<BuildingDef>, params: {
                 type: randomObstacleType({
                     brush_01ju: 5,
                     brush_02ju: 5,
+                    brush_03ju: 3,
                     "": 1,
                 }),
                 pos: v2.create(-1, -8),
@@ -4931,6 +4937,108 @@ function createGrove_01(overrides: DeepPartial<BuildingDef>, params: {
             {
                 type: params.patch || "jungle_patch_01",
                 pos: v2.create(0, -35),
+                scale: 1,
+                ori: 0,
+            },
+        ],
+    };
+    return util.mergeDeep(baseDef, overrides);
+}
+
+function createGrove_02(overrides: DeepPartial<BuildingDef>, params: {
+    groundTintLt?: number;
+    groundTintDk?: number;
+    tree_large?: BuildingChildObjType;
+    tree_small?: BuildingChildObjType;
+    specialCrate?: BuildingChildObjType;
+}): BuildingDef {
+    const baseDef: BuildingDef = {
+        type: "building",
+        map: { display: true, shapes: [] },
+        terrain: { grass: true, beach: false },
+        mapObstacleBounds: [
+            collider.createAabbExtents(v2.create(0, 0), v2.create(20, 16)),
+        ],
+        mapGroundPatches: [
+            {
+                bound: collider.createAabbExtents(v2.create(8, 15), v2.create(5, 4)),
+                color: params.groundTintDk || 0xc7a726,
+                roughness: 0.1,
+                offsetDist: 0.5,
+            },
+            {
+                bound: collider.createAabbExtents(
+                    v2.create(-6, -12),
+                    v2.create(7, 3),
+                ),
+                color: params.groundTintDk || 0xc7a726,
+                roughness: 0.1,
+                offsetDist: 0.5,
+            },
+            {
+                bound: collider.createAabbExtents(v2.create(-18, 8), v2.create(3, 4)),
+                color: params.groundTintDk || 0xc7a726,
+                roughness: 0.1,
+                offsetDist: 0.5,
+            },
+            {
+                bound: collider.createAabbExtents(v2.create(16, -8), v2.create(3, 6)),
+                color: params.groundTintDk || 0xc7a726,
+                roughness: 0.1,
+                offsetDist: 0.5,
+            },
+            {
+                bound: collider.createAabbExtents(v2.create(0, 0), v2.create(16, 12)),
+                color: params.groundTintLt || 0xffc600,
+                roughness: 0.1,
+                offsetDist: 0.5,
+            },
+        ],
+        floor: {
+            surfaces: [
+                {
+                    type: "grass",
+                    data: { isBright: true },
+                    collision: [
+                        collider.createAabbExtents(
+                            v2.create(0, 0),
+                            v2.create(16, 12),
+                        ),
+                    ],
+                },
+            ],
+            imgs: [],
+        },
+        ceiling: { zoomRegions: [], imgs: [] },
+        mapObjects: [
+            {
+                type: params.specialCrate || "crate_27",
+                pos: v2.create(0, 0),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: params.tree_large || "tree_08ju_large",
+                pos: v2.create(-13, 5.5),
+                scale: 1.1,
+                ori: 0,
+            },
+            {
+                type: params.tree_large || "tree_08ju_large",
+                pos: v2.create(10.5, -5),
+                scale: 0.9,
+                ori: 0,
+            },
+            {
+                type: params.tree_small || "tree_08ju",
+                pos: v2.create(7, 10),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "bush_01ju",
+                pos: v2.create(-8, -10),
                 scale: 1,
                 ori: 0,
             },
@@ -5236,6 +5344,12 @@ function createArmyBase(overrides: DeepPartial<BuildingDef>, params: {
                 roughness: 0.2,
                 offsetDist: 1,
             },
+            {
+                bound: collider.createAabbExtents(v2.create(-20, 7), v2.create(50, 5)),
+                color: params.groundTintDk || 0x5D3A10,
+                roughness: 0.1,
+                offsetDist: 1,
+            },
         ],
         floor: {
             surfaces: [
@@ -5245,14 +5359,14 @@ function createArmyBase(overrides: DeepPartial<BuildingDef>, params: {
         },
         ceiling: { zoomRegions: [], imgs: [] },
         occupiedEmitters: [
-            {
-                type: "campfire_smoke",
-                pos: v2.create(-10, 20),
-                rot: 0,
-                scale: 1,
-                layer: 0,
-                parentToCeiling: false,
-            },
+            // {
+            //     type: "campfire_smoke",
+            //     pos: v2.create(-10, 20),
+            //     rot: 0,
+            //     scale: 1,
+            //     layer: 0,
+            //     parentToCeiling: false,
+            // },
         ],
         healRegions: [
             // {
@@ -5397,14 +5511,14 @@ function createArmyBase(overrides: DeepPartial<BuildingDef>, params: {
             },
             {
                 type: "crate_03",
-                pos: v2.create(-41, 8),
+                pos: v2.create(-44, 12),
                 scale: 1,
                 ori: 0,
                 inheritOri: false,
             },
             {
                 type: params.tree || "tree_08ju",
-                pos: v2.create(-29, 10),
+                pos: v2.create(-29, 16),
                 scale: 1,
                 ori: 0,
             },
@@ -5427,10 +5541,28 @@ function createArmyBase(overrides: DeepPartial<BuildingDef>, params: {
                 ori: 1,
             },
             {
+                type: "crate_01",
+                pos: v2.create(7, 12),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(8, 17),
+                scale: 1,
+                ori: 0,
+            },
+            {
                 type: "sandbags_01",
                 pos: v2.create(12, 10),
                 scale: 1,
                 ori: 1,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(0, 2),
+                scale: 1,
+                ori: 0,
             },
             {
                 type: "sandbags_01",
@@ -7874,6 +8006,7 @@ function createBarracks_02(
     params: {
         lootTier?: BuildingChildObjType;
         skin?: BuildingChildObjType;
+        crate?: BuildingChildObjType;
     },
 ): BuildingDef {
     const baseDef: BuildingDef = {
@@ -8122,7 +8255,7 @@ function createBarracks_02(
                 ori: 0,
             },
             {
-                type: "crate_08",
+                type: params.crate || "crate_08",
                 pos: v2.create(0, 10),
                 scale: 1,
                 ori: 0,
@@ -8131,6 +8264,12 @@ function createBarracks_02(
             {
                 type: params.lootTier || "loot_tier_1",
                 pos: v2.create(0, -1),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: params.skin || "loot_tier_outfits",
+                pos: v2.create(0, 29),
                 scale: 1,
                 ori: 0,
             },
@@ -24321,6 +24460,11 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
         crate: "crate_01",
         specialCrate: "crate_27",
     }),
+    grove_02: createGrove_02({}, {
+        groundTintLt: 0x0C9300,
+        groundTintDk: 0x0B8200,
+        specialCrate: "crate_27",
+    }),
     village_01: createVillage({}, {
         grass_color: 0x0C9300,
         path_color: 0x5D3A10,
@@ -24333,7 +24477,10 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
     }),
     hanger_01: createHanger({}, {}),
     landing_site_01: createLandingSite({}, {}),
-    barracks_02: createBarracks_02({}, {}),
+    barracks_02: createBarracks_02({}, {
+        crate: "crate_27",
+        skin: "loot_tier_outfits"
+    }),
     house_red_03: createHouseRed3({}, {
         stand: "stand_01"
     }),

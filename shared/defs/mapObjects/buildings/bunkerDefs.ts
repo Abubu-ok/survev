@@ -11785,7 +11785,7 @@ export const BunkerDefs: Record<string, BuildingDef> = {
                 ori: 0,
             },
             {
-                type: randomObstacleType({ crate_04: 1, crate_01: 1 }),
+                type: "crate_01",
                 pos: v2.create(-48.5, -14.5),
                 scale: 1,
                 ori: 0,
@@ -11818,12 +11818,6 @@ export const BunkerDefs: Record<string, BuildingDef> = {
             {
                 type: "crate_01",
                 pos: v2.create(-49.55, -40),
-                scale: 0.85,
-                ori: 0,
-            },
-            {
-                type: "crate_01",
-                pos: v2.create(-49.55, -44),
                 scale: 0.85,
                 ori: 0,
             },
@@ -11885,10 +11879,16 @@ export const BunkerDefs: Record<string, BuildingDef> = {
                 inheritOri: false
             },
             {
-                type: "crate_01",
-                pos: v2.create(-53.75, -61),
+                type: "vending_01",
+                pos: v2.create(-54.5, -66),
                 scale: 1,
-                ori: 0,
+                ori: 1,
+            },
+            {
+                type: "refrigerator_01",
+                pos: v2.create(-54.5, -69.5),
+                scale: 1,
+                ori: 1,
             },
             {
                 type: "barrel_01",
@@ -11931,7 +11931,7 @@ export const BunkerDefs: Record<string, BuildingDef> = {
                     locker_01: 2,
                     locker_02: 1,
                 }),
-                pos: v2.create(-39.7, -64.9),
+                pos: v2.create(-39.6, -64.9),
                 scale: 1,
                 ori: 3,
             },
@@ -11940,13 +11940,13 @@ export const BunkerDefs: Record<string, BuildingDef> = {
                     locker_01: 2,
                     locker_02: 1,
                 }),
-                pos: v2.create(-39.7, -69.4),
+                pos: v2.create(-39.6, -69.4),
                 scale: 1,
                 ori: 3,
             },
             {
                 type: "locker_03",
-                pos: v2.create(-39.7, -73.9),
+                pos: v2.create(-39.6, -73.9),
                 scale: 1,
                 ori: 3,
             },
@@ -12021,6 +12021,12 @@ export const BunkerDefs: Record<string, BuildingDef> = {
             {
                 type: "barrel_01",
                 pos: v2.create(-19.5, -45.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "fire_ext_01",
+                pos: v2.create(-21, -49),
                 scale: 1,
                 ori: 0,
             },

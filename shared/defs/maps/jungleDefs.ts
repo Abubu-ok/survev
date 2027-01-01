@@ -8,7 +8,7 @@ const mapDef: PartialMapDef = {
     mapId: GameConfig.MapId.Jungle,
     desc: {
         name: "Jungle",
-        icon: "img/loot/loot-perk-tree-climbing.svg",
+        icon: "img/loot/loot-perk-hotw.svg",
         buttonCss: "btn-mode-jungle",
     },
     assets: {
@@ -33,7 +33,7 @@ const mapDef: PartialMapDef = {
         },
         //particles: { camera: "rain" },
     },
-    gameMode: { maxPlayers: 60, jungleMode: true },
+    gameMode: { maxPlayers: 80, jungleMode: true },
     gameConfig: {
         /* STRIP_FROM_PROD_CLIENT:START */
         planes: {
@@ -41,6 +41,11 @@ const mapDef: PartialMapDef = {
                 {
                     circleIdx: 1,
                     wait: 10,
+                    options: { type: GameConfig.Plane.Airdrop },
+                },
+                {
+                    circleIdx: 2,
+                    wait: 5,
                     options: { type: GameConfig.Plane.Airdrop },
                 },
                 {
@@ -221,7 +226,7 @@ const mapDef: PartialMapDef = {
         ],
         tier_harpsichord_02: [
             { name: "t148e1", count: 1, weight: 1 },
-            { name: "colt45_dual", count: 1, weight: 3 },
+            { name: "p30l_dual", count: 1, weight: 3 },
             { name: "xm8", count: 1, weight: 2 },
         ],
         tier_harpsichord_skin: [
@@ -367,7 +372,7 @@ const mapDef: PartialMapDef = {
                 tree_13: 35,
                 crate_01: 60,
                 crate_03: 12,
-                bush_01: 100,
+                bush_01ju: 115,
                 hedgehog_01: 12,
                 container_01: 2,
                 container_02: 2,
@@ -379,6 +384,7 @@ const mapDef: PartialMapDef = {
                 loot_tier_beach: 8,
                 brush_01ju: 100,
                 brush_02ju: 100,
+                brush_03ju: 50,
             },
         ],
         fixedSpawns: [
@@ -402,6 +408,7 @@ const mapDef: PartialMapDef = {
                 tree_08juc: 200,
                 tree_08jud: 200,
                 grove_01: { small: 3, large: 5 },
+                grove_02: { small: 2, large: 3 },
                 clearing_01: { small: 6, large: 8 },
                 jungle_patch_01: { small: 10, large: 13 },
                 jungle_patch_02: { small: 10, large: 13 },
@@ -424,6 +431,7 @@ const mapDef: PartialMapDef = {
         spawnReplacements: [
             {
                 tree_01: "tree_08ju",
+                bush_01: "bush_01ju"
             },
         ],
         importantSpawns: [
@@ -431,6 +439,7 @@ const mapDef: PartialMapDef = {
             "airbase_01",
             "army_base_01",
             "landing_site_01",
+            "grove_02",
         ],
     },
     /* STRIP_FROM_PROD_CLIENT:END */
