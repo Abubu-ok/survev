@@ -58,6 +58,7 @@ import {
 } from "./offline/workerConnection.ts";
 import { PingTest } from "./pingTest.ts";
 import { proxy } from "./proxy.ts";
+import { baseResolution, RenderScale } from "./renderScale.ts";
 import { gameAccount } from "./replays/gameAccount.ts";
 import { ReplaysPage, watchMode } from "./replays/replaysPage.ts";
 import { pendingMatches, rememberMatch, setMatchPlayer, syncPlayed } from "./replays/replayStorage.ts";
@@ -126,6 +127,9 @@ export class Application {
     teamMenu!: TeamMenu;
 
     pixi: PIXI.Application<HTMLCanvasElement> | null = null;
+    /** draws fewer pixels when a weak graphics chip can't keep up (see renderScale.ts) */
+    renderScale = new RenderScale(baseResolution(window.devicePixelRatio));
+    private inMatch = false;
     resourceManager: ResourceManager | null = null;
     input: InputHandler | null = null;
     inputBinds: InputBinds | null = null;
@@ -416,7 +420,7 @@ export class Application {
             this.setAppActive(true);
             const domCanvas = document.querySelector<HTMLCanvasElement>("#cvs")!;
 
-            const rendererRes = window.devicePixelRatio > 1 ? 2 : 1;
+            const rendererRes = this.renderScale.res;
 
             if (device.os == "ios") {
                 PIXI.settings.PRECISION_FRAGMENT = PIXI.PRECISION.HIGH;
@@ -1752,6 +1756,18 @@ export class Application {
         }
     }
 
+    /** In a match: draw fewer (or again more) pixels if the frame rate calls for it (see renderScale.ts). */
+    private adjustResolution() {
+        if (!this.inMatch) {
+            this.inMatch = true;
+            this.renderScale.matchStarted();
+        }
+        const res = this.renderScale.frame(this.pixi!.ticker.elapsedMS);
+        if (res === undefined) return;
+        this.pixi!.renderer.resolution = res;
+        this.pixi!.renderer.resize(device.screenWidth, device.screenHeight);
+    }
+
     update() {
         const dt = math.clamp(this.pixi!.ticker.elapsedMS / 1000, 0.001, 1 / 8);
         this.pingTest.update(dt);
@@ -1777,6 +1793,9 @@ export class Application {
                 this.setPlayLockout(true);
             }
             this.game.update(dt);
+            this.adjustResolution();
+        } else {
+            this.inMatch = false;
         }
 
         // LoadoutDisplay update
