@@ -33,7 +33,7 @@ const mapDef: PartialMapDef = {
         },
         //particles: { camera: "rain" },
     },
-    gameMode: { maxPlayers: 60, jungleMode: true },
+    gameMode: { maxPlayers: 80, jungleMode: true },
     gameConfig: {
         /* STRIP_FROM_PROD_CLIENT:START */
         planes: {
