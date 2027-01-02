@@ -439,7 +439,10 @@ export const RoleDefs: Record<string, RoleDef> = {
         defaultItems: createDefaultItems({
             weapons: [
                 { type: "", ammo: 0 },
-                { type: "saiga", ammo: 5, fillInv: true },
+                util.weightedRandom([
+                    { type: "saiga", ammo: 5, fillInv: true, weight: 0.8, },
+                    { type: "t148e1", ammo: 3, fillInv: true, weight: 0.2, },
+                ]),
                 { type: "katana", ammo: 0 },
                 { type: "mirv", ammo: 10 },
             ],
