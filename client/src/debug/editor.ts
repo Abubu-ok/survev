@@ -409,8 +409,9 @@ export class Editor {
             });
         // dont let those events reach the game input handler
         // firing a gun while clicking on an editor button is annoying
+        // (on the container: it's what scrolls, scrollbar included, and the wheel shouldn't switch guns)
         for (const event of ["wheel", "mousedown"]) {
-            pane.element.addEventListener(event, (e) => {
+            container.addEventListener(event, (e) => {
                 e.stopPropagation();
             });
         }

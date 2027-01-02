@@ -3487,6 +3487,10 @@ span.ui-stats-header-value {
     font-size: 16px;
     top: 12px;
     right: 12px;
+    /* scrolls when its open folders are taller than the screen */
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 
     /* Tweakpane theme */
     --tp-base-background-color: hsla(0, 0%, 0%, 0.4);
@@ -5370,6 +5374,7 @@ span.ui-stats-header-value {
         font-size: 16px;
         top: 6px;
         right: 6px;
+        max-height: calc(100vh - 12px);
     }
 
     .ui-editor-header {
