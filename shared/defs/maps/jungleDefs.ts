@@ -247,12 +247,11 @@ const mapDef: PartialMapDef = {
         ],
         //airdrops
         tier_airdrop_uncommon: [
-            { name: "vss", count: 1, weight: 2 },
-            { name: "mkg45", count: 1, weight: 2 },
             { name: "xm8", count: 1, weight: 2 },
-            { name: "vector", count: 1, weight: 1 },
-            { name: "vector45", count: 1, weight: 1 },
             { name: "ots38_dual", count: 1, weight: 1 },
+            { name: "p30l_dual", count: 1, weight: 1 },
+            { name: "saiga", count: 1, weight: 1 },
+            { name: "vss", count: 1, weight: 1 },
         ],
         tier_airdrop_rare: [
             { name: "scorpion", count: 1, weight: 6 },
