@@ -203,6 +203,32 @@ const Sounds: Record<string, Record<string, SoundDef>> = {
             path: "audio/guns/ash12_switch_01.mp3",
             volume: 1,
         },
+        m200_01: {
+            path: "audio/guns/m200_01.mp3",
+            volume: 1,
+            maxInstances: 5,
+        },
+        m200_reload_01: {
+            path: "audio/guns/m200_reload_01.mp3",
+            volume: 1,
+        },
+        m200_pull_01: {
+            path: "audio/guns/m200_pull_01.mp3",
+            volume: 1,
+        },
+        m200_cycle_01: {
+            path: "audio/guns/m200_cycle_01.mp3",
+            volume: 1,
+        },
+        rsh12_01: {
+            path: "audio/guns/rsh12_01.mp3",
+            volume: 1,
+            maxInstances: 5,
+        },
+        rsh12_reload_01: {
+            path: "audio/guns/rsh12_reload_01.mp3",
+            volume: 1,
+        },
         flare_gun_01: {
             path: "audio/guns/flare_gun_01.mp3",
             volume: 1,

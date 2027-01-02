@@ -33,7 +33,7 @@ const mapDef: PartialMapDef = {
         },
         //particles: { camera: "rain" },
     },
-    gameMode: { maxPlayers: 80, jungleMode: true },
+    gameMode: { maxPlayers: 70, jungleMode: true },
     gameConfig: {
         /* STRIP_FROM_PROD_CLIENT:START */
         planes: {
@@ -365,7 +365,7 @@ const mapDef: PartialMapDef = {
         customSpawnRules: {
             locationSpawns: [],
             placeSpawns: [
-                "village_01", "army_base_01", //"airbase_01",
+                "village_01", "village_02", "army_base_01", //"airbase_01",
             ],
         },
         densitySpawns: [
@@ -416,6 +416,7 @@ const mapDef: PartialMapDef = {
                 jungle_patch_01: { small: 10, large: 13 },
                 jungle_patch_02: { small: 10, large: 13 },
                 village_01: 1,
+                village_02: { small: 2, large: 3 },
                 airbase_01: 1,
                 army_base_01: 1,
                 landing_site_01: 1,
@@ -439,6 +440,7 @@ const mapDef: PartialMapDef = {
         ],
         importantSpawns: [
             "village_01",
+            "village_02",
             "airbase_01",
             "army_base_01",
             "landing_site_01",
