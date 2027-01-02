@@ -5047,7 +5047,7 @@ function createGrove_02(overrides: DeepPartial<BuildingDef>, params: {
     return util.mergeDeep(baseDef, overrides);
 }
 
-function createVillage(overrides: DeepPartial<BuildingDef>, params: {
+function createVillage_01(overrides: DeepPartial<BuildingDef>, params: {
     grass_color?: number;
     path_color?: number;
     specialCrate?: BuildingChildObjType;
@@ -5171,6 +5171,98 @@ function createVillage(overrides: DeepPartial<BuildingDef>, params: {
                 pos: v2.create(40, -4),
                 scale: 1,
                 ori: 1,
+            },
+        ],
+    };
+    return util.mergeDeep(baseDef, overrides);
+}
+
+function createVillage_02(overrides: DeepPartial<BuildingDef>, params: {
+    path_color?: number;
+    specialCrate?: BuildingChildObjType;
+    hut?: BuildingChildObjType;
+}): BuildingDef {
+    const baseDef: BuildingDef = {
+        type: "building",
+        map: { display: true, shapes: [] },
+        terrain: { grass: true, beach: false },
+        mapObstacleBounds: [
+            collider.createCircle(v2.create(-5, 0), 37),
+        ],
+        mapGroundPatches: [
+            {
+                bound: collider.createCircle(v2.create(-5, 0), 26),
+                color: params.path_color || 0xc7a726,
+                roughness: 0.1,
+                offsetDist: 0.5,
+            },
+        ],
+        floor: {
+            surfaces: [{ type: "grass", collision: [] }],
+            imgs: [],
+        },
+        ceiling: { zoomRegions: [], imgs: [] },
+        mapObjects: [
+            {
+                type: params.hut || "village_hut_01",
+                pos: v2.create(10, 22),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: params.hut || "village_hut_01",
+                pos: v2.create(-10, 20),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: params.hut || "village_hut_01",
+                pos: v2.create(10, -21),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: params.hut || "village_hut_01",
+                pos: v2.create(-10, -18),
+                scale: 1,
+                ori: 2,
+            },
+            {
+                type: params.hut || "village_hut_01",
+                pos: v2.create(-30, 10),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: params.hut || "village_hut_01",
+                pos: v2.create(-29, -10),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "campfire_01",
+                pos: v2.create(0, 0),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "crate_01",
+                pos: v2.create(-10, 3),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: params.specialCrate || "crate_27",
+                pos: v2.create(-8, -2),
+                scale: 1,
+                ori: 0,
+                inheritOri: false,
+            },
+            {
+                type: "barrel_01",
+                pos: v2.create(11, 2),
+                scale: 1,
+                ori: 0,
             },
         ],
     };
@@ -6425,6 +6517,156 @@ function createHouseRed3(
             {
                 type: "grill_01",
                 pos: v2.create(6, -15.25),
+                scale: 1,
+                ori: 0,
+            },
+        ],
+    };
+    return util.mergeDeep(baseDef, overrides);
+}
+
+function createVillageHut(
+    overrides: DeepPartial<BuildingDef>,
+    params: {
+        specialLoot?: BuildingChildObjType;
+        ceilingImg?: string;
+    },
+): BuildingDef {
+    const baseDef: BuildingDef = {
+        type: "building",
+        map: {
+            display: true,
+            shapes: [
+                {
+                    collider: collider.createAabbExtents(
+                        v2.create(0, 0),
+                        v2.create(7, 7),
+                    ),
+                    color: 0xe7a847,
+                },
+            ],
+        },
+        terrain: {
+            grass: true,
+            beach: false,
+        },
+        floor: {
+            surfaces: [
+                {
+                    type: "shack",
+                    collision: [
+                        collider.createAabbExtents(v2.create(0, 0), v2.create(7, 7)),
+                    ],
+                },
+            ],
+            imgs: [
+                {
+                    sprite: "map-building-hut-floor-01.img",
+                    pos: v2.create(0, 0),
+                    scale: 0.5,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+        },
+        ceiling: {
+            zoomRegions: [
+                {
+                    zoomIn: collider.createAabbExtents(v2.create(0, 0), v2.create(6, 6)),
+                },
+            ],
+            vision: { width: 4 },
+            imgs: [
+                {
+                    sprite: params.ceilingImg || "map-building-hut-ceiling-01.img",
+                    scale: 0.667,
+                    alpha: 1,
+                    tint: 0xffffff,
+                },
+            ],
+            destroy: {
+                wallCount: 2,
+                particle: "hutBreak",
+                particleCount: 25,
+                residue: "map-hut-res-01.img",
+            },
+        },
+        mapObjects: [
+            {
+                type: "hut_wall_int_4",
+                pos: v2.create(-4, -6.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "hut_wall_int_4",
+                pos: v2.create(4, -6.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "hut_wall_int_5",
+                pos: v2.create(-6.5, 4.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "hut_window_open_01",
+                pos: v2.create(-6.75, 0.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "hut_wall_int_6",
+                pos: v2.create(-6.5, -4),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "hut_wall_int_12",
+                pos: v2.create(0, 6.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: "hut_wall_int_14",
+                pos: v2.create(6.5, 0),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: "house_door_01",
+                pos: v2.create(2, -6.5),
+                scale: 1,
+                ori: 1,
+            },
+            {
+                type: randomObstacleType({ pot_01: 2, "": 1 }),
+                pos: v2.create(4.5, 4.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ pot_01: 2, "": 1 }),
+                pos: v2.create(4.5, -4.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ pot_01: 2, "": 1 }),
+                pos: v2.create(-4.5, 4.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: randomObstacleType({ pot_01: 2, "": 1 }),
+                pos: v2.create(-4.5, -4.5),
+                scale: 1,
+                ori: 0,
+            },
+            {
+                type: params.specialLoot || "pot_01",
+                pos: v2.create(0, 0),
                 scale: 1,
                 ori: 0,
             },
@@ -24465,8 +24707,11 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
         groundTintDk: 0x0B8200,
         specialCrate: "crate_27",
     }),
-    village_01: createVillage({}, {
+    village_01: createVillage_01({}, {
         grass_color: 0x0C9300,
+        path_color: 0x5D3A10,
+    }),
+    village_02: createVillage_02({}, {
         path_color: 0x5D3A10,
     }),
     airbase_01: createAirbase({}, {}),
@@ -24484,6 +24729,7 @@ export const ModeBuildingDefs: Record<string, BuildingDef> = {
     house_red_03: createHouseRed3({}, {
         stand: "stand_01"
     }),
+    village_hut_01: createVillageHut({}, {}),
     pillbox_bunker_01ju: createPillbox_01Bunker({},{
         melee: "loot_tier_barn_melee",
         vault: randomObstacleType({ 

@@ -631,8 +631,10 @@ export const Main: MapDef = {
         tier_airdrop_crimson: [
             { name: "deagle_dual", count: 1, weight: 1 },
             { name: "ash12", count: 1, weight: 1 },
+            { name: "rsh12", count: 1, weight: 1 },
             { name: "sw500", count: 1, weight: 1 },
             { name: "barrett", count: 1, weight: 1 },
+            { name: "m500", count: 1, weight: 1 },
         ],
         tier_airdrop_mythic: [
             { name: "usas", count: 1, weight: 1 },
@@ -642,6 +644,7 @@ export const Main: MapDef = {
             { name: "pkp", count: 1, weight: 1 },
             { name: "m249", count: 1, weight: 1 },
             { name: "barrett", count: 1, weight: 1 },
+            { name: "m500", count: 1, weight: 1 },
             { name: "awc", count: 1, weight: 0.75 },
         ],
         tier_airdrop_ammo: [

@@ -553,6 +553,7 @@ const mapDef: PartialMapDef = {
             { name: "50AE", count: 21, weight: 1 },
             { name: "308sub", count: 5, weight: 1 },
             { name: "22", count: 60, weight: 3 },
+            { name: "40mm", count: 5, weight: 1 },
         ],
         tier_guns: [
             { name: "ruger1022", count: 1, weight: 3 },
@@ -652,6 +653,7 @@ const mapDef: PartialMapDef = {
             { name: "12gauge", count: 10, weight: 3 },
             { name: "45acp", count: 60, weight: 3 },
             { name: "22", count: 60, weight: 3 },
+            { name: "40mm", count: 10, weight: 1 },
         ],
         tier_armor: [
             { name: "helmet01", count: 1, weight: 9 },
@@ -718,6 +720,7 @@ const mapDef: PartialMapDef = {
             { name: "ots38_dual", count: 1, weight: 2 },
             { name: "spas16", count: 1, weight: 2 },
             { name: "sv98", count: 1, weight: 2 },
+            { name: "t148e1", count: 1, weight: 1 },
             { name: "barrett", count: 1, weight: 0.5 },
             { name: "ash12", count: 1, weight: 0.5 },
             { name: "p30l_dual", count: 1, weight: 0.3 },
@@ -775,8 +778,11 @@ const mapDef: PartialMapDef = {
             { name: "ots38_dual", count: 1, weight: 2 },
             { name: "spas16", count: 1, weight: 2 },
             { name: "sv98", count: 1, weight: 2 },
+            { name: "t148e1", count: 1, weight: 1 },
             { name: "barrett", count: 1, weight: 0.5 },
+            { name: "m500", count: 1, weight: 0.5 },
             { name: "ash12", count: 1, weight: 0.5 },
+            { name: "rsh12", count: 1, weight: 0.5 },
             { name: "p30l_dual", count: 1, weight: 0.5 },
             { name: "deagle_dual", count: 1, weight: 0.5 },
             { name: "pkp", count: 1, weight: 0.25 },
@@ -784,6 +790,7 @@ const mapDef: PartialMapDef = {
         ],
         tier_mf_airdrop_mythic: [
             { name: "usas", count: 1, weight: 1 },
+            { name: "t148e1", count: 1, weight: 1 },
             { name: "scarssr", count: 1, weight: 1 },
             { name: "sv98", count: 1, weight: 1 },
             { name: "deagle_dual", count: 1, weight: 1 },
