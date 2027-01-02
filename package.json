@@ -35,5 +35,5 @@
     "hjson": "^3.2.2",
     "tsx": "^4.23.15"
   },
-  "packageManager": "pnpm@12.23.0"
+  "packageManager": "pnpm@12.31.0"
 }

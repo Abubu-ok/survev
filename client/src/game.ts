@@ -121,16 +121,14 @@ export class Game {
     private editorLoading = false;
     /** this match runs in the browser against bots */
     offline = false;
-    /** auto-fire (its key toggles it): fires for you, as fast as the gun or melee weapon out allows */
-    autoFire = false;
-    /** auto quickswitch (bot matches only, its key toggles it): a shot from a slow gun brings out the other gun */
-    autoQuickSwitch = false;
-    /** the gun slot and magazine last frame, to see shots */
-    private lastShotCheck = { slot: -1, type: "", ammo: 0 };
-    /** when auto-fire last clicked (see updateAutoFire) */
-    private autoClickAt = 0;
-    /** when the weapon out last changed (the server makes switches slow again for a second after one) */
-    private lastSwitchAt = 0;
+    /** toggle-fire keybind state: keeps firing after releasing Fire (our version works for all guns) */
+    m_autoFireToggle = false;
+    /** toggle quickswitch keybind state: switches to other gun after every shot */
+    m_autoQuickswitchToggle = false;
+    /** quickswitch pending: fired a shot, waiting to switch on a later input tick */
+    m_quickswitchPending = false;
+    /** ticks waited since shootStart, to ensure the shot is fully processed first */
+    m_quickswitchWaitTicks = 0;
     /** the dead can fly a free camera around (bot matches and hosted games: the server checks, see Client.canFreecam) */
     freecamAllowed = false;
     /** joining only to watch (the menu's Spectate): a free camera is allowed */
@@ -226,6 +224,7 @@ export class Game {
                 joinMessage.buffedRoles = !!this.m_config.get("buffedRoles");
                 joinMessage.paramedicRole = !!this.m_config.get("paramedicRole");
                 joinMessage.autoLoot = !!this.m_config.get("autoLoot");
+                joinMessage.autoFire = !!this.m_config.get("autoFire");
                 joinMessage.loadout = this.m_config.get("loadout")!;
                 this.m_sendMessage(net.MsgType.Join, joinMessage, 8192);
             };
@@ -436,6 +435,10 @@ export class Game {
         this.m_prevInputMsg = new net.InputMsg();
         this.m_playingTicker = 0;
         this.m_updateRecvCount = 0;
+        this.m_autoFireToggle = false;
+        this.m_autoQuickswitchToggle = false;
+        this.m_quickswitchPending = false;
+        this.m_quickswitchWaitTicks = 0;
         this.m_updatePass = false;
         this.m_updatePassDelay = 0;
         this.m_localId = 0;
@@ -509,66 +512,84 @@ export class Game {
         );
     }
 
-    /** The auto-fire and auto quickswitch keys, and what they do (see the fields). */
+    /** Our auto-fire and auto quickswitch keys, and what they do (see the fields). */
     private updateAutoFire(inputMsg: net.InputMsg) {
-        if (this.m_inputBinds.isBindPressed(Input.ToggleAutoFire)) {
-            this.autoFire = !this.autoFire;
-            this.m_ui2Manager.showNotice(`Auto-fire ${this.autoFire ? "on" : "off"}`);
+        // toggle-fire keybind: press to start/stop firing continuously after releasing Fire
+        const toggleJustPressed = !!this.m_inputBinds.isBindPressed(Input.ToggleAutoFire);
+        if (toggleJustPressed) {
+            this.m_autoFireToggle = !this.m_autoFireToggle;
+            this.m_ui2Manager.showNotice(`Auto-fire ${this.m_autoFireToggle ? "on" : "off"}`);
         }
-        if (this.m_inputBinds.isBindPressed(Input.ToggleAutoQuickSwitch)) {
+        // toggle auto quickswitch keybind: press to start/stop switching to the other gun after every shot
+        const toggleQuickswitchJustPressed = !!this.m_inputBinds.isBindPressed(Input.ToggleAutoQuickSwitch);
+        if (toggleQuickswitchJustPressed) {
             // (a macro for a trick people learn by hand: online it would be an unfair edge)
             if (this.offline) {
-                this.autoQuickSwitch = !this.autoQuickSwitch;
-                this.m_ui2Manager.showNotice(`Auto quickswitch ${this.autoQuickSwitch ? "on" : "off"}`);
+                this.m_autoQuickswitchToggle = !this.m_autoQuickswitchToggle;
+                this.m_ui2Manager.showNotice(`Auto quickswitch ${this.m_autoQuickswitchToggle ? "on" : "off"}`);
             } else {
                 this.m_ui2Manager.showNotice("Auto quickswitch only works in bot matches");
             }
         }
 
-        const local = this.m_activePlayer.m_localData;
-        const slot = local.m_curWeapIdx;
-        const weap = local.m_weapons[slot];
-        const def = weap ? GameObjectDefs.typeToDefSafe(weap.type) : undefined;
-        const gun = def?.type === "gun" ? def : undefined;
+        const justToggledOn = toggleJustPressed && this.m_autoFireToggle;
+        inputMsg.shootStart = this.m_inputBinds.isBindPressed(Input.Fire)
+            || this.m_touch.shotDetected
+            || justToggledOn;
+        inputMsg.shootHold = this.m_inputBinds.isBindDown(Input.Fire)
+            || this.m_touch.shotDetected
+            || this.m_autoFireToggle;
 
-        // holds the trigger down (automatic and burst guns, auto-swinging melee) and clicks about once a server tick
-        // (semi-auto guns and other melee: the server fires as soon as the weapon is ready, and keeps a click made
-        // just before). Not throwables: a grenade held down would never be thrown
-        if (this.autoFire && (gun || def?.type === "melee")) {
-            inputMsg.shootHold = true;
-            const now = performance.now();
-            if (now - this.autoClickAt >= 1000 / 30) {
-                inputMsg.shootStart = true;
-                this.autoClickAt = now;
+        // auto quickswitch: after the shot has been fired, switch to the next
+        // available weapon slot (Primary -> Secondary -> Melee, skipping current).
+        // Wait until shootStart has gone false AND one more tick has passed, so
+        // the server has fully processed the shot before we switch. EquipOtherGun
+        // is NOT used because setCurWeapIndex() sets the new weapon's switch-delay
+        // cooldown and calls cancelAction(), which can suppress the shot if both
+        // arrive in the same server tick. Instead we replicate EquipOtherGun's
+        // server logic and send EquipX directly.
+        if (this.m_autoQuickswitchToggle && inputMsg.shootStart) {
+            this.m_quickswitchPending = true;
+            this.m_quickswitchWaitTicks = 0;
+        }
+        if (this.m_quickswitchPending) {
+            this.m_quickswitchWaitTicks++;
+            if (
+                this.m_quickswitchWaitTicks >= 2 &&
+                !inputMsg.shootStart &&
+                !inputMsg.shootHold
+            ) {
+                const localData = this.m_activePlayer?.m_localData;
+                if (localData) {
+                    const curSlot = localData.m_curWeapIdx;
+                    const slotTargets = [WeaponSlot.Primary, WeaponSlot.Secondary, WeaponSlot.Melee];
+                    const curIdx = slotTargets.indexOf(curSlot);
+                    if (curIdx >= 0) slotTargets.splice(curIdx, 1);
+                    for (const slot of slotTargets) {
+                        const weap = localData.m_weapons[slot];
+                        if (weap && weap.type) {
+                            const inputForSlot = (slot: WeaponSlot): Input | undefined => {
+                                switch (slot) {
+                                    case WeaponSlot.Primary:
+                                        return Input.EquipPrimary;
+                                    case WeaponSlot.Secondary:
+                                        return Input.EquipSecondary;
+                                    case WeaponSlot.Melee:
+                                        return Input.EquipMelee;
+                                    default:
+                                        return undefined;
+                                }
+                            };
+                            const input = inputForSlot(slot);
+                            if (input) {
+                                inputMsg.addInput(input);
+                            }
+                            break;
+                        }
+                    }
+                }
+                this.m_quickswitchPending = false;
             }
-        }
-
-        // a shot: the magazine of the same gun went down
-        const last = this.lastShotCheck;
-        const now = performance.now() / 1000;
-        if (last.slot !== slot || last.type !== (weap?.type ?? "")) this.lastSwitchAt = now;
-        const shot = !!gun && last.slot === slot && last.type === weap.type && weap.ammo < last.ammo;
-        last.slot = slot;
-        last.type = weap?.type ?? "";
-        last.ammo = weap?.ammo ?? 0;
-        if (
-            !shot || !gun || !this.autoQuickSwitch || !this.offline
-            || (slot !== WeaponSlot.Primary && slot !== WeaponSlot.Secondary)
-        ) {
-            return;
-        }
-        // onto the other gun, if it's loaded and getting it out is quicker than waiting for this one's next shot.
-        // The switch takes what WeaponManager.setCurWeapIndex gives it: the quick one if we haven't switched for a
-        // second, else the gun's own switch delay (always that between guns of the same deploy group)
-        const other = slot === WeaponSlot.Primary ? WeaponSlot.Secondary : WeaponSlot.Primary;
-        const otherWeap = local.m_weapons[other];
-        const otherDef = otherWeap ? GameObjectDefs.typeToDefSafe(otherWeap.type) : undefined;
-        if (otherDef?.type !== "gun" || otherWeap.ammo <= 0) return;
-        const free = now - this.lastSwitchAt > GameConfig.player.freeSwitchCooldown;
-        const sameGroup = otherDef.deployGroup !== undefined && otherDef.deployGroup === gun.deployGroup;
-        const switchTime = free && !sameGroup ? GameConfig.player.baseSwitchDelay : otherDef.switchDelay;
-        if (gun.fireDelay > switchTime + 0.05) {
-            inputMsg.addInput(other === WeaponSlot.Primary ? Input.EquipPrimary : Input.EquipSecondary);
         }
     }
 

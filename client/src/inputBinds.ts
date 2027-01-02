@@ -24,7 +24,7 @@ function mouseWheel(wheel: MouseWheel) {
 }
 
 /** bumped when keys are added, so saved binds pick up the new defaults */
-const BINDS_VERSION = 4;
+const BINDS_VERSION = 5;
 
 const BindDefs = {
     [GameInput.MoveLeft]: def("Move Left", inputKey(Key.A)),
@@ -63,9 +63,9 @@ const BindDefs = {
     [GameInput.TeamPingSingle]: def("Team Ping Menu", null),
     // (H: free by default. G was surviv's hidden "open the big map" key whenever G isn't bound, so it clashed)
     [GameInput.Carry]: def("Carry (Paramedic)", inputKey(Key.H)),
-    // (1 to 4 pick weapons, so these go on 5 and 6)
-    [GameInput.ToggleAutoFire]: def("Toggle Auto-Fire", inputKey(Key.Five)),
-    [GameInput.ToggleAutoQuickSwitch]: def("Toggle Auto Quickswitch (bot matches)", inputKey(Key.Six)),
+    // (1 to 4 pick weapons, so auto-fire and auto quickswitch take 1 and 2)
+    [GameInput.ToggleAutoFire]: def("Toggle Auto Fire", inputKey(Key.One)),
+    [GameInput.ToggleAutoQuickSwitch]: def("Toggle Auto Quickswitch (bot matches)", inputKey(Key.Two)),
     [GameInput.ToggleEditor]: def("Open Editor (bot matches)", inputKey(Key.Tilde)),
 };
 
@@ -177,6 +177,18 @@ export class InputBinds {
         // version 4 added the editor, auto-fire and auto quickswitch keys
         if (version < 4) {
             newBinds.push(GameInput.ToggleAutoFire, GameInput.ToggleAutoQuickSwitch, GameInput.ToggleEditor);
+        }
+        // version 5: our preferred keybindings — auto-fire on 1, auto quickswitch on 2.
+        // These conflict with Equip Primary/Secondary, so free those keys first.
+        if (version < 5) {
+            const one = inputKey(Key.One);
+            const two = inputKey(Key.Two);
+            for (let i = 0; i < this.binds.length; i++) {
+                if (this.binds[i]?.equals(one)) this.binds[i] = null;
+                if (this.binds[i]?.equals(two)) this.binds[i] = null;
+            }
+            this.setBind(GameInput.ToggleAutoFire, one);
+            this.setBind(GameInput.ToggleAutoQuickSwitch, two);
         }
 
         // Set default inputs for the new binds, as long as those

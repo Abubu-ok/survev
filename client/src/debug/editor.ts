@@ -324,11 +324,11 @@ export class Editor {
             { key: "strikeDelay", label: "Seconds", min: 0.1, max: 20, step: 0.1 },
         ]);
         addToggledSliders("Tree Health", "treeHealthEnabled", [
-            { key: "treeHealth", label: "Health", min: 100, max: 10000, step: 50 },
+            { key: "treeHealth", label: "Health", min: 100, max: 1000000, step: 50 },
         ]);
         // (loot in lakes drifts round counter-clockwise; 0 stops it)
         addToggledSliders("Lake Current", "lakeCurrentEnabled", [
-            { key: "lakeCurrent", label: "Strength", min: 0, max: 20, step: 0.1 },
+            { key: "lakeCurrent", label: "Strength", min: 0, max: 100, step: 0.1 },
         ]);
         //
         // Renderer
@@ -508,7 +508,7 @@ export class Editor {
         msg.strikeDelayEnabled = p.strikeDelayEnabled;
         msg.strikeDelay = p.strikeDelay;
         msg.treeHealthEnabled = p.treeHealthEnabled;
-        msg.treeHealth = math.clamp(Math.round(p.treeHealth), 100, 10000);
+        msg.treeHealth = math.clamp(Math.round(p.treeHealth), 100, 1000000);
         msg.lakeCurrentEnabled = p.lakeCurrentEnabled;
         msg.lakeCurrent = p.lakeCurrent;
         msg.seeAllOnMap = !!p.seeAllOnMap;

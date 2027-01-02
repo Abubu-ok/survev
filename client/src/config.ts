@@ -137,6 +137,8 @@ const defaultConfig = {
     } as Record<string, number>,
     /** PC: pick up loot by walking over it, like on mobile */
     autoLoot: false,
+    /** PC setting: hold Fire to keep firing semi-auto guns (our version works for all guns) */
+    autoFire: true,
 
     touchMoveStyle: "anywhere" as AimStyle,
     touchAimStyle: "anywhere" as AimStyle,

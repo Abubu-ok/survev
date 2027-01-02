@@ -216,6 +216,7 @@ export class PlayerBarn {
         player.buffedRoles = joinMsg.buffedRoles;
         player.paramedicRole = joinMsg.paramedicRole;
         player.autoLoot = joinMsg.autoLoot;
+        player.autoFire = joinMsg.autoFire;
 
         this.activatePlayer(player, group, team);
         player.setLoadout(
@@ -1521,6 +1522,8 @@ export class Player extends BaseGameObject {
     isMobile: boolean;
     /** picks up loot by walking over it like on mobile (a setting for PC) */
     autoLoot = false;
+    /** hold Fire to keep firing semi-auto guns */
+    autoFire = false;
     /** picked the stronger Lone Survivr on the home page */
     buffedRoles = false;
     /** "Paramedic, Nukr + Flag Man" on the home page: may be promoted to paramedic, Lone Nukr or Flag Man */
@@ -5096,10 +5099,10 @@ export class Player extends BaseGameObject {
 
         this.debug.strikeDelay = msg.strikeDelayEnabled ? math.clamp(msg.strikeDelay || 0, 0.1, 60) : undefined;
 
-        this.game.setTreeHealth(msg.treeHealthEnabled ? math.clamp(Math.round(msg.treeHealth), 100, 10000) : 0);
+        this.game.setTreeHealth(msg.treeHealthEnabled ? math.clamp(Math.round(msg.treeHealth), 100, 1000000) : 0);
 
         this.game.lakeCurrent = msg.lakeCurrentEnabled
-            ? math.clamp(msg.lakeCurrent || 0, 0, 50)
+            ? math.clamp(msg.lakeCurrent || 0, 0, 100)
             : GameConfig.lakeCurrent;
 
         this.debug.seeAllOnMap = msg.seeAllOnMap;

@@ -387,7 +387,7 @@ export class WeaponManager {
                 }
                 break;
             case "single":
-                if (player.shootStart) {
+                if (player.shootStart || (player.autoFire && player.shootHold)) {
                     if (weapon.cooldown < 0) {
                         this.fireWeapon(this.offHand);
                         this.offHand = !this.offHand;
@@ -427,7 +427,7 @@ export class WeaponManager {
 
         if (
             player.animType !== GameConfig.Anim.Melee
-            && (player.shootStart || (player.shootHold && itemDef.autoAttack))
+            && (player.shootStart || (player.shootHold && (itemDef.autoAttack || player.autoFire)))
             && weapon.cooldown < 0
         ) {
             this.player.cancelAction();

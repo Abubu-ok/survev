@@ -40,7 +40,7 @@ export class EditMsg implements AbstractMsg {
     /** seconds from throwing a strobe to the airstrike */
     strikeDelayEnabled = false;
     strikeDelay = 3;
-    /** every tree's health (100 to 10000), set when this is turned on */
+    /** every tree's health (100 to 1000000), set when this is turned on */
     treeHealthEnabled = false;
     treeHealth = 100;
     /** how fast loot drifts around lakes */
@@ -98,7 +98,7 @@ export class EditMsg implements AbstractMsg {
         }
         s.writeBoolean(this.treeHealthEnabled);
         if (this.treeHealthEnabled) {
-            s.writeUint16(this.treeHealth);
+            s.writeUint32(this.treeHealth);
         }
         s.writeBoolean(this.lakeCurrentEnabled);
         if (this.lakeCurrentEnabled) {
@@ -156,7 +156,7 @@ export class EditMsg implements AbstractMsg {
         }
         this.treeHealthEnabled = s.readBoolean();
         if (this.treeHealthEnabled) {
-            this.treeHealth = s.readUint16();
+            this.treeHealth = s.readUint32();
         }
         this.lakeCurrentEnabled = s.readBoolean();
         if (this.lakeCurrentEnabled) {

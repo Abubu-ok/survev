@@ -13,6 +13,8 @@ export class JoinMsg implements AbstractMsg {
     paramedicRole = false;
     /** settings: pick up loot by walking over it on PC too (mobile always does) */
     autoLoot = false;
+    /** PC setting: hold Fire to keep firing semi-auto guns (our version works for all guns) */
+    autoFire = false;
     loadout = {
         outfit: "",
         melee: "",
@@ -34,6 +36,7 @@ export class JoinMsg implements AbstractMsg {
         s.writeBoolean(this.buffedRoles);
         s.writeBoolean(this.paramedicRole);
         s.writeBoolean(this.autoLoot);
+        s.writeBoolean(this.autoFire);
 
         s.writeGameType(this.loadout.outfit);
         s.writeGameType(this.loadout.melee);
@@ -56,6 +59,7 @@ export class JoinMsg implements AbstractMsg {
         this.buffedRoles = s.readBoolean();
         this.paramedicRole = s.readBoolean();
         this.autoLoot = s.readBoolean();
+        this.autoFire = s.readBoolean();
 
         this.loadout.outfit = s.readGameType();
         this.loadout.melee = s.readGameType();
