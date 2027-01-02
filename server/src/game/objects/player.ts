@@ -30,7 +30,7 @@ import { ObjectType } from "../../../../shared/net/objectSerializeFns.ts";
 import { type Circle, coldet } from "../../../../shared/utils/coldet.ts";
 import { collider } from "../../../../shared/utils/collider.ts";
 import { customizableItems } from "../../../../shared/utils/loadout.ts";
-import { LOADOUT_DELAY } from "../../../../shared/utils/matchLoadout.ts";
+import { LOADOUT_DELAY, PerkSlots } from "../../../../shared/utils/matchLoadout.ts";
 import { math } from "../../../../shared/utils/math.ts";
 import { assert, util } from "../../../../shared/utils/util.ts";
 import { v2, type Vec2 } from "../../../../shared/utils/v2.ts";
@@ -1787,9 +1787,11 @@ export class Player extends BaseGameObject {
             keep(l.scope);
         }
 
-        if (l.perk && !this.hasPerk(l.perk) && this.perks.length < GameConfig.player.maxPerks) {
+        for (const slot of PerkSlots) {
+            const perk = l[slot];
+            if (!perk || this.hasPerk(perk) || this.perks.length >= GameConfig.player.maxPerks) continue;
             // (a perk kept on death isn't droppable at all)
-            this.addPerk(l.perk, !loadouts.keepOnDeath);
+            this.addPerk(perk, !loadouts.keepOnDeath);
         }
 
         this.weaponManager.showNextThrowable();

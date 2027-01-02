@@ -6,7 +6,13 @@ import { GameObjectDefs, MapObjectDefs } from "../../shared/defs/register.ts";
 import { GameConfig, TeamMode } from "../../shared/gameConfig.ts";
 import { EditMsg } from "../../shared/net/editMsg.ts";
 import { UpdateMsg } from "../../shared/net/updateMsg.ts";
-import { emptyLoadout, LOADOUT_DELAY, type MatchLoadouts } from "../../shared/utils/matchLoadout.ts";
+import {
+    emptyLoadout,
+    fitsSlot,
+    LOADOUT_DELAY,
+    type MatchLoadouts,
+    PerkSlots,
+} from "../../shared/utils/matchLoadout.ts";
 import { math } from "../../shared/utils/math.ts";
 import { v2 } from "../../shared/utils/v2.ts";
 import { createGame } from "./gameTestHelpers.ts";
@@ -256,6 +262,32 @@ test("Bot match loadouts: handed out 10 seconds in, the player's and the bots' o
     expect(bot.weapons[WeaponSlot.Primary].type).toBe("mp5");
     expect(bot.chest).toBe("chest02");
     expect(bot.helmet).toBe("");
+});
+
+test("Bot match loadouts: up to 8 perks, each handed out once", () => {
+    const perks = GameObjectDefs.getAllTypes()
+        .filter((t) => fitsSlot("perk", t) && !(GameObjectDefs.typeToDef(t) as { noDrop?: boolean }).noDrop)
+        .slice(0, PerkSlots.length);
+    expect(perks.length).toBe(8);
+    const player = emptyLoadout();
+    PerkSlots.forEach((slot, i) => (player[slot] = perks[i]));
+    const bots = { ...emptyLoadout(), perk: perks[0], perk2: perks[0], perk3: perks[1] };
+    const game = new Game("test", {
+        mapName: "main",
+        teamMode: TeamMode.Solo,
+        loadouts: { player, bots, keepOnDeath: true },
+    });
+    game.botFiller = undefined;
+    const p = game.playerBarn.addTestPlayer({});
+    const bot = game.playerBarn.addTestPlayer({ pos: v2.add(p.pos, v2.create(30, 0)) });
+    bot.bot = true;
+    game.started = true;
+    p.update(LOADOUT_DELAY + 0.1);
+    bot.update(LOADOUT_DELAY + 0.1);
+    for (const perk of perks) expect(p.hasPerk(perk)).toBe(true);
+    expect(p.perks.length).toBe(8);
+    // (the same perk in two slots is given once)
+    expect(bot.perks.map((x) => x.type).sort()).toEqual([perks[0], perks[1]].sort());
 });
 
 test("Bot match loadouts: kept on death (nothing of it drops), or dropped like any loot when that's off", () => {

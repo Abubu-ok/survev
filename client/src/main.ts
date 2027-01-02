@@ -1331,7 +1331,14 @@ export class Application {
             chest: "Vest",
             backpack: "Backpack",
             scope: "Scope",
-            perk: "Perk",
+            perk: "Perk 1",
+            perk2: "Perk 2",
+            perk3: "Perk 3",
+            perk4: "Perk 4",
+            perk5: "Perk 5",
+            perk6: "Perk 6",
+            perk7: "Perk 7",
+            perk8: "Perk 8",
         };
         const nameOf = (type: string) => {
             const def = GameObjectDefs.typeToDef(type) as { name?: string };

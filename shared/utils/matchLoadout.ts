@@ -14,9 +14,19 @@ export const LoadoutSlots = {
     backpack: "backpack",
     scope: "scope",
     perk: "perk",
+    perk2: "perk",
+    perk3: "perk",
+    perk4: "perk",
+    perk5: "perk",
+    perk6: "perk",
+    perk7: "perk",
+    perk8: "perk",
 } as const;
 
 export type LoadoutSlot = keyof typeof LoadoutSlots;
+
+/** the perk slots, in order ("perk" is the first, kept under its old name so saved loadouts still load) */
+export const PerkSlots = ["perk", "perk2", "perk3", "perk4", "perk5", "perk6", "perk7", "perk8"] as const;
 
 /** an item type for each slot, "" for none (that slot is left as it is) */
 export type MatchLoadout = Record<LoadoutSlot, string>;

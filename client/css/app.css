@@ -8629,7 +8629,7 @@ input [type="image"]:focus {
     grid-template-columns: 90px 1fr 1fr;
     gap: 4px 6px;
     align-items: center;
-    max-height: 340px;
+    max-height: min(520px, calc(100vh - 260px));
     overflow-y: auto;
 }
 
