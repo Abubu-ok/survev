@@ -359,7 +359,8 @@ const mapDef: PartialMapDef = {
                         weapons: [
                             { type: "", ammo: 0 },
                             util.weightedRandom([
-                                { type: "saiga", ammo: 5, fillInv: true, weight: 0.8 },
+                                { type: "saiga", ammo: 5, fillInv: true, weight: 0.6 },
+                                { type: "t148e1", ammo: 3, fillInv: true, weight: 0.2, },
                                 {
                                     type: "potato_cannon",
                                     ammo: 4,
