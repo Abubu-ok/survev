@@ -237,10 +237,17 @@ const LEVEL_TABLE = {
     meleeZig: [0, 0, 0.008, 0.044, 0.095, 0.16, 0.205, 0.256, 0.304, 0.4],
     /**
      * 0..1, how well the bot keeps a melee swing on someone moving around it: how fast it turns to follow them
-     * up close, how far ahead it aims for where they'll be when the hit lands, and how quickly it corrects its
-     * aim. Beginners swing where you were; experts stay glued to you.
+     * up close, how far ahead it aims for where they'll be when the hit lands, how quickly it corrects its aim,
+     * and how much it swings at where they are rather than where it last had them (see meleeFollowLag).
+     * Beginners swing where you were; experts stay glued to you.
      */
-    meleeTrack: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+    meleeTrack: [0.02, 0.06, 0.13, 0.24, 0.38, 0.52, 0.65, 0.78, 0.9, 1],
+    /**
+     * seconds behind that a bot going in with melee is in following someone: it runs at where they were this long
+     * ago, not where they are. Straight chases are the same at every level, but a sidestep, a juke or circling
+     * round a beginner leaves it running past where you were; an expert turns with you.
+     */
+    meleeFollowLag: [1, 0.85, 0.7, 0.55, 0.4, 0.27, 0.17, 0.1, 0.05, 0.02],
     /** melee aim error (radians), drifting like the gun aim */
     meleeAimError: [2.2, 1.7, 1.3, 1, 0.79, 0.59, 0.47, 0.358, 0.259, 0.095],
     /** how far past its real reach the bot starts swinging (~1.1 is ideal: the hit lands a moment later) */
@@ -595,7 +602,7 @@ export function randomPlayStyle(): PlayStyle {
  * Overall difficulty trim: every level plays this fraction of the way towards the level below it (level 1, already
  * the floor, is left alone). Keeps the levels in order while making all of them a little easier.
  */
-const SKILL_NERF = 0.3;
+const SKILL_NERF = 0.45;
 
 /**
  * Stats that differ a little from bot to bot, so no two play quite alike even at the same level and style: each
@@ -2751,6 +2758,9 @@ export class OfflineBot {
     swingWait?: number;
     /** stepping back out of reach while this swing recovers */
     meleeBackOff = false;
+    /** where the bot thinks the person it's going in on with melee is (behind them by meleeFollowLag) */
+    meleeChasePos?: Vec2;
+    meleeChaseFor?: Player;
     /** gun slot we're holding so a pickup replaces it with the better gun on the ground */
     swapSlot?: number;
     /** a grenade or smoke we're getting out, cooking and throwing */
@@ -5965,8 +5975,12 @@ export class OfflineBot {
                     }
                 }
             } else {
-                // melee: rush, zigzagging a bit at higher levels
-                const zig = v2.mul(v2.perp(dir), Math.sin(this.comms.time * 4 + p.__id) * sk.meleeZig);
+                // melee: rush, zigzagging a bit at higher levels, at where the bot thinks they are (lower levels are
+                // a moment behind: see meleeFollowLag)
+                const chasePos = this.meleeChase(target, dt);
+                const chaseOff = v2.sub(chasePos, p.pos);
+                const chaseDir = v2.length(chaseOff) > 0.3 ? v2.normalize(chaseOff) : dir;
+                const zig = v2.mul(v2.perp(chaseDir), Math.sin(this.comms.time * 4 + p.__id) * sk.meleeZig);
                 const melee = p.weapons[WeaponSlot.Melee];
                 const meleeDef = GameObjectDefs.typeToDefSafe(melee.type) as MeleeDef | undefined;
                 const attack = meleeDef?.attack;
@@ -5983,7 +5997,9 @@ export class OfflineBot {
                 let approach = dist > 2.6 ? 1 : dist < 1.6 ? -0.7 : 0;
                 // skilled bots step out of reach while their own swing recovers, then step back in
                 if (holdingMelee && !ready && this.meleeBackOff) approach = dist < reach + 0.6 ? -1 : 0;
-                move = this.prob?.meleeMove(target, dir, dist, reach) ?? v2.add(v2.mul(dir, approach), zig);
+                // (backing off goes straight away from them: it's only following them that lags)
+                const runDir = approach > 0 ? chaseDir : dir;
+                move = this.prob?.meleeMove(target, dir, dist, reach) ?? v2.add(v2.mul(runDir, approach), zig);
                 // not a melee fight at all, just a gun being reloaded: walking at them with it empty in hand hands
                 // them a point-blank target (a third of the deaths). Back off sideways until it's loaded, unless
                 // they can't shoot back either
@@ -6005,9 +6021,14 @@ export class OfflineBot {
                 );
                 const hitDelay = attack?.damageTimes[0] ?? 0.1;
                 // (a probability bot's aim trails behind where they are: see aimDelayAt)
+                // (classic bots: lower levels swing part of the way back towards where they last had them)
                 const hitPos = this.prob
                     ? this.prob.delayed(target).pos
-                    : v2.add(target.pos, v2.mul(target.moveVel, hitDelay * sk.meleeTrack));
+                    : v2.lerp(
+                        sk.meleeTrack,
+                        chasePos,
+                        v2.add(target.pos, v2.mul(target.moveVel, hitDelay * sk.meleeTrack)),
+                    );
                 aim = v2.rotate(v2.normalizeSafe(v2.sub(hitPos, p.pos), dir), this.meleeAimAngle);
 
                 // lower levels misjudge the range and swing at air, leaving themselves open
@@ -6414,19 +6435,37 @@ export class OfflineBot {
             ? math.clamp(6 / Math.max(v2.distance(p.pos, this.target.pos), 0.1), 1, 3)
             : 1;
         const maxTurn = aim ? sk.turnSpeed * (meleeing ? 1 + 2 * sk.meleeTrack : gunClose) : 8;
-        this.aimDir = this.turnAim(this.desiredAim, maxTurn, dt, !!aim);
+        // (and keeping the swing turning with someone running round us is that skill too)
+        this.aimDir = this.turnAim(this.desiredAim, maxTurn, dt, !!aim, meleeing ? sk.meleeTrack : 1);
         this.updateThrow(dt);
         this.updateSpecialShot();
         this.updateRally();
     }
 
     /**
+     * Where the bot runs when going in on `target` with melee: their position as it was about meleeFollowLag seconds
+     * ago, caught up a little every tick (so a straight chase heads the same way, but sideways steps are followed
+     * late and a quick change of direction leaves it running past). Starts fresh on a new target.
+     */
+    meleeChase(target: Player, dt: number): Vec2 {
+        const lag = this.skill.meleeFollowLag;
+        if (this.meleeChaseFor !== target || !this.meleeChasePos || v2.distance(this.meleeChasePos, target.pos) > 12) {
+            this.meleeChaseFor = target;
+            this.meleeChasePos = v2.copy(target.pos);
+        } else {
+            this.meleeChasePos = v2.lerp(Math.min(dt / Math.max(lag, 1e-3), 1), this.meleeChasePos, target.pos);
+        }
+        return this.meleeChasePos;
+    }
+
+    /**
      * Turns the aim towards `goal` the way a hand moves a mouse: it speeds up into a turn and eases off as it
      * gets there, instead of snapping round at full speed and stopping dead (which looks like flicking). On a
      * target it also follows how fast they're moving across us, so the easing doesn't leave it trailing behind
-     * someone who runs sideways. Small wobbles in where we're walking are smoothed out of where we look.
+     * someone who runs sideways (`follow` of it: 1 keeps up fully, 0 only ever catches up after them). Small
+     * wobbles in where we're walking are smoothed out of where we look.
      */
-    turnAim(goal: Vec2, maxTurn: number, dt: number, onTarget: boolean): Vec2 {
+    turnAim(goal: Vec2, maxTurn: number, dt: number, onTarget: boolean, follow = 1): Vec2 {
         const cur = Math.atan2(this.aimDir.y, this.aimDir.x);
         const want = Math.atan2(goal.y, goal.x);
         const diff = wrapAngle(want - cur);
@@ -6437,7 +6476,7 @@ export class OfflineBot {
             if (Math.abs(moved) < Math.max(0.3, maxTurn * dt * 1.5)) rate = moved / dt;
         }
         this.aimGoalAngle = want;
-        this.aimGoalRate = onTarget ? math.lerp(Math.min(dt * 12, 1), this.aimGoalRate, rate) : 0;
+        this.aimGoalRate = onTarget ? math.lerp(Math.min(dt * 12, 1), this.aimGoalRate, rate * follow) : 0;
         // close the gap at a speed that falls off as we get there, never faster than the hand can turn...
         const ease = onTarget ? 18 : 7;
         const wantVel = math.clamp(

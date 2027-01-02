@@ -274,3 +274,29 @@ test("Switching to something else takes a moment to sink in, longer at lower lev
     for (const t of high) expect(t).toBeLessThan(0.2);
     for (const t of high) expect(t).toBeGreaterThan(0);
 });
+
+test("Going in with melee, lower levels follow someone's sidesteps late, and the higher the level the closer they keep up", () => {
+    const game = createGame(TeamMode.Solo, "test_normal");
+    const bots = new OfflineBotManager(game, 5);
+    const lagBehind = (level: number) => {
+        const bot = bots.addBot(`L${level}`, level, { style: "balanced" }) as any;
+        const target = game.playerBarn.addTestPlayer({});
+        const cx = game.map.width / 2;
+        const cy = game.map.height / 2;
+        place(target, cx, cy);
+        bot.meleeChase(target, 1 / 30);
+        // they dash 5 units sideways: how far behind is where the bot runs, a third of a second later?
+        place(target, cx, cy + 5);
+        let pos = target.pos;
+        for (let t = 0; t < 0.34; t += 1 / 30) pos = bot.meleeChase(target, 1 / 30);
+        // (it catches up along the way they went, so a run in a straight line is followed the same way, just later)
+        const along = v2.sub(target.pos, pos);
+        expect(Math.abs(along.x)).toBeLessThan(1e-6);
+        return v2.distance(pos, target.pos);
+    };
+    const behind = [1, 3, 5, 8, 10].map(lagBehind);
+    for (let i = 1; i < behind.length; i++) expect(behind[i]).toBeLessThan(behind[i - 1]);
+    // a beginner is most of the way back where they were; an expert is already there
+    expect(behind[0]).toBeGreaterThan(3);
+    expect(behind[4]).toBeLessThan(0.1);
+});
